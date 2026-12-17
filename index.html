@@ -19,36 +19,62 @@
 
   <main>
     <section class="card">
-      <h2><span class="num">1</span> Dados da escala</h2>
-      <label>Condomínio / cliente
-        <input id="condominio" type="text" placeholder="Ex.: Condomínio Residencial Jardim">
+      <h2><span class="num">1</span> Empregadora e posto</h2>
+      <p class="nota nota-topo">A escala é emitida em nome da empresa que emprega os colaboradores. A ARATAN aparece como fiscalização e supervisão do contrato.</p>
+      <label>Razão social da empregadora *
+        <input id="empregadora" type="text" placeholder="Ex.: Empresa de Facilities Ltda.">
       </label>
       <div class="linha">
-        <label>Posto / setor
-          <input id="posto" type="text" placeholder="Ex.: Portaria">
+        <label>CNPJ *
+          <input id="cnpj" type="text" inputmode="text" placeholder="00.000.000/0000-00" maxlength="18" autocapitalize="characters">
         </label>
-        <label>Mês
+        <label>Mês da escala
           <input id="mes" type="month">
         </label>
       </div>
+      <label>Tomador (condomínio / cliente) *
+        <input id="condominio" type="text" placeholder="Ex.: Condomínio Residencial Jardim">
+      </label>
+      <label>Posto / setor
+        <input id="posto" type="text" placeholder="Ex.: Limpeza e conservação">
+      </label>
       <div class="linha linha-uf">
         <label>Município
-          <input id="municipio" type="text" placeholder="Ex.: João Pessoa">
+          <input id="municipio" type="text" placeholder="João Pessoa">
         </label>
         <label>UF
           <input id="uf" type="text" maxlength="2" placeholder="PB" autocapitalize="characters">
         </label>
       </div>
-      <label>Responsável pela escala
-        <input id="responsavel" type="text" placeholder="Nome do supervisor">
+      <div class="linha">
+        <label>Responsável pela empregadora *
+          <input id="prepostoNome" type="text" placeholder="Nome completo">
+        </label>
+        <label>Cargo *
+          <input id="prepostoCargo" type="text" placeholder="Ex.: Supervisor(a) operacional">
+        </label>
+      </div>
+      <label>Fiscalização / supervisão do contrato (ARATAN)
+        <input id="fiscal" type="text" placeholder="Nome do fiscal da ARATAN">
       </label>
-      <label>Convenção coletiva aplicável
-        <input id="convencao" type="text" placeholder="Ex.: CCT Asseio e Conservação PB 2026/2026, registro MTE nº ...">
-      </label>
-      <p class="nota">Use a convenção da categoria da empregadora no município do posto. Consulte no <a href="https://www3.mte.gov.br/sistemas/mediador/ConsultarInstColetivo" target="_blank" rel="noopener">Mediador do MTE</a> pelo CNPJ da empresa.</p>
+      <fieldset class="grupo">
+        <legend>Convenção coletiva aplicável *</legend>
+        <label>Sindicatos (laboral e patronal)
+          <input id="cctSindicatos" type="text" placeholder="Ex.: Sindicato dos trabalhadores em asseio e conservação de JP x sindicato das empresas">
+        </label>
+        <div class="linha">
+          <label>Vigência
+            <input id="cctVigencia" type="text" placeholder="Ex.: 01/01/2026 a 31/12/2026">
+          </label>
+          <label>Registro no MTE
+            <input id="cctRegistro" type="text" placeholder="Ex.: PB000123/2026">
+          </label>
+        </div>
+        <p class="nota">Use a convenção de asseio e conservação válida em João Pessoa/PB (ou a da categoria da empregadora no município do posto). Consulte no <a href="https://www3.mte.gov.br/sistemas/mediador/ConsultarInstColetivo" target="_blank" rel="noopener">Mediador do MTE</a> pelo CNPJ da empregadora. Não use a convenção do SECOVI-PB (empregados diretos de condomínio) nem a de outro estado.</p>
+      </fieldset>
       <details class="lote" id="boxFeriados">
         <summary>Feriados estaduais e municipais (<span id="qtdFeriados">0</span>)</summary>
-        <p class="nota">Os feriados nacionais entram sozinhos. Confira esta lista todo ano.</p>
+        <p class="nota">Os feriados nacionais entram sozinhos. Ao mudar o município, a lista padrão é carregada. Confira esta lista todo ano.</p>
         <ul id="listaFeriados" class="feriados"></ul>
         <div class="add-feriado">
           <input id="ferData" type="text" inputmode="numeric" placeholder="dd/mm" maxlength="5">
@@ -87,14 +113,24 @@
               <option value="120">2h</option>
             </select>
           </label>
-          <label>Trabalho em feriado
-            <select id="trabFeriado">
-              <option value="escolher">Escolher em cada caso</option>
-              <option value="dobro">Trabalha e recebe em dobro</option>
-              <option value="folga">Folga no feriado</option>
-            </select>
+          <label>Mínimo no posto por dia
+            <input id="minPorDia" type="number" min="0" max="50" inputmode="numeric">
           </label>
         </div>
+        <label>Trabalho em feriado
+          <select id="trabFeriado">
+            <option value="compensa">Trabalha e folga em outro dia da mesma semana (padrão)</option>
+            <option value="dobro">Trabalha e recebe em dobro (Súmula 146 TST)</option>
+            <option value="folga">Não trabalha no feriado (FR)</option>
+            <option value="escolher">Escolher em cada caso</option>
+          </select>
+        </label>
+        <label>Acordo de compensação assinado (para dias até 15/12/2026)
+          <select id="acordoCompensacao">
+            <option value="nao">Não: os minutos acima de 8h até 15/12/2026 viram hora extra</option>
+            <option value="sim">Sim: acordo de compensação assinado</option>
+          </select>
+        </label>
       </div>
 
       <div id="cfg12x36" class="cfg">
@@ -119,21 +155,24 @@
     <section class="card">
       <h2><span class="num">3</span> Colaboradores</h2>
       <div class="add">
-        <input id="novoNome" type="text" placeholder="Nome do colaborador" autocomplete="off" enterkeyhint="done">
+        <input id="novoNome" type="text" placeholder="Nome completo do colaborador" autocomplete="off" autocapitalize="words" enterkeyhint="done">
         <div class="linha">
-          <input id="novaFuncao" type="text" placeholder="Função (ex.: Porteiro)" autocomplete="off">
-          <div class="sexo" role="radiogroup" aria-label="Sexo">
-            <button type="button" data-sexo="M" class="ativo" role="radio" aria-checked="true">Homem</button>
-            <button type="button" data-sexo="F" role="radio" aria-checked="false">Mulher</button>
-          </div>
+          <input id="novaMatricula" type="text" placeholder="Matrícula" autocomplete="off">
+          <input id="novaFuncao" type="text" placeholder="Função (ex.: ASG)" autocomplete="off">
+        </div>
+        <div class="sexo" role="radiogroup" aria-label="Sexo">
+          <button type="button" data-sexo="M" class="ativo" role="radio" aria-checked="true">Homem</button>
+          <button type="button" data-sexo="F" role="radio" aria-checked="false">Mulher</button>
         </div>
         <button type="button" id="btnAdd" class="btn">+ Adicionar colaborador</button>
       </div>
+      <p class="nota">Não informe CPF: nome completo e matrícula bastam (LGPD).</p>
       <details class="lote">
         <summary>Adicionar vários de uma vez</summary>
-        <textarea id="lote" rows="5" placeholder="Um por linha:  Nome ; Função ; M ou F&#10;Ex.: Maria Souza ; Porteira ; F"></textarea>
+        <textarea id="lote" rows="5" placeholder="Um por linha:  Nome ; Matrícula ; Função ; M ou F&#10;Ex.: Maria Souza ; 1234 ; ASG ; F"></textarea>
         <button type="button" id="btnLote" class="btn btn-sec">Adicionar lista</button>
       </details>
+      <button type="button" id="btnDistribuir" class="btn btn-sec espaco">Distribuir folgas para cobrir o posto</button>
       <div class="contagem" id="contagem"></div>
       <ul id="lista" class="lista"></ul>
       <p class="vazio" id="vazio">Nenhum colaborador ainda. Adicione os nomes acima.</p>
@@ -146,7 +185,7 @@
 
     <section class="card">
       <h2><span class="num">5</span> Pré-visualização</h2>
-      <p class="nota">Toque num dia da tabela para ajustar (folga, feriado, folga compensatória).</p>
+      <p class="nota">Toque num dia da tabela para ajustar (RSR, feriado, folga compensatória). O ponto dourado marca ajuste manual.</p>
       <div class="legenda" id="legenda"></div>
       <div class="grade-wrap"><table class="grade" id="grade"></table></div>
     </section>
@@ -160,7 +199,16 @@
         <label>Instagram <input id="contatoInsta" type="text" placeholder="@aratan"></label>
         <label>Site / e-mail <input id="contatoSite" type="text" placeholder="aratangerenciamento.com.br"></label>
       </details>
-      <p class="nota">Os dados ficam salvos só neste aparelho. Ferramenta de apoio ao planejamento: confira sempre a convenção coletiva da categoria no seu município.</p>
+      <details class="lote">
+        <summary>Salvar ou abrir os dados da escala</summary>
+        <p class="nota">Gera um arquivo .json com todos os campos, colaboradores e ajustes, para abrir em outro aparelho ou no mês seguinte.</p>
+        <div class="linha">
+          <button type="button" id="btnExportar" class="btn btn-sec">Salvar arquivo</button>
+          <button type="button" id="btnImportar" class="btn btn-sec">Abrir arquivo</button>
+        </div>
+        <input id="arqImportar" type="file" accept="application/json,.json" hidden>
+      </details>
+      <p class="nota">Os dados ficam salvos só neste aparelho. Com pendências na conferência, o PDF sai como RASCUNHO, sem validade para assinatura.</p>
     </section>
   </main>
 
