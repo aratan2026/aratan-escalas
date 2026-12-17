@@ -128,3 +128,29 @@ label.check input { width: 22px; height: 22px; accent-color: var(--navy); }
 @media (max-width: 380px) {
   .linha { grid-template-columns: 1fr; }
 }
+
+.linha-uf { grid-template-columns: 1fr 90px; }
+.nota a { color: var(--navy); font-weight: 600; }
+.feriados { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.feriados li { display: flex; align-items: center; gap: 8px; background: var(--bege); border-radius: 10px; padding: 6px 6px 6px 10px; font-size: 14px; }
+.feriados li b { color: var(--navy); min-width: 44px; }
+.feriados li span { flex: 1; }
+.feriados li small { color: var(--gold-esc); font-weight: 600; }
+.feriados li button { border: 0; background: #fff; color: var(--erro); border-radius: 8px; width: 34px; height: 34px; font-size: 18px; cursor: pointer; }
+.add-feriado { display: grid; grid-template-columns: 76px 1fr; gap: 8px; }
+.add-feriado input, .add-feriado select { margin-top: 0; }
+.btn-link { background: none; border: 0; color: var(--navy); text-decoration: underline; font-size: 14px; padding: 10px 0; cursor: pointer; }
+.aviso .acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.aviso .acoes button, .aviso .acoes select { border: 1px solid var(--navy); background: #fff; color: var(--navy); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 600; min-height: 36px; cursor: pointer; }
+.aviso .acoes button.pri { background: var(--navy); color: #fff; }
+.grade td.dia { cursor: pointer; position: relative; }
+.grade td.manual::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--gold-esc); }
+.c-FC { background: #e9e3f5; color: #4b2f86; font-weight: 700; }
+.folha { position: fixed; inset: 0; z-index: 50; }
+.folha-fundo { position: absolute; inset: 0; background: rgba(15, 39, 71, .45); }
+.folha-caixa { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; box-shadow: 0 -6px 30px rgba(0,0,0,.2); }
+.folha-caixa h3 { color: var(--navy); margin: 0 0 4px; font-size: 17px; }
+.folha-opcoes { display: grid; gap: 8px; margin: 12px 0; }
+.folha-opcoes button { text-align: left; border: 1px solid #d5d0c6; background: #fff; border-radius: 12px; padding: 12px 14px; font-size: 15px; cursor: pointer; min-height: 48px; }
+.folha-opcoes button.atual { border-color: var(--navy); background: #eef2f8; font-weight: 700; }
+.folha-opcoes button small { display: block; color: #6b7480; font-size: 12px; font-weight: 400; }

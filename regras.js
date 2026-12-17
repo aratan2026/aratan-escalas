@@ -71,6 +71,37 @@
     return f;
   }
 
+  // Feriados estaduais e municipais conhecidos (mês 1-12). Lista editável no app; conferir todo ano.
+  var FERIADOS_LOCAIS = {
+    'PB': [{ dia: 5, mes: 8, nome: 'Fundação do Estado da Paraíba (Data Magna)', tipo: 'estadual' }],
+    'PB|JOAO PESSOA': [
+      { dia: 24, mes: 6, nome: 'São João', tipo: 'municipal' },
+      { dia: 5, mes: 8, nome: 'Aniversário de João Pessoa', tipo: 'municipal' },
+      { dia: 8, mes: 12, nome: 'Nossa Senhora da Conceição', tipo: 'municipal' }
+    ]
+  };
+  function chaveLocal(municipio) {
+    return String(municipio || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase().replace(/\s+/g, ' ');
+  }
+  /** Feriados estaduais + municipais padrão para a localidade (cópia editável). */
+  function feriadosPadraoLocal(municipio, uf) {
+    uf = String(uf || '').trim().toUpperCase();
+    var est = (FERIADOS_LOCAIS[uf] || []), mun = (FERIADOS_LOCAIS[uf + '|' + chaveLocal(municipio)] || []);
+    return est.concat(mun).map(function (f) { return { dia: f.dia, mes: f.mes, nome: f.nome, tipo: f.tipo }; });
+  }
+  /** Todos os feriados do ano: nacionais + locais informados. Mapa diaNum -> nome. */
+  function feriadosDoAno(a, locais) {
+    var f = feriadosNacionais(a);
+    (locais || []).forEach(function (x) {
+      var d = parseInt(x.dia, 10), m = parseInt(x.mes, 10);
+      if (!d || !m || m < 1 || m > 12 || d > diasNoMes(a, m - 1)) return;
+      var n = diaNum(a, m - 1, d);
+      var nome = (x.nome || 'Feriado').trim() + ' (' + (x.tipo === 'estadual' ? 'estadual' : 'municipal') + ')';
+      f[n] = f[n] ? f[n] + ' / ' + nome : nome;
+    });
+    return f;
+  }
+
   function hhmmParaMin(s) {
     var p = String(s || '0:0').split(':');
     return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
@@ -122,8 +153,20 @@
    * Códigos: T = trabalho (5x2), D = plantão diurno, N = plantão noturno, F = folga,
    *          FT = feriado trabalhado (5x2), FR = folga de feriado (5x2).
    */
+  var TRABALHO = { T: 1, D: 1, N: 1, FT: 1 };
+  function ajusteDe(cfg, c, n) {
+    var a = cfg.ajustes && c.id && cfg.ajustes[c.id];
+    return a ? a[n] || null : null;
+  }
   function situacao(cfg, c, n, feriados) {
     var fer = feriados[n] || null;
+    var aj = ajusteDe(cfg, c, n);
+    if (aj && aj.codigo) {
+      var cod = aj.codigo, trabalhaAj = !!TRABALHO[cod];
+      var turnoAj = trabalhaAj ? (cfg.tipo === '12x36' ? (c.turno === 'N' ? 'N' : 'D') : 'T') : null;
+      if (cod === 'FT' && !fer) { cod = cfg.tipo === '12x36' ? turnoAj : 'T'; }
+      return { trabalha: trabalhaAj, turno: turnoAj, feriado: fer, codigo: cod, pag: aj.pag || null, ref: aj.ref, manual: true };
+    }
     if (cfg.tipo === '12x36') {
       var trab = mod(n + (c.turma === 'B' ? 1 : 0), 2) === 0;
       var turno = c.turno === 'N' ? 'N' : 'D';
@@ -133,8 +176,9 @@
     var dS = diaSemana(n);
     var folga = folgas.indexOf(dS) >= 0;
     if (folga) return { trabalha: false, turno: null, feriado: fer, codigo: 'F' };
-    if (fer && cfg.folgaFeriado) return { trabalha: false, turno: null, feriado: fer, codigo: 'FR' };
-    return { trabalha: true, turno: 'T', feriado: fer, codigo: fer ? 'FT' : 'T' };
+    var regra = cfg.trabFeriado || (cfg.folgaFeriado ? 'folga' : 'escolher');
+    if (fer && regra === 'folga') return { trabalha: false, turno: null, feriado: fer, codigo: 'FR' };
+    return { trabalha: true, turno: 'T', feriado: fer, codigo: fer ? 'FT' : 'T', pag: fer && regra === 'dobro' ? 'dobro' : null };
   }
 
   function jornada5x2(cfg) {
@@ -147,7 +191,9 @@
     var a = cfg.ano, m = cfg.mes;
     var nDias = diasNoMes(a, m);
     var n0 = diaNum(a, m, 1);
-    var feriados = feriadosNacionais(a);
+    var feriados = feriadosDoAno(a, cfg.feriadosLocais);
+    // inclui feriados do ano anterior/seguinte para as semanas que cruzam a virada do ano
+    [a - 1, a + 1].forEach(function (y) { var o = feriadosDoAno(y, cfg.feriadosLocais); Object.keys(o).forEach(function (k) { feriados[k] = o[k]; }); });
     var dias = [];
     for (var i = 0; i < nDias; i++) {
       var n = n0 + i;
@@ -157,7 +203,7 @@
     var linhas = (cfg.colaboradores || []).map(function (c) {
       var cel = dias.map(function (d) { return situacao(cfg, c, d.n, feriados); });
       var r = { colaborador: c, celulas: cel, trabalhados: 0, folgas: 0, domingosFolga: 0, domingosTrab: 0,
-        feriadosTrab: 0, minutos: 0, noturnosMin: 0, entrada: '', saida: '' };
+        feriadosTrab: 0, feriadosDobro: 0, feriadosComp: 0, folgasComp: 0, folgasFeriado: 0, minutos: 0, noturnosMin: 0, entrada: '', saida: '' };
       var inicio, dur, efetivo;
       if (cfg.tipo === '12x36') {
         inicio = hhmmParaMin(c.turno === 'N' ? cfg.inicioNoite : cfg.inicioDia);
@@ -176,9 +222,15 @@
         if (s.trabalha) {
           r.trabalhados++; r.minutos += efetivo; r.noturnosMin += noite;
           if (dom) r.domingosTrab++;
-          if (s.feriado) r.feriadosTrab++;
+          if (s.feriado) {
+            r.feriadosTrab++;
+            if (s.pag === 'dobro') r.feriadosDobro++;
+            if (s.pag === 'compensa') r.feriadosComp++;
+          }
         } else {
           r.folgas++;
+          if (s.codigo === 'FC') r.folgasComp++;
+          if (s.codigo === 'FR') r.folgasFeriado++;
           if (dom) r.domingosFolga++;
         }
       });
@@ -213,6 +265,28 @@
           var ff = c.folgasFixas || [];
           if (ff.length !== 2 || ff[0] === ff[1]) avisos.push({ nivel: 'erro', txt: nome + ': escolha 2 dias diferentes de folga.' });
         }
+        // 2 folgas (repouso semanal) em cada semana de segunda a domingo
+        for (var sem = semanaIdx(n0); sem <= semanaIdx(n1); sem++) {
+          var nf = 0;
+          for (var k = 0; k < 7; k++) { var sc = situacao(cfg, c, sem * 7 + k, feriados).codigo; if (sc === 'F') nf++; }
+          if (nf < 2) {
+            var ini = deNum(sem * 7);
+            avisos.push({ nivel: 'erro', txt: nome + ': só ' + nf + ' folga(s) na semana que começa em ' + String(ini.d).padStart(2, '0') + '/' + String(ini.m + 1).padStart(2, '0') + '. São obrigatórias 2 folgas semanais (EC 141/2026).' });
+          }
+        }
+        // feriado trabalhado: precisa da escolha entre pagamento em dobro e folga compensatória
+        l.celulas.forEach(function (s, i) {
+          var d = escala.dias[i];
+          var data = String(d.dia).padStart(2, '0') + '/' + String(m + 1).padStart(2, '0');
+          if (s.codigo === 'FT' && !s.pag) {
+            avisos.push({ nivel: 'erro', acao: { colab: c.id, n: d.n }, txt: nome + ' trabalha no feriado de ' + data + ' (' + s.feriado + '). Escolha: pagamento em dobro, folga compensatória ou folga no feriado.' });
+          }
+          if (s.codigo === 'FT' && s.pag === 'compensa') {
+            var temFC = false;
+            for (var x = d.n + 1; x <= d.n + 60; x++) { var a2 = ajusteDe(cfg, c, x); if (a2 && a2.codigo === 'FC' && a2.ref === d.n) { temFC = true; break; } }
+            if (!temFC) avisos.push({ nivel: 'erro', acao: { colab: c.id, n: d.n }, txt: nome + ': falta marcar o dia da folga compensatória do feriado de ' + data + '.' });
+          }
+        });
         // maior sequência de dias trabalhados (olhando 7 dias antes do mês)
         var seq = 0, maior = 0;
         for (var n = n0 - 7; n <= n1; n++) {
@@ -254,7 +328,7 @@
   global.Regras = {
     DIAS_SEMANA: DIAS_SEMANA, DIAS_CURTOS: DIAS_CURTOS, DIAS_ABREV: DIAS_ABREV, MESES: MESES, RODIZIO: RODIZIO, RODIZIO_F: RODIZIO_F,
     diaNum: diaNum, deNum: deNum, diaSemana: diaSemana, semanaIdx: semanaIdx, diasNoMes: diasNoMes,
-    feriadosNacionais: feriadosNacionais, pascoa: pascoa, minutosNoturnos: minutosNoturnos,
+    feriadosNacionais: feriadosNacionais, feriadosDoAno: feriadosDoAno, feriadosPadraoLocal: feriadosPadraoLocal, pascoa: pascoa, minutosNoturnos: minutosNoturnos,
     hhmmParaMin: hhmmParaMin, minParaHHMM: minParaHHMM, fmtHoras: fmtHoras, limiteSemanal: limiteSemanal,
     folgasSemana5x2: folgasSemana5x2, situacao: situacao, gerarEscala: gerarEscala, validar: validar,
     jornada5x2: jornada5x2
