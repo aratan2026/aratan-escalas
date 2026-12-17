@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gerador de Escalas | ARATAN</title>
+  <meta name="description" content="Gerador de escalas 5x2 e 12x36 da ARATAN Gerenciamento e Supervisão, com PDF pronto e conferência das regras trabalhistas.">
+  <meta name="theme-color" content="#0f2747">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <img src="assets/logo-horizontal-branco.png" alt="ARATAN Gerenciamento e Supervisão" class="topo-logo">
+    <p class="topo-sub">Gerador de Escalas 5x2 e 12x36</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2><span class="num">1</span> Dados da escala</h2>
+      <label>Condomínio / cliente
+        <input id="condominio" type="text" placeholder="Ex.: Condomínio Residencial Jardim">
+      </label>
+      <div class="linha">
+        <label>Posto / setor
+          <input id="posto" type="text" placeholder="Ex.: Portaria">
+        </label>
+        <label>Mês
+          <input id="mes" type="month">
+        </label>
+      </div>
+      <label>Responsável pela escala
+        <input id="responsavel" type="text" placeholder="Nome do supervisor">
+      </label>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span> Tipo de escala</h2>
+      <div class="segmentado" role="radiogroup" aria-label="Tipo de escala">
+        <button type="button" data-tipo="5x2" role="radio">5x2<small>5 dias de trabalho, 2 de folga</small></button>
+        <button type="button" data-tipo="12x36" role="radio">12x36<small>12h de plantão, 36h de descanso</small></button>
+      </div>
+
+      <div id="cfg5x2" class="cfg">
+        <div class="linha">
+          <label>Carga semanal
+            <select id="semanal">
+              <option value="42">42h (8h24/dia)</option>
+              <option value="40">40h (8h/dia)</option>
+            </select>
+          </label>
+          <label>Entrada padrão
+            <input id="entrada5x2" type="time" value="07:00">
+          </label>
+        </div>
+        <div class="linha">
+          <label>Intervalo (refeição)
+            <select id="intervalo5x2">
+              <option value="60">1h</option>
+              <option value="90">1h30</option>
+              <option value="120">2h</option>
+            </select>
+          </label>
+          <label class="check">
+            <input id="folgaFeriado" type="checkbox"> Folga nos feriados
+          </label>
+        </div>
+      </div>
+
+      <div id="cfg12x36" class="cfg">
+        <div class="linha">
+          <label>Plantão diurno começa
+            <input id="inicioDia" type="time" value="07:00">
+          </label>
+          <label>Plantão noturno começa
+            <input id="inicioNoite" type="time" value="19:00">
+          </label>
+        </div>
+        <label>Intervalo de 1h
+          <select id="intervalo12">
+            <option value="gozado">Gozado (11h efetivas por plantão)</option>
+            <option value="indenizado">Indenizado (12h efetivas por plantão)</option>
+          </select>
+        </label>
+      </div>
+      <p class="info" id="infoJornada"></p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">3</span> Colaboradores</h2>
+      <div class="add">
+        <input id="novoNome" type="text" placeholder="Nome do colaborador" autocomplete="off" enterkeyhint="done">
+        <div class="linha">
+          <input id="novaFuncao" type="text" placeholder="Função (ex.: Porteiro)" autocomplete="off">
+          <div class="sexo" role="radiogroup" aria-label="Sexo">
+            <button type="button" data-sexo="M" class="ativo" role="radio" aria-checked="true">Homem</button>
+            <button type="button" data-sexo="F" role="radio" aria-checked="false">Mulher</button>
+          </div>
+        </div>
+        <button type="button" id="btnAdd" class="btn">+ Adicionar colaborador</button>
+      </div>
+      <details class="lote">
+        <summary>Adicionar vários de uma vez</summary>
+        <textarea id="lote" rows="5" placeholder="Um por linha:  Nome ; Função ; M ou F&#10;Ex.: Maria Souza ; Porteira ; F"></textarea>
+        <button type="button" id="btnLote" class="btn btn-sec">Adicionar lista</button>
+      </details>
+      <div class="contagem" id="contagem"></div>
+      <ul id="lista" class="lista"></ul>
+      <p class="vazio" id="vazio">Nenhum colaborador ainda. Adicione os nomes acima.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">4</span> Conferência legal</h2>
+      <div id="validacao" class="avisos"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">5</span> Pré-visualização</h2>
+      <div class="legenda" id="legenda"></div>
+      <div class="grade-wrap"><table class="grade" id="grade"></table></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">6</span> Opções do PDF</h2>
+      <label class="check"><input id="fichas" type="checkbox" checked> Ficha individual de cada colaborador, com termo de ciência</label>
+      <details class="lote">
+        <summary>Contato da ARATAN no rodapé do PDF</summary>
+        <label>Telefone / WhatsApp <input id="contatoTel" type="text" placeholder="(00) 00000-0000"></label>
+        <label>Instagram <input id="contatoInsta" type="text" placeholder="@aratan"></label>
+        <label>Site / e-mail <input id="contatoSite" type="text" placeholder="aratangerenciamento.com.br"></label>
+      </details>
+      <p class="nota">Os dados ficam salvos só neste aparelho. Ferramenta de apoio ao planejamento: confira sempre a convenção coletiva da categoria no seu município.</p>
+    </section>
+  </main>
+
+  <footer class="barra">
+    <button type="button" id="btnPdf" class="btn btn-grande">Gerar PDF</button>
+    <button type="button" id="btnShare" class="btn btn-ouro btn-grande" hidden>Compartilhar</button>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="regras.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
