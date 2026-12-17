@@ -22,7 +22,9 @@ const regrasFer = ['compensa', 'dobro', 'folga'];
 for (let ano = 2026; ano <= 2028; ano++) for (let mes = 0; mes < 12; mes++) {
   const cfg = { tipo: '5x2', trabFeriado: regrasFer[(ano + mes) % 3], ano, mes, municipio: 'João Pessoa', uf: 'PB', feriadosLocais: loc, acordoCompensacao: 'sim',
     semanal: R.limiteSemanal(ano, mes, R.diasNoMes(ano, mes)) >= 42 ? 42 : 40, entrada5x2: '07:00', intervalo5x2: 60, colaboradores: colabs, minPorDia: 1 };
+  cfg.ajustes = R.garantirCobertura(cfg);
   const e = R.gerarEscala(cfg);
+  assert.ok(e.cobertura.every(x => x.total >= 1));
   const erros = R.validar(cfg, e).filter(a => a.nivel === 'erro');
   assert.deepStrictEqual(erros, [], `${mes + 1}/${ano}: ` + JSON.stringify(erros));
   // exatamente 2 RSR por semana (segunda a domingo); feriado nunca conta como RSR
@@ -96,7 +98,7 @@ for (let ano = 2026; ano <= 2028; ano++) for (let mes = 0; mes < 12; mes++) {
   // padrão 'compensa': folga compensatória na mesma semana, além dos 2 RSR
   cfg.trabFeriado = 'compensa';
   let e = R.gerarEscala(cfg);
-  assert.deepStrictEqual(R.validar(cfg, e).filter(a => a.nivel === 'erro'), []);
+  assert.deepStrictEqual(R.validar(cfg, e).filter(a => a.nivel === 'erro' && !/sem ninguém/.test(a.txt)), []);
   assert.strictEqual(e.linhas[0].ftComp, 2);
   assert.strictEqual(e.linhas[0].fc, 2); // 1º/01 (sexta) não tem dia livre depois nem antes no mesmo mês: fica em dobro
   e.linhas[0].celulas.forEach((s, i) => { if (s.codigo === 'FC') assert.strictEqual(R.semanaIdx(e.dias[i].n), R.semanaIdx(s.ref)); });
@@ -108,7 +110,7 @@ for (let ano = 2026; ano <= 2028; ano++) for (let mes = 0; mes < 12; mes++) {
   cfg.ajustes.a1[R.diaNum(2026, 11, 29)] = { codigo: 'FC', ref: n25 };
   e = R.gerarEscala(cfg);
   av = R.validar(cfg, e);
-  assert.deepStrictEqual(av.filter(a => a.nivel === 'erro'), []);
+  assert.deepStrictEqual(av.filter(a => a.nivel === 'erro' && !/sem ninguém/.test(a.txt)), []);
   assert.ok(av.some(a => a.nivel === 'aviso' && /outra semana/.test(a.txt)));
   assert.strictEqual(e.linhas[0].ftDobro, 1);
   assert.strictEqual(e.linhas[0].ftComp, 1);
@@ -143,6 +145,29 @@ for (let ano = 2026; ano <= 2028; ano++) for (let mes = 0; mes < 12; mes++) {
   const e = R.gerarEscala(cfg);
   assert.ok(e.cobertura.every(x => x.total >= 1));
   assert.ok(!R.conferir(cfg, e).checks.some(k => !k.ok && /Cobertura/.test(k.item)));
+}
+// Nunca um dia sem ninguém no posto (3 colaboradores, todas as regras de feriado)
+for (let ano = 2026; ano <= 2027; ano++) for (let mes = 0; mes < 12; mes++) for (const tf of ['compensa', 'dobro', 'folga']) {
+  const cs = [{ id: 'a', nome: 'A', sexo: 'F', grupo: 0 }, { id: 'b', nome: 'B', sexo: 'M', grupo: 0 }, { id: 'c', nome: 'C', sexo: 'M', grupo: 0 }];
+  const cfg = { tipo: '5x2', ano, mes, semanal: R.limiteSemanal(ano, mes, 31) >= 42 ? 42 : 40, trabFeriado: tf, feriadosLocais: loc, colaboradores: cs, minPorDia: 1, ajustes: {} };
+  const g = R.distribuirFolgas(cfg); cs.forEach(c => { c.grupo = g[c.id]; });
+  cfg.ajustes = R.garantirCobertura(cfg);
+  const e = R.gerarEscala(cfg);
+  assert.ok(e.cobertura.every(x => x.total >= 1), `${mes + 1}/${ano} ${tf}: dia sem ninguém`);
+  assert.deepStrictEqual(R.conferir(cfg, e).avisos.filter(a => a.nivel === 'erro').map(a => a.txt), [], `${mes + 1}/${ano} ${tf}`);
+}
+// Dia vazio é erro (bloqueia a versão final)
+{
+  const cs = [{ id: 'a', nome: 'A', sexo: 'M', modoFolga: 'fixa', folgasFixas: [5, 6] }, { id: 'b', nome: 'B', sexo: 'M', modoFolga: 'fixa', folgasFixas: [5, 6] }];
+  const cfg = { tipo: '5x2', ano: 2027, mes: 1, semanal: 42, trabFeriado: 'dobro', feriadosLocais: loc, colaboradores: cs };
+  assert.ok(R.conferir(cfg, R.gerarEscala(cfg)).avisos.some(a => a.nivel === 'erro' && /sem ninguém/.test(a.txt)));
+  // em rodízio, distribuir + cobertura automática resolvem
+  cs.forEach(c => { c.modoFolga = 'revezamento'; });
+  const g = R.distribuirFolgas(cfg); cs.forEach(c => { c.grupo = g[c.id]; });
+  cfg.ajustes = R.garantirCobertura(cfg);
+  const e = R.gerarEscala(cfg);
+  assert.ok(e.cobertura.every(x => x.total >= 1));
+  assert.deepStrictEqual(R.conferir(cfg, e).avisos.filter(a => a.nivel === 'erro').map(a => a.txt), []);
 }
 // Nome próprio e divisor
 assert.strictEqual(R.nomeProprio('  aline   MEDEIROS da silva '), 'Aline Medeiros da Silva');
