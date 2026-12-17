@@ -185,7 +185,7 @@
         var cod = aj.codigo;
         if (cod === 'FT' && !fer) cod = 'T';
         if (cod === 'FR' && !fer) cod = 'F';
-        dias.push({ codigo: cod, pag: cod === 'FT' ? (aj.pag || null) : null, ref: aj.ref, manual: true, feriado: fer });
+        dias.push({ codigo: cod, pag: cod === 'FT' ? (aj.pag || null) : null, ref: aj.ref, manual: true, auto: !!aj.auto, feriado: fer });
       } else {
         dias.push({ codigo: par.indexOf(k) >= 0 ? 'F' : 'T', feriado: fer, manual: false, pag: null });
       }
@@ -252,7 +252,7 @@
     }
     var d = dias[diaSemana(n)];
     var trabalha = !!TRABALHO[d.codigo];
-    return { trabalha: trabalha, turno: trabalha ? 'T' : null, feriado: fer, codigo: d.codigo, pag: d.pag || null, ref: d.ref, manual: d.manual };
+    return { trabalha: trabalha, turno: trabalha ? 'T' : null, feriado: fer, codigo: d.codigo, pag: d.pag || null, ref: d.ref, manual: d.manual && !d.auto, auto: !!d.auto };
   }
   function comCache(cfg, feriados, fn) {
     var antes = cacheSemana;
@@ -352,7 +352,7 @@
       check('Feriados nacionais, estaduais e municipais de ' + (cfg.municipio || '?') + '/' + (cfg.uf || '?') + ' marcados', locOk, 'Lei 605/1949');
       if (!locOk) add('aviso', 'Informe município e UF e confira a lista de feriados estaduais e municipais.');
 
-      var minDia = Math.max(0, parseInt(cfg.minPorDia, 10) || 0);
+      var minDia = Math.max(1, parseInt(cfg.minPorDia, 10) || 1);
       if (cfg.tipo === '5x2') {
         // 6) jornada e limite semanal
         var j5 = escala.jornada, diaria = j5.diaria;
@@ -461,15 +461,17 @@
           var temTurno = escala.linhas.some(function (l) { return (l.colaborador.turno === 'N' ? 'N' : 'D') === t; });
           if (!temTurno) return;
           var vazios = escala.dias.filter(function (d, i) { return escala.cobertura[i][t] === 0; }).map(function (d) { return d.dia; });
-          if (vazios.length) add('aviso', 'Plantão ' + (t === 'D' ? 'diurno' : 'noturno') + ' sem cobertura nos dias: ' + vazios.join(', ') + '. Coloque alguém na turma oposta (A/B).');
+          if (vazios.length) add('erro', 'Plantão ' + (t === 'D' ? 'diurno' : 'noturno') + ' sem cobertura nos dias: ' + vazios.join(', ') + '. Coloque alguém na turma oposta (A/B).');
         });
         check('Intervalo de 1h e 36h de descanso entre plantões', true, 'CLT arts. 59-A e 71');
       }
       // 4) cobertura mínima do posto
-      if (escala.linhas.length && minDia > 0) {
-        var abaixo = escala.dias.filter(function (d, i) { return escala.cobertura[i].total < minDia; });
-        if (abaixo.length) add('aviso', 'Dias com menos de ' + minDia + ' colaborador(es) no posto: ' + abaixo.map(function (d) { return d.dia + ' (' + escala.cobertura[d.dia - 1].total + ')'; }).join(', ') + '. Use "Distribuir folgas" ou ajuste os dias.');
-        check('Cobertura mínima de ' + minDia + ' colaborador(es) por dia', !abaixo.length, 'Contrato do posto');
+      if (escala.linhas.length) {
+        var zero = escala.dias.filter(function (d, i) { return escala.cobertura[i].total === 0; });
+        var abaixo = escala.dias.filter(function (d, i) { return escala.cobertura[i].total > 0 && escala.cobertura[i].total < minDia; });
+        if (zero.length) add('erro', 'Posto sem ninguém trabalhando nos dias ' + zero.map(function (d) { return d.dia + (d.feriado ? ' (feriado: escolha quem trabalha)' : ''); }).join(', ') + '. Todo dia precisa de ao menos 1 colaborador: coloque as folgas em rodízio e use "Distribuir folgas", ajuste os dias na grade ou inclua mais gente.');
+        if (abaixo.length) add('erro', 'Dias com menos de ' + minDia + ' colaborador(es) no posto: ' + abaixo.map(function (d) { return d.dia + ' (' + escala.cobertura[d.dia - 1].total + ')'; }).join(', ') + '. Use "Distribuir folgas" ou ajuste os dias.');
+        check('Nenhum dia sem colaborador no posto' + (minDia > 1 ? ' e mínimo de ' + minDia + ' por dia' : ''), !zero.length && !abaixo.length, 'Cobertura do posto');
       }
       return { avisos: avisos, checks: checks };
     });
@@ -532,6 +534,117 @@
     return out;
   }
 
+
+  /**
+   * Garante ao menos 1 colaborador no posto em todos os dias do mês (5x2).
+   * Remove os ajustes automáticos anteriores e cria novos (marcados auto: true), nesta ordem:
+   * 1) feriado sem ninguém: alguém que folgaria no feriado trabalha com pagamento em dobro;
+   * 2) folga compensatória que esvazia o dia: o feriado correspondente passa a ser pago em dobro;
+   * 3) RSR que esvazia o dia: o RSR troca com outro dia da mesma semana em que haja 2 ou mais no posto.
+   * Sempre mantendo 2 RSR na semana e no máximo 6 dias seguidos. Devolve o novo mapa de ajustes.
+   */
+  function semAuto(ajustes) {
+    var out = {};
+    Object.keys(ajustes || {}).forEach(function (id) {
+      var m = {}; Object.keys(ajustes[id]).forEach(function (n) { if (!ajustes[id][n].auto) m[n] = ajustes[id][n]; });
+      if (Object.keys(m).length) out[id] = m;
+    });
+    return out;
+  }
+  function garantirCobertura(cfg) {
+    var aj = semAuto(cfg.ajustes);
+    if (cfg.tipo !== '5x2' || !(cfg.colaboradores || []).length) return aj;
+    var copia = Object.assign({}, cfg, { ajustes: aj });
+    var a = cfg.ano, m = cfg.mes, n0 = diaNum(a, m, 1), n1 = diaNum(a, m, diasNoMes(a, m));
+    var feriados = todosFeriados(a, cfg.feriadosLocais);
+    var cs = cfg.colaboradores;
+    function sit(c, n) { return situacao(copia, c, n, feriados); }
+    function cob(n) { return cs.reduce(function (t, c) { return t + (sit(c, n).trabalha ? 1 : 0); }, 0); }
+    function mapa(c) { return aj[c.id] || (aj[c.id] = {}); }
+    function seqOk(c) {
+      var seq = 0;
+      for (var n = n0 - 7; n <= n1 + 7; n++) { seq = sit(c, n).trabalha ? seq + 1 : 0; if (seq > 6) return false; }
+      return true;
+    }
+    function rsrSemana(c, n) { var b = semanaIdx(n) * 7, k = 0; for (var i = 0; i < 7; i++) if (sit(c, b + i).codigo === 'F') k++; return k; }
+    // maior sequência de domingos trabalhados que toca o mês
+    var dom0 = n0 + mod(6 - diaSemana(n0), 7);
+    function domRun(c) {
+      var run = 0, maior = 0;
+      for (var dn = dom0 - 28; dn <= n1 + 7; dn += 7) { run = sit(c, dn).trabalha ? run + 1 : 0; if (dn >= n0) maior = Math.max(maior, run); }
+      return maior;
+    }
+    function tentar(c, mudancas) {
+      var mp = mapa(c), antes = {};
+      cacheSemana.mapa = {};
+      var limDom = Math.max(domRun(c), c.sexo === 'F' ? 1 : 3);
+      Object.keys(mudancas).forEach(function (n) { antes[n] = mp[n]; mp[n] = mudancas[n]; });
+      cacheSemana.mapa = {};
+      if (seqOk(c) && domRun(c) <= limDom) return true;
+      Object.keys(antes).forEach(function (n) { if (antes[n]) mp[n] = antes[n]; else delete mp[n]; });
+      return false;
+    }
+    /** Dias da semana de n em que c trabalha num dia comum e o posto tem folga de gente. */
+    function candidatos(c, n) {
+      var b = semanaIdx(n) * 7, out = [];
+      for (var i = 0; i < 7; i++) {
+        var x = b + i, s = sit(c, x);
+        if (x !== n && s.codigo === 'T' && !s.feriado && !(mapa(c)[x] && !mapa(c)[x].auto) && cob(x) >= 2) out.push(x);
+      }
+      return out.sort(function (p, q) { return Math.abs(p - n) - Math.abs(q - n); });
+    }
+    return comCache(copia, feriados, function () {
+      for (var volta = 0; volta < 80; volta++) {
+        cacheSemana.mapa = {};
+        var zero = -1;
+        for (var n = n0; n <= n1 && zero < 0; n++) if (cob(n) === 0) zero = n;
+        if (zero < 0) break;
+        var feito = false;
+        // 1) feriado: alguém trabalha com pagamento em dobro (e mantém 2 RSR na semana)
+        cs.forEach(function (c) {
+          if (feito) return;
+          var s = sit(c, zero), mp = mapa(c);
+          if (s.codigo !== 'FR' || (mp[zero] && !mp[zero].auto)) return;
+          var mud = {}; mud[zero] = { codigo: 'FT', pag: 'dobro', auto: true };
+          var antes = mp[zero]; mp[zero] = mud[zero]; cacheSemana.mapa = {};
+          var falta = 2 - rsrSemana(c, zero);
+          if (antes) mp[zero] = antes; else delete mp[zero];
+          cacheSemana.mapa = {};
+          if (falta > 0) {
+            var cand = candidatos(c, zero).slice(0, falta);
+            if (cand.length < falta) return;
+            cand.forEach(function (x) { mud[x] = { codigo: 'F', auto: true }; });
+          }
+          feito = tentar(c, mud); cacheSemana.mapa = {};
+        });
+        // 2) folga compensatória: o feriado vira pagamento em dobro
+        cs.forEach(function (c) {
+          if (feito) return;
+          var s = sit(c, zero), mp = mapa(c);
+          if (s.codigo !== 'FC' || (mp[zero] && !mp[zero].auto) || s.ref == null) return;
+          var mud = {}; mud[s.ref] = { codigo: 'FT', pag: 'dobro', auto: true }; mud[zero] = { codigo: 'T', auto: true };
+          feito = tentar(c, mud); cacheSemana.mapa = {};
+        });
+        // 3) RSR: troca com outro dia da mesma semana (num domingo, primeiro quem trabalhou menos domingos seguidos)
+        var ordem = cs.slice();
+        if (diaSemana(zero) === 6) ordem.sort(function (p, q) { return (p.sexo === 'F') - (q.sexo === 'F') || domRun(p) - domRun(q); });
+        ordem.forEach(function (c) {
+          if (feito) return;
+          var s = sit(c, zero), mp = mapa(c);
+          if (s.codigo !== 'F' || (mp[zero] && !mp[zero].auto)) return;
+          candidatos(c, zero).some(function (x) {
+            var mud = {}; mud[zero] = { codigo: 'T', auto: true }; mud[x] = { codigo: 'F', auto: true };
+            feito = tentar(c, mud); cacheSemana.mapa = {};
+            return feito;
+          });
+        });
+        if (!feito) break;
+      }
+      Object.keys(aj).forEach(function (id) { if (!Object.keys(aj[id]).length) delete aj[id]; });
+      return aj;
+    });
+  }
+
   /** Divisor do salário-hora em vigor (Decreto 13.173/2026, art. 5º). */
   function divisor(n) { return n >= INICIO_40H ? 200 : n >= INICIO_42H ? 210 : 220; }
   function notaDivisor(a, m) {
@@ -559,6 +672,6 @@
     minutosNoturnos: minutosNoturnos, hhmmParaMin: hhmmParaMin, minParaHHMM: minParaHHMM, fmtHoras: fmtHoras, fmtDia: fmtDia,
     limiteSemanal: limiteSemanal, divisor: divisor, notaDivisor: notaDivisor, nomeProprio: nomeProprio,
     folgasSemana5x2: folgasSemana5x2, situacao: situacao, gerarEscala: gerarEscala, conferir: conferir, validar: validar,
-    distribuirFolgas: distribuirFolgas, jornada5x2: jornada5x2, INICIO_42H: INICIO_42H, INICIO_40H: INICIO_40H
+    distribuirFolgas: distribuirFolgas, garantirCobertura: garantirCobertura, semAuto: semAuto, jornada5x2: jornada5x2, INICIO_42H: INICIO_42H, INICIO_40H: INICIO_40H
   };
 })(typeof window !== 'undefined' ? window : globalThis);

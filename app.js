@@ -73,7 +73,7 @@
     var p = (estado.mes || '').split('-');
     return Object.assign({}, estado, {
       ano: parseInt(p[0], 10), mes: parseInt(p[1], 10) - 1, semanal: Number(estado.semanal), intervalo5x2: Number(estado.intervalo5x2),
-      minPorDia: Math.max(0, parseInt(estado.minPorDia, 10) || 0)
+      minPorDia: Math.max(1, parseInt(estado.minPorDia, 10) || 1)
     });
   }
   function mesValido() { return /^\d{4}-\d{2}$/.test(estado.mes || ''); }
@@ -245,7 +245,7 @@
       l.celulas.forEach(function (s, i) {
         var k = rotulo(s);
         var td = el('td', { classe: 'dia c-' + k.replace('?', 'p') + (s.manual ? ' manual' : ''), texto: k,
-          title: (estado.tipo === '12x36' && k === 'F' ? 'Descanso' : LEGENDA[k] || NOMES[s.codigo]) + (s.feriado ? ' · ' + s.feriado : '') });
+          title: (estado.tipo === '12x36' && k === 'F' ? 'Descanso' : LEGENDA[k] || NOMES[s.codigo]) + (s.feriado ? ' · ' + s.feriado : '') + (s.auto ? ' · ajustado para não deixar o posto vazio' : '') });
         td.addEventListener('click', function () { abrirDia(l.colaborador, escala.dias[i], s); });
         r.appendChild(td);
       });
@@ -451,6 +451,10 @@
       var lim = R.limiteSemanal(cfg.ano, cfg.mes, R.diasNoMes(cfg.ano, cfg.mes));
       $('semanal').querySelector('option[value="42"]').disabled = lim < 42;
       if (lim < 42 && Number(estado.semanal) > lim) { estado.semanal = 40; $('semanal').value = '40'; cfg.semanal = 40; salvar(); }
+      if (estado.tipo === '5x2') {
+        // nunca deixa dia sem ninguém no posto: ajustes automáticos refeitos a cada mudança
+        estado.ajustes = R.garantirCobertura(cfg); cfg.ajustes = estado.ajustes; salvar();
+      }
       escala = R.gerarEscala(cfg);
       res = R.conferir(cfg, escala);
     }
