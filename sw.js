@@ -1,5 +1,5 @@
 /* Service worker do Gerador de Escalas: funciona offline e busca a versão nova quando há internet */
-var CACHE = 'aratan-escala-v1';
+var CACHE = 'aratan-escala-v3';
 var ARQUIVOS = ['./', 'index.html', 'estilo.css', 'app.js', 'regras.js', 'manifest.webmanifest',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'assets/logo-horizontal.png', 'assets/logo-horizontal-branco.png', 'assets/simbolo.png', 'assets/marca-dagua.png',
