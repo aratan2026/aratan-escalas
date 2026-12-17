@@ -31,9 +31,33 @@
           <input id="mes" type="month">
         </label>
       </div>
+      <div class="linha linha-uf">
+        <label>Município
+          <input id="municipio" type="text" placeholder="Ex.: João Pessoa">
+        </label>
+        <label>UF
+          <input id="uf" type="text" maxlength="2" placeholder="PB" autocapitalize="characters">
+        </label>
+      </div>
       <label>Responsável pela escala
         <input id="responsavel" type="text" placeholder="Nome do supervisor">
       </label>
+      <label>Convenção coletiva aplicável
+        <input id="convencao" type="text" placeholder="Ex.: CCT Asseio e Conservação PB 2026/2026, registro MTE nº ...">
+      </label>
+      <p class="nota">Use a convenção da categoria da empregadora no município do posto. Consulte no <a href="https://www3.mte.gov.br/sistemas/mediador/ConsultarInstColetivo" target="_blank" rel="noopener">Mediador do MTE</a> pelo CNPJ da empresa.</p>
+      <details class="lote" id="boxFeriados">
+        <summary>Feriados estaduais e municipais (<span id="qtdFeriados">0</span>)</summary>
+        <p class="nota">Os feriados nacionais entram sozinhos. Confira esta lista todo ano.</p>
+        <ul id="listaFeriados" class="feriados"></ul>
+        <div class="add-feriado">
+          <input id="ferData" type="text" inputmode="numeric" placeholder="dd/mm" maxlength="5">
+          <input id="ferNome" type="text" placeholder="Nome do feriado">
+          <select id="ferTipo"><option value="municipal">Municipal</option><option value="estadual">Estadual</option></select>
+          <button type="button" id="btnFer" class="btn btn-sec">Incluir</button>
+        </div>
+        <button type="button" id="btnFerPadrao" class="btn-link">Restaurar a lista padrão do município</button>
+      </details>
     </section>
 
     <section class="card">
@@ -63,8 +87,12 @@
               <option value="120">2h</option>
             </select>
           </label>
-          <label class="check">
-            <input id="folgaFeriado" type="checkbox"> Folga nos feriados
+          <label>Trabalho em feriado
+            <select id="trabFeriado">
+              <option value="escolher">Escolher em cada caso</option>
+              <option value="dobro">Trabalha e recebe em dobro</option>
+              <option value="folga">Folga no feriado</option>
+            </select>
           </label>
         </div>
       </div>
@@ -118,6 +146,7 @@
 
     <section class="card">
       <h2><span class="num">5</span> Pré-visualização</h2>
+      <p class="nota">Toque num dia da tabela para ajustar (folga, feriado, folga compensatória).</p>
       <div class="legenda" id="legenda"></div>
       <div class="grade-wrap"><table class="grade" id="grade"></table></div>
     </section>
@@ -141,6 +170,16 @@
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="folha" class="folha" hidden>
+    <div class="folha-fundo" data-fechar></div>
+    <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="folhaTitulo">
+      <h3 id="folhaTitulo"></h3>
+      <p id="folhaSub" class="nota"></p>
+      <div id="folhaOpcoes" class="folha-opcoes"></div>
+      <button type="button" class="btn btn-sec" data-fechar>Fechar</button>
+    </div>
+  </div>
 
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>

@@ -19,7 +19,7 @@ const colabs = [];
 for (let i = 0; i < 14; i++) colabs.push({ nome: 'P' + i, sexo: i % 2 ? 'F' : 'M', modoFolga: 'revezamento', grupo: i % 7 });
 
 for (let ano = 2026; ano <= 2028; ano++) for (let mes = 0; mes < 12; mes++) {
-  const cfg = { tipo: '5x2', ano, mes, semanal: R.limiteSemanal(ano, mes, R.diasNoMes(ano, mes)) >= 42 ? 42 : 40, entrada5x2: '07:00', intervalo5x2: 60, colaboradores: colabs };
+  const cfg = { tipo: '5x2', trabFeriado: ano % 2 ? 'folga' : 'dobro', ano, mes, semanal: R.limiteSemanal(ano, mes, R.diasNoMes(ano, mes)) >= 42 ? 42 : 40, entrada5x2: '07:00', intervalo5x2: 60, colaboradores: colabs };
   const e = R.gerarEscala(cfg);
   const erros = R.validar(cfg, e).filter(a => a.nivel === 'erro');
   assert.deepStrictEqual(erros, [], `${mes + 1}/${ano}: ` + JSON.stringify(erros));
@@ -52,5 +52,38 @@ for (let ano = 2026; ano <= 2028; ano++) for (let mes = 0; mes < 12; mes++) {
   e.cobertura.forEach(c => { assert.strictEqual(c.D, 1); assert.strictEqual(c.N, 1); });
   assert.strictEqual(e.linhas[0].trabalhados + e.linhas[1].trabalhados, 31);
   assert.strictEqual(e.linhas[2].noturnosMin, e.linhas[2].trabalhados * 540);
+}
+// Feriados de João Pessoa/PB
+{
+  const loc = R.feriadosPadraoLocal('João Pessoa', 'PB');
+  const f = R.feriadosDoAno(2026, loc);
+  assert.match(f[R.diaNum(2026, 11, 8)], /Conceição \(municipal\)/);
+  assert.match(f[R.diaNum(2026, 5, 24)], /São João/);
+  assert.match(f[R.diaNum(2026, 7, 5)], /estadual/);
+  assert.deepStrictEqual(R.feriadosPadraoLocal('Recife', 'PE'), []);
+}
+// Feriado trabalhado exige escolha; ajuste manual resolve
+{
+  const loc = R.feriadosPadraoLocal('João Pessoa', 'PB');
+  const c = { id: 'a1', nome: 'Aline', sexo: 'F', modoFolga: 'fixa', folgasFixas: [5, 6] };
+  const cfg = { tipo: '5x2', ano: 2026, mes: 11, semanal: 42, feriadosLocais: loc, colaboradores: [c], ajustes: {} };
+  let av = R.validar(cfg, R.gerarEscala(cfg));
+  assert.ok(av.some(a => a.nivel === 'erro' && /08\/12/.test(a.txt)));
+  assert.ok(av.some(a => a.nivel === 'erro' && /25\/12/.test(a.txt)));
+  const n8 = R.diaNum(2026, 11, 8), n25 = R.diaNum(2026, 11, 25), n24 = R.diaNum(2026, 11, 24);
+  cfg.ajustes = { a1: { [n8]: { codigo: 'FT', pag: 'dobro' }, [n25]: { codigo: 'FT', pag: 'compensa' } } };
+  av = R.validar(cfg, R.gerarEscala(cfg));
+  assert.ok(av.some(a => a.nivel === 'erro' && /compensatória do feriado de 25\/12/.test(a.txt)));
+  cfg.ajustes.a1[R.diaNum(2026, 11, 29)] = { codigo: 'FC', ref: n25 };
+  const e = R.gerarEscala(cfg);
+  av = R.validar(cfg, e);
+  assert.deepStrictEqual(av.filter(a => a.nivel === 'erro'), []);
+  assert.strictEqual(e.linhas[0].feriadosTrab, 2);
+  assert.strictEqual(e.linhas[0].feriadosDobro, 1);
+  assert.strictEqual(e.linhas[0].folgasComp, 1);
+  // tirar uma folga semanal deve ser bloqueado
+  cfg.ajustes.a1[R.diaNum(2026, 11, 26)] = { codigo: 'T' };
+  av = R.validar(cfg, R.gerarEscala(cfg));
+  assert.ok(av.some(a => a.nivel === 'erro' && /só 1 folga/.test(a.txt)));
 }
 console.log('OK: todos os testes passaram');
