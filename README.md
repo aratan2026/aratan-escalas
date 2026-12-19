@@ -21,3 +21,19 @@ Enquanto houver pendência (dados da empregadora, convenção, matrícula ou alg
 - Regras em `regras.js`. Testes: `node testes/regras.test.js`.
 - Os dados digitados ficam salvos só no navegador de quem usa. Dá para salvar e abrir um arquivo .json com todos os dados da escala.
 - Pode ser instalado no celular: menu do navegador > **Adicionar à tela inicial**.
+
+---
+
+# Assistente de POPs ARATAN (`pops/`)
+
+Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou gerente descreve a ocorrência em texto (ex.: "Bloco 4, 3º andar, rachadura próximo da coluna, perto do elevador") e a página:
+- indica o **POP principal** (POP-ARA-001 a 015, minuta 0.1) com o passo a passo, e os POPs complementares;
+- trata como **urgente** (POP-ARA-006) quando o relato traz sinais de emergência ou agravamento;
+- reconhece bloco, torre, andar, unidade e referência;
+- monta um registro pronto para copiar ou enviar pelo WhatsApp.
+
+## Como funciona
+- Sem servidor e sem IA: a identificação é por palavras-chave, em `pops/fonte/regras.js`.
+- O conteúdo dos POPs fica em `pops/fonte/pops.json`.
+- Depois de mudar regras, POPs ou layout (`pops/fonte/template.html`), gere de novo: `python3 pops/fonte/build.py` (gera `pops/index.html`).
+- Testes de relatos: `node pops/fonte/test_app.js`.
