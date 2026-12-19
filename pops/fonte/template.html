@@ -80,6 +80,25 @@ summary{cursor:pointer;font-weight:700;color:var(--navy)}
 .list-all li{break-inside:avoid;margin:4px 0}
 .list-all a{color:var(--navy);text-decoration:none}
 .list-all a:hover{text-decoration:underline}
+
+.grav{display:flex;align-items:center;gap:12px;border-radius:14px;padding:12px 16px;margin-top:16px;border:2px solid}
+.grav .i{font-size:30px;line-height:1}
+.grav b{display:block;font-size:19px;font-weight:900;letter-spacing:.03em}
+.grav span{font-size:14px;font-weight:700}
+.grav.alto{background:#fdeceb;border-color:#c62828;color:#c62828;animation:pulso 1.4s ease-in-out 3}
+.grav.alto b{font-size:22px}
+.grav.medio{background:var(--amberl);border-color:#D99A00;color:var(--amber)}
+.grav.baixo{background:#e6f2ea;border-color:#b9dcc4;color:#2e7347}
+@keyframes pulso{50%{box-shadow:0 0 0 6px #c6282833}}
+@media (prefers-reduced-motion:reduce){.grav.alto{animation:none}}
+.emerg{background:#b3302a;color:#fff;border-radius:16px;padding:16px 18px;margin-top:16px}
+.emerg h3{color:#fff}
+.emerg .top{font-weight:900;font-size:14px;letter-spacing:.03em}
+.emerg .lead{font-size:20px;font-weight:900;margin:8px 0}
+.emerg ol{padding-left:20px;margin:4px 0}.emerg li{margin:5px 0}
+.fones{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.fones a{display:grid;gap:2px;background:#fff;color:#b3302a;text-decoration:none;border-radius:12px;padding:10px;text-align:center}
+.fones a b{font-size:30px;line-height:1}.fones a span{font-weight:700;font-size:13px;color:var(--navy)}
 footer{text-align:center;color:var(--grey);font-size:12px;padding:10px 14px 30px}
 footer i{color:var(--gold);display:block;font-size:13px;margin-bottom:4px}
 .hidden{display:none}
@@ -206,12 +225,12 @@ function analisar(orig){
     if (sc["POP-ARA-002"].score < 2) extra["POP-ARA-002"] = extra["POP-ARA-002"] || "Se o achado ocorreu em vistoria, registrar a evidência no checklist da vistoria.";
   }
   if (!principal && !estrutural.length){
-    return {principal:null, sc, ord, alertas, extra, local: local(orig)};
+    return {principal:null, sc, ord, alertas, extra, local: local(orig), estrutural: false};
   }
   const compl = ord.filter(([c,v]) => c !== principal && v.score >= 2).slice(0,3).map(([c]) => c);
   for (const c of Object.keys(extra)) if (c !== principal && !compl.includes(c)) compl.push(c);
   if ((principal === "POP-ARA-003" || principal === "POP-ARA-005") && sc["POP-ARA-004"].score >= 1 && !compl.includes("POP-ARA-004")) compl.push("POP-ARA-004");
-  return {principal, sc, ord, alertas, extra, compl: compl.slice(0,4), local: local(orig)};
+  return {principal, sc, ord, alertas, extra, compl: compl.slice(0,4), local: local(orig), estrutural: estrutural.length > 0};
 }
 
 let ORIG = "";
@@ -257,16 +276,30 @@ function registro(orig, r){
     "Relato: " + orig.trim(),
     "POP aplicado: " + (p ? p.code + " · " + p.title : "a definir pela Gerência"),
     r.compl && r.compl.length ? "POPs complementares: " + r.compl.join(", ") : null,
-    r.alertas.some(a => a[0] === "red") ? "Classificação inicial: URGENTE" : null,
+    "Nível de gravidade: " + nivel(r).nome + (r.risco && r.risco.grave ? " (risco de vida: " + r.risco.categorias.map(c => c.nome).join(", ") + ")" : ""),
     "Evidências: (anexar fotos)"
   ].filter(Boolean).join("\n");
 }
 
+function nivel(r){
+  if (r.risco && r.risco.grave) return {id:"alto",nome:"ALTO",txt:"Risco de vida. Demanda prioritária: aja agora e avise a Gerência."};
+  if (r.alertas.some(a => a[0] === "red") || r.estrutural) return {id:"medio",nome:"MÉDIO",txt:"Requer atenção. Trate hoje e comunique a Gerência."};
+  return {id:"baixo",nome:"BAIXO",txt:"Demanda de rotina. Siga o POP e registre."};
+}
+function selo(r){ const n = nivel(r); return `<div class="grav ${n.id}" ${n.id==="alto"?'role="alert"':''}><span class="i">${n.id==="alto"?"⚠️":n.id==="medio"?"❗":"✓"}</span><div><b>NÍVEL DE GRAVIDADE ${n.nome}</b><span>${n.txt}</span></div></div>`; }
+function emergencia(r){
+  const fones = [...new Set(r.risco.categorias.flatMap(c => FONES_POR_CATEGORIA[c.id] || ["190","192"]))];
+  return `<section class="emerg"><div class="top">🚨 RISCO DE VIDA · ${r.risco.categorias.map(c => esc(c.nome)).join(" · ")}</div><div class="lead">Proteja-se e ligue agora:</div>
+    <div class="fones">${fones.map(n => { const t = TELEFONES.find(x => x.numero === n); return `<a href="tel:${n}"><b>${n}</b><span>${esc(t.nome)}</span></a>`; }).join("")}</div>
+    <h3>Primeiros passos</h3><ol>${PRIMEIROS_PASSOS.map(p => `<li>${esc(p)}</li>`).join("")}</ol></section>`;
+}
 function render(){
   const orig = $("#relato").value;
   if (orig.trim().length < 5){ $("#out").innerHTML = `<div class="alert amber"><b>Escreva um pouco mais</b>Conte o que encontrou e onde.</div>`; return; }
   ORIG = orig; const r = analisar(orig);
-  let h = r.alertas.map(([cls,t,b]) => `<div class="alert ${cls}"><b>${t}</b>${b}</div>`).join("");
+  r.risco = detectarRiscoDeVida(orig);
+  if (r.risco.grave) { if (r.principal && r.principal !== "POP-ARA-006") r.compl = [r.principal, ...(r.compl||[]).filter(c => c !== "POP-ARA-006")].slice(0,4); r.principal = "POP-ARA-006"; r.compl = r.compl || []; r.alertas = r.alertas.filter(a => a[0] !== "red"); }
+  let h = selo(r) + (r.risco.grave ? emergencia(r) : "") + r.alertas.map(([cls,t,b]) => `<div class="alert ${cls}"><b>${t}</b>${b}</div>`).join("");
   const L = r.local;
   if (Object.keys(L).length) h += `<div class="card"><div class="kicker">Local identificado</div><div class="loc">${Object.entries(L).map(([k,v]) => `<span><b>${k}:</b> ${esc(v)}</span>`).join("")}</div></div>`;
 
