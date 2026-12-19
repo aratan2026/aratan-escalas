@@ -1,0 +1,1898 @@
+[
+ {
+  "code": "POP-ARA-001",
+  "title": "Elaboração, aprovação e controle de documentos operacionais",
+  "processo": "Gestão documental",
+  "base": "Cap. XIV (Arts. 557 a 607); Cap. X, Seção III (Arts. 371 a 374)",
+  "frequencia": "Sempre que um documento for criado ou alterado; revisão periódica conforme criticidade (sugestão: anual para POPs críticos, a cada 2 anos para os demais).",
+  "objetivo": "Padronizar como os POPs, Instruções de Trabalho (ITs), checklists e formulários da ARATAN são criados, revisados, aprovados, publicados e retirados de uso, garantindo que cada profissional trabalhe sempre com a versão vigente e aprovada.",
+  "aplicacao": "Todos os documentos operacionais controlados da ARATAN (POPs, ITs, protocolos, checklists, formulários, cronogramas e planos operacionais), em todas as operações e empreendimentos atendidos.",
+  "definicoes": [
+   [
+    "Documento controlado",
+    "Documento com código único, versão, responsável e autoridade de aprovação identificados."
+   ],
+   [
+    "Minuta",
+    "Versão em elaboração ou análise. Não pode ser apresentada como norma definitiva (Art. 571)."
+   ],
+   [
+    "Documento obsoleto",
+    "Versão substituída, retirada do uso operacional ativo, preservada apenas para histórico ou auditoria."
+   ],
+   [
+    "Cadastro documental",
+    "Lista mestra com os dados de todos os documentos controlados (Art. 566)."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Direção",
+    "Aprova políticas, regulamentos e POPs; homologa o padrão de codificação."
+   ],
+   [
+    "Gerência Operacional",
+    "Identifica a necessidade, designa o elaborador, analisa coerência e encaminha para aprovação; mantém o cadastro documental."
+   ],
+   [
+    "Elaborador (técnico ou operacional designado)",
+    "Redige o documento conforme o Art. 576 e propõe treinamento."
+   ],
+   [
+    "Supervisor Operacional",
+    "Aplica os documentos vigentes em campo, comunica falhas ou procedimentos inadequados."
+   ],
+   [
+    "Profissional ARATAN",
+    "Utiliza somente a versão vigente e comunica dúvidas ou inconsistências."
+   ]
+  ],
+  "requisitos": [
+   "Necessidade identificada (nova rotina, risco, não conformidade recorrente, mudança legal ou contratual).",
+   "Verificação, no cadastro documental, de que não existe documento semelhante (evitar duplicidade, Art. 567 §2º).",
+   "Conhecimento do contrato e dos requisitos legais aplicáveis à atividade."
+  ],
+  "materiais": [
+   "Modelo padrão de POP com identidade visual ARATAN",
+   "Cadastro documental (lista mestra)",
+   "Repositório oficial (pasta controlada no Drive ou sistema equivalente)"
+  ],
+  "seguranca": [
+   "Não incluir instruções que exijam habilitação técnica inexistente na equipe (Art. 577 §2º).",
+   "Atividades sujeitas a NR-10, NR-33, NR-35 ou outra norma técnica devem ter validação de profissional habilitado (Art. 570 §4º).",
+   "O POP não pode criar novas obrigações trabalhistas ou contratuais por simples publicação (Art. 577 §3º; Art. 374 §4º)."
+  ],
+  "etapas": [
+   [
+    "Gerência Operacional",
+    "Registrar a necessidade do documento e consultar o cadastro documental para evitar duplicidade."
+   ],
+   [
+    "Gerência Operacional",
+    "Designar o elaborador e definir o prazo de elaboração."
+   ],
+   [
+    "Elaborador",
+    "Redigir a minuta no modelo padrão contendo os 14 campos do Art. 576 (identificação, objetivo, campo de aplicação, definições, responsáveis, requisitos, materiais, segurança, etapas, critérios de qualidade, exceções, registros, documentos relacionados e aprovação)."
+   ],
+   [
+    "Elaborador",
+    "Identificar a minuta com a marca \"MINUTA\" e número de versão 0.x."
+   ],
+   [
+    "Gerência Operacional",
+    "Analisar clareza, aplicabilidade, compatibilidade com contratos e com outros documentos. Devolver com observações, se necessário."
+   ],
+   [
+    "Profissional habilitado",
+    "Validar tecnicamente, quando a atividade envolver atribuição técnica regulamentada."
+   ],
+   [
+    "Direção",
+    "Aprovar o documento, atribuindo versão 1.0 (ou incremento seguinte), data de aprovação e data de vigência."
+   ],
+   [
+    "Gerência Operacional",
+    "Publicar no repositório oficial, atualizar o cadastro documental e retirar ou marcar como OBSOLETA a versão anterior."
+   ],
+   [
+    "Gerência Operacional",
+    "Comunicar a alteração aos profissionais abrangidos e programar treinamento quando a mudança alterar a forma de execução."
+   ],
+   [
+    "Supervisor Operacional",
+    "Recolher cópias impressas desatualizadas nos empreendimentos."
+   ],
+   [
+    "Gerência Operacional",
+    "Revisar o documento na periodicidade definida ou diante dos gatilhos do Art. 573, registrando inclusive revisões sem alteração."
+   ]
+  ],
+  "criterios": [
+   "100% dos documentos em uso possuem código, versão, data de vigência e aprovador identificados.",
+   "Nenhuma versão obsoleta encontrada em uso nas auditorias.",
+   "Profissionais afetados orientados antes da entrada em vigor da alteração.",
+   "Linguagem objetiva e compreensível para o público a que se destina (Art. 568)."
+  ],
+  "excecoes": [
+   [
+    "Conflito entre documentos",
+    "Prevalece o de nível superior (lei, contrato, RIC). Comunicar à Gerência para revisão documental (Art. 564)."
+   ],
+   [
+    "Procedimento próprio do cliente",
+    "Verificar compatibilidade com o escopo contratado antes de incorporar; manter a identificação de origem e aprovação do cliente (Art. 580)."
+   ],
+   [
+    "Necessidade urgente de nova instrução",
+    "Pode ser aplicada como teste controlado, com objetivo, responsável e período definidos e autorização da Gerência (Art. 571 §§2º e 3º)."
+   ],
+   [
+    "POP inseguro ou ilegal na prática",
+    "Não executar a etapa; comunicar imediatamente a Gerência (Art. 578 §3º)."
+   ]
+  ],
+  "registros": [
+   [
+    "Cadastro documental (lista mestra)",
+    "Gerência Operacional",
+    "Permanente"
+   ],
+   [
+    "Histórico de revisões de cada documento",
+    "Gerência Operacional",
+    "Permanente"
+   ],
+   [
+    "Registro de comunicação/treinamento sobre alterações",
+    "Gerência Operacional",
+    "Conforme tabela de temporalidade"
+   ],
+   [
+    "Versões obsoletas",
+    "Gerência Operacional",
+    "Arquivo histórico, sem uso operacional"
+   ]
+  ],
+  "documentos": [
+   "RIC-ARA-001, Capítulo XIV",
+   "Matriz de alçadas (a aprovar)",
+   "Tabela de temporalidade documental (a elaborar)"
+  ]
+ },
+ {
+  "code": "POP-ARA-002",
+  "title": "Planejamento e execução de vistorias e inspeções operacionais",
+  "processo": "Supervisão operacional",
+  "base": "Cap. X, Seções I a V (Arts. 363 a 384); Cap. XVII, Seção II (Arts. 736 a 739)",
+  "frequencia": "Conforme cronograma de fiscalização de cada empreendimento (diário, semanal, mensal) e de forma extraordinária quando houver incidente, reclamação, risco ou falha recorrente.",
+  "objetivo": "Estabelecer o padrão de planejamento, execução e registro das vistorias de campo, para que as inspeções sejam técnicas, imparciais, comparáveis e baseadas em evidências verificáveis.",
+  "aplicacao": "Vistorias e inspeções realizadas pelos supervisores e gerentes da ARATAN nas áreas comuns, instalações e serviços dos empreendimentos atendidos, dentro do escopo contratado.",
+  "definicoes": [
+   [
+    "Vistoria de rotina",
+    "Inspeção prevista no cronograma de fiscalização."
+   ],
+   [
+    "Vistoria extraordinária",
+    "Inspeção motivada por incidente, reclamação, risco ou determinação competente (Art. 369 §3º)."
+   ],
+   [
+    "Classificações do checklist",
+    "C = conforme; NC = não conforme; NA = não aplicável (justificar); NV = não verificado."
+   ],
+   [
+    "Evidência operacional",
+    "Informação verificável que sustenta o registro: foto, documento, registro de sistema, observação documentada."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Gerência Operacional",
+    "Aprova o cronograma de fiscalização, distribui áreas entre supervisores e acompanha o cumprimento."
+   ],
+   [
+    "Supervisor Operacional",
+    "Planeja o roteiro, executa a vistoria, registra evidências e encaminha não conformidades."
+   ],
+   [
+    "Síndico / representante",
+    "Recebe as constatações pelos canais contratuais."
+   ]
+  ],
+  "requisitos": [
+   "Cronograma de fiscalização aprovado considerando porte, unidades, blocos, áreas comuns, serviços contratados e histórico (Art. 368).",
+   "Checklist vigente do serviço a ser verificado.",
+   "Conhecimento do contrato, das frequências pactuadas e dos padrões de qualidade.",
+   "Relação de pendências abertas do empreendimento (para verificação de correções)."
+  ],
+  "materiais": [
+   "Uniforme e crachá institucional",
+   "Celular corporativo com câmera e aplicativo/planilha de registro",
+   "Checklists impressos ou digitais",
+   "Lanterna",
+   "EPIs exigidos para a área a ser vistoriada"
+  ],
+  "seguranca": [
+   "Usar os EPIs exigíveis para cada área (ex.: calçado de segurança em áreas técnicas).",
+   "Não acessar áreas técnicas sem autorização e sem acompanhamento quando exigido; não intervir em equipamentos (Art. 377 §2º; Art. 535 §1º).",
+   "Ao identificar risco grave e iminente, interromper a vistoria e aplicar o POP-ARA-006."
+  ],
+  "etapas": [
+   [
+    "Supervisor Operacional",
+    "Consultar o cronograma do dia, as pendências abertas e os checklists aplicáveis. Definir o roteiro considerando deslocamento e horários de uso das áreas."
+   ],
+   [
+    "Supervisor Operacional",
+    "Chegar ao empreendimento uniformizado, identificar-se na portaria e informar a finalidade da visita (Art. 737)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Contatar o zelador ou preposto da terceirizada, quando necessário, informando o escopo da vistoria sem interferir na execução dos serviços."
+   ],
+   [
+    "Supervisor Operacional",
+    "Percorrer o roteiro aplicando o checklist item a item. Marcar C, NC, NA ou NV conforme a condição efetivamente observada. Nunca marcar como conforme o que não foi verificado."
+   ],
+   [
+    "Supervisor Operacional",
+    "Fotografar o objeto da inspeção (não as pessoas), com data e hora, evitando expor moradores ou trabalhadores (Art. 382 §1º)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Para cada NC, registrar: requisito não atendido, descrição objetiva, local, evidência e classificação de criticidade (baixa, média, alta, crítica). Abrir o registro conforme o POP-ARA-003."
+   ],
+   [
+    "Supervisor Operacional",
+    "Verificar as correções das pendências anteriores e atualizar sua situação."
+   ],
+   [
+    "Supervisor Operacional",
+    "Distinguir no registro: fatos constatados, informações de terceiros, hipóteses e recomendações (Art. 383)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Anomalias elétricas, estruturais, hidráulicas ou de equipamentos técnicos: registrar como observação visual e recomendar avaliação por profissional habilitado, sem emitir diagnóstico."
+   ],
+   [
+    "Supervisor Operacional",
+    "Finalizar o checklist no mesmo dia, indicando limitações (áreas não acessadas, falta de instrumento)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Comunicar ao preposto da terceirizada e/ou ao responsável do condomínio as NCs pelos canais definidos."
+   ],
+   [
+    "Gerência Operacional",
+    "Revisar semanalmente os checklists realizados, o cumprimento do cronograma e os indicadores."
+   ]
+  ],
+  "criterios": [
+   "Cronograma de vistorias cumprido (meta sugerida: ≥ 95%).",
+   "Checklists completos no mesmo dia, sem itens em branco; NA justificados.",
+   "Toda NC com evidência, classificação e responsável pelo encaminhamento.",
+   "Linguagem objetiva, sem julgamentos pessoais."
+  ],
+  "excecoes": [
+   [
+    "Acesso negado a uma área",
+    "Registrar como NV com o motivo e informar a Gerência."
+   ],
+   [
+    "Risco grave identificado",
+    "Priorizar a proteção das pessoas, isolar se possível e acionar o POP-ARA-006."
+   ],
+   [
+    "Necessidade de entrar em unidade privativa",
+    "Seguir o POP-ARA-007. A condição de supervisor não autoriza ingresso."
+   ],
+   [
+    "Cronograma incompatível com a capacidade real",
+    "Registrar e propor adequação à Gerência (Art. 584 §2º)."
+   ]
+  ],
+  "registros": [
+   [
+    "Checklist de vistoria preenchido",
+    "Supervisor Operacional",
+    "Conforme tabela de temporalidade"
+   ],
+   [
+    "Registro fotográfico com data/hora",
+    "Supervisor Operacional",
+    "Repositório do empreendimento"
+   ],
+   [
+    "Registro de não conformidades",
+    "Supervisor Operacional",
+    "Conforme POP-ARA-003"
+   ],
+   [
+    "Cronograma de fiscalização e controle de execução",
+    "Gerência Operacional",
+    "Período contratual"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-003",
+   "POP-ARA-006",
+   "POP-ARA-007",
+   "Checklists por serviço (limpeza, jardinagem, lazer, manutenção)",
+   "Contratos dos serviços fiscalizados"
+  ]
+ },
+ {
+  "code": "POP-ARA-003",
+  "title": "Registro e tratamento de não conformidades e ações corretivas",
+  "processo": "Supervisão operacional / Qualidade",
+  "base": "Cap. X, Seções VI e VII (Arts. 385 a 393); Cap. XIV, Seção IX (Arts. 594 a 597)",
+  "frequencia": "A cada não conformidade identificada. Acompanhamento das pendências: semanal.",
+  "objetivo": "Garantir que toda não conformidade seja registrada de forma rastreável, classificada pela criticidade, tratada pelo responsável competente e encerrada somente com evidência de correção.",
+  "aplicacao": "Não conformidades identificadas em vistorias, reclamações, auditorias ou ocorrências, relativas a serviços próprios, de terceirizadas ou a condições das instalações dos empreendimentos atendidos.",
+  "definicoes": [
+   [
+    "Não conformidade (NC)",
+    "Descumprimento de requisito legal, contratual, técnico ou de procedimento aprovado."
+   ],
+   [
+    "Correção",
+    "Eliminação imediata da condição observada."
+   ],
+   [
+    "Ação corretiva",
+    "Providência que elimina a causa, para evitar a repetição."
+   ],
+   [
+    "Criticidade",
+    "Baixa, Média, Alta ou Crítica/Emergencial (Art. 386)."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Supervisor Operacional",
+    "Registra a NC, classifica, comunica o responsável, acompanha prazos e verifica a correção."
+   ],
+   [
+    "Gerência Operacional",
+    "Valida classificações altas e críticas, trata atrasos e escalonamentos, analisa causas de NCs recorrentes."
+   ],
+   [
+    "Preposto da terceirizada",
+    "Recebe a comunicação e apresenta resposta e plano de ação dentro dos limites do contrato."
+   ],
+   [
+    "Síndico / contratante",
+    "Decide sobre medidas contratuais (notificações, multas) quando cabíveis."
+   ]
+  ],
+  "requisitos": [
+   "Identificação do requisito não atendido (cláusula contratual, POP, norma).",
+   "Planilha ou sistema de controle de NCs com numeração única."
+  ],
+  "materiais": [
+   "Formulário/registro de NC",
+   "Celular corporativo para evidências",
+   "Planilha de controle de pendências"
+  ],
+  "seguranca": [
+   "NC crítica com risco às pessoas: proteger primeiro, registrar depois (Art. 401 §3º)."
+  ],
+  "etapas": [
+   [
+    "Supervisor Operacional",
+    "Abrir o registro com número único e preencher: requisito não atendido, descrição objetiva, local, data, riscos, evidências (Art. 387)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Classificar a criticidade: Baixa (impacto limitado), Média (afeta qualidade, exige correção programada), Alta (potencial de dano, reincidência grave) ou Crítica (risco grave ou iminente)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Se Crítica: acionar imediatamente a Gerência e aplicar o POP-ARA-006 em paralelo."
+   ],
+   [
+    "Supervisor Operacional",
+    "Comunicar o responsável competente (preposto da terceirizada, zelador, fornecedor ou síndico) pelo canal contratual, com descrição, evidência e solicitação de providência."
+   ],
+   [
+    "Supervisor Operacional",
+    "Registrar o prazo aplicável. O prazo deve vir do contrato, de acordo formal ou de decisão do responsável competente; a ARATAN não impõe prazos ou penalidades por conta própria (Art. 392 §2º). Referência sugerida a validar: Alta até 48 h; Média até 7 dias; Baixa até a próxima vistoria de rotina."
+   ],
+   [
+    "Supervisor Operacional",
+    "Solicitar plano de ação quando a NC for Alta, recorrente ou exigir análise de causa."
+   ],
+   [
+    "Supervisor Operacional",
+    "Acompanhar a situação semanalmente e registrar cada mudança de status: aberta, comunicada, em tratamento, aguardando verificação, encerrada."
+   ],
+   [
+    "Supervisor Operacional",
+    "Comunicar à Gerência os atrasos relevantes e as impossibilidades de cumprimento, com os fatores envolvidos."
+   ],
+   [
+    "Supervisor Operacional",
+    "Verificar em campo a correção e registrar evidência (foto depois). Só então encerrar. Resposta do fornecedor ou plano de ação recebido não encerra a NC (Art. 393)."
+   ],
+   [
+    "Gerência Operacional",
+    "Mensalmente, analisar NCs recorrentes, identificar causas (dimensionamento, materiais, procedimento, treinamento) e propor ações ao cliente ou revisão de POP."
+   ]
+  ],
+  "criterios": [
+   "100% das NCs com número, evidência, criticidade, responsável e prazo.",
+   "Nenhuma NC encerrada sem evidência de verificação.",
+   "Percentual de correções no prazo (meta sugerida: ≥ 85%).",
+   "Taxa de reincidência acompanhada mensalmente."
+  ],
+  "excecoes": [
+   [
+    "Terceirizada não responde",
+    "Reiterar pelo canal formal e escalonar à Gerência, que avalia acionar o contratante (POP-ARA-004)."
+   ],
+   [
+    "Divergência sobre a procedência",
+    "Registrar a posição do fornecedor no histórico e submeter à Gerência com as evidências."
+   ],
+   [
+    "NC depende de decisão do condomínio (verba, obra)",
+    "Manter aberta com status \"aguardando decisão do contratante\" e incluí-la no relatório gerencial."
+   ],
+   [
+    "Nova evidência muda a gravidade",
+    "Reclassificar e registrar o motivo (Art. 386 §3º)."
+   ]
+  ],
+  "registros": [
+   [
+    "Registro individual de NC com histórico",
+    "Supervisor Operacional",
+    "Conforme tabela de temporalidade"
+   ],
+   [
+    "Planilha de controle de pendências",
+    "Supervisor Operacional",
+    "Período contratual"
+   ],
+   [
+    "Planos de ação recebidos",
+    "Supervisor Operacional",
+    "Junto à NC"
+   ],
+   [
+    "Análise mensal de recorrência",
+    "Gerência Operacional",
+    "Relatório gerencial"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-002",
+   "POP-ARA-004",
+   "POP-ARA-006",
+   "POP-ARA-013"
+  ]
+ },
+ {
+  "code": "POP-ARA-004",
+  "title": "Fiscalização de empresas terceirizadas",
+  "processo": "Gestão de terceirizadas",
+  "base": "Cap. X, Seções VIII e IX (Arts. 394 a 401); Cap. VIII, Seção VIII (Arts. 302 a 305); Cap. XVIII, Seções VI, IX e X (Arts. 807 a 828)",
+  "frequencia": "Implantação: no início de cada contrato. Fiscalização: conforme cronograma. Reunião de desempenho: mensal (sugestão).",
+  "objetivo": "Padronizar a fiscalização dos serviços terceirizados (limpeza, portaria, jardinagem, manutenção etc.), separando claramente a verificação do resultado contratado do poder de direção do empregador da terceirizada.",
+  "aplicacao": "Empresas terceirizadas que prestam serviço aos empreendimentos atendidos, quando a fiscalização estiver incluída no contrato da ARATAN e nos poderes conferidos pelo cliente.",
+  "definicoes": [
+   [
+    "Fiscalização de resultado",
+    "Verificação se o serviço contratado foi entregue no padrão, frequência e prazo pactuados."
+   ],
+   [
+    "Poder diretivo",
+    "Direção dos empregados da terceirizada, que pertence exclusivamente ao empregador (admitir, punir, escalar, conceder férias)."
+   ],
+   [
+    "Preposto",
+    "Representante formal da terceirizada para receber comunicações."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Gerência Operacional",
+    "Conduz a reunião de implantação, define canais e critérios de avaliação, trata escalonamentos com o contratante."
+   ],
+   [
+    "Supervisor Operacional",
+    "Fiscaliza em campo, registra NCs, comunica o preposto, acompanha correções."
+   ],
+   [
+    "Preposto da terceirizada",
+    "Recebe as comunicações e orienta seus empregados."
+   ],
+   [
+    "Síndico / contratante",
+    "Decide sobre notificações formais, multas, substituições e rescisões."
+   ]
+  ],
+  "requisitos": [
+   "Cópia do contrato da terceirizada (objeto, escopo, frequências, padrões, penalidades).",
+   "Identificação do preposto e dos canais de comunicação.",
+   "Checklists do serviço aprovados."
+  ],
+  "materiais": [
+   "Contrato e anexos",
+   "Checklist do serviço",
+   "Modelo de comunicação formal de NC",
+   "Modelo de ata de reunião"
+  ],
+  "seguranca": [
+   "Verificar de forma visual o uso de EPIs, sinalização, armazenamento de produtos e isolamento de áreas (Art. 400). A verificação visual não substitui laudo ou inspeção especializada.",
+   "Risco grave e iminente: priorizar a proteção das pessoas e comunicar imediatamente, sem aguardar trâmite administrativo (Art. 396 §4º)."
+  ],
+  "etapas": [
+   [
+    "Gerência Operacional",
+    "Implantação: realizar reunião inicial com o preposto apresentando escopo, áreas, horários, acessos, segurança, canais, critérios de qualidade, regras de registro, emergências e substituições (Art. 808). Registrar em ata."
+   ],
+   [
+    "Gerência Operacional",
+    "Deixar claro na reunião que a ARATAN fiscaliza resultados e que a gestão dos empregados é da terceirizada (Art. 809)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Executar as vistorias conforme o POP-ARA-002, usando checklists baseados no contrato."
+   ],
+   [
+    "Supervisor Operacional",
+    "Comunicar as NCs ao preposto (não diretamente ao empregado como ordem) com descrição objetiva, requisito contratual, evidência e solicitação de providência (Art. 397)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Incorporar as respostas do fornecedor ao histórico da NC e acompanhar até a verificação (POP-ARA-003)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Registrar insuficiências de pessoal, materiais ou equipamentos e encaminhá-las à Gerência, sem suprir a falha executando o serviço (Art. 366 §2º)."
+   ],
+   [
+    "Gerência Operacional",
+    "Mensalmente, consolidar indicadores (cumprimento de cronograma, % conforme, NCs, reincidência, prazo de correção) e realizar reunião de desempenho com o preposto. Registrar em ata."
+   ],
+   [
+    "Gerência Operacional",
+    "Diante de recorrência, recomendar ao contratante: revisão de método, cronograma, reforço de treinamento ou de equipe, com fundamentos objetivos (Art. 398)."
+   ],
+   [
+    "Gerência Operacional",
+    "Quando cabível notificação formal ou penalidade contratual, preparar minuta e submeter à aprovação do contratante. A ARATAN não aplica multas nem rescinde em nome do cliente (Art. 826)."
+   ]
+  ],
+  "criterios": [
+   "Ata de implantação assinada para cada contrato fiscalizado.",
+   "Comunicações formais com requisito contratual e evidência.",
+   "Avaliação baseada no conjunto de evidências, não em ocorrência isolada (Art. 405).",
+   "Nenhuma ordem direta de gestão de pessoal a empregado de terceiro."
+  ],
+  "excecoes": [
+   [
+    "Empregado da terceirizada em situação de risco",
+    "Orientar a interrupção da atividade insegura, comunicar o preposto imediatamente e registrar."
+   ],
+   [
+    "Pedido de substituição de profissional",
+    "Encaminhar ao preposto com fundamentos objetivos; a decisão é do empregador (Art. 304 §2º)."
+   ],
+   [
+    "Conduta desrespeitosa de empregado terceirizado com morador",
+    "Registrar fatos, comunicar o preposto e a Gerência; não aplicar advertência."
+   ],
+   [
+    "Contrato omisso quanto a um padrão",
+    "Registrar como oportunidade de melhoria e recomendar ajuste contratual ao contratante."
+   ]
+  ],
+  "registros": [
+   [
+    "Ata de reunião de implantação",
+    "Gerência Operacional",
+    "Período contratual + histórico"
+   ],
+   [
+    "Comunicações formais de NC e respostas",
+    "Supervisor Operacional",
+    "Junto ao registro da NC"
+   ],
+   [
+    "Atas de reunião de desempenho",
+    "Gerência Operacional",
+    "Período contratual"
+   ],
+   [
+    "Relatório mensal de indicadores da terceirizada",
+    "Gerência Operacional",
+    "Período contratual"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-002",
+   "POP-ARA-003",
+   "POP-ARA-006",
+   "POP-ARA-013",
+   "Contrato da terceirizada"
+  ]
+ },
+ {
+  "code": "POP-ARA-005",
+  "title": "Atendimento de solicitações e reclamações de moradores",
+  "processo": "Hospitalidade residencial",
+  "base": "Cap. VI, Seções II a VI (Arts. 188 a 196 e correlatos); Cap. XVII, Seção VII",
+  "frequencia": "A cada solicitação ou reclamação recebida, por qualquer canal.",
+  "objetivo": "Padronizar o recebimento, registro, encaminhamento, retorno e encerramento das demandas de moradores e usuários, com cordialidade, sem promessas infundadas e sem perda de informações.",
+  "aplicacao": "Solicitações e reclamações recebidas presencialmente, por telefone, e-mail, aplicativo ou mensagem, por qualquer profissional da ARATAN, nos empreendimentos atendidos.",
+  "definicoes": [
+   [
+    "Solicitação",
+    "Pedido de providência, informação ou serviço."
+   ],
+   [
+    "Reclamação",
+    "Manifestação de insatisfação com serviço, conduta ou condição do empreendimento."
+   ],
+   [
+    "Status da demanda",
+    "Recebida, em análise, encaminhada, em execução, pendente, concluída (Art. 190 §1º)."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Profissional ARATAN",
+    "Recebe com cordialidade, registra e encaminha."
+   ],
+   [
+    "Supervisor Operacional",
+    "Analisa, encaminha ao responsável, acompanha e dá retorno ao solicitante."
+   ],
+   [
+    "Gerência Operacional",
+    "Trata reclamações graves, recorrentes ou fora da alçada do supervisor."
+   ]
+  ],
+  "requisitos": [
+   "Canal oficial de registro de demandas definido para o empreendimento (sistema, planilha ou aplicativo).",
+   "Conhecimento do escopo contratual e dos limites de atuação."
+  ],
+  "materiais": [
+   "Sistema/planilha de registro de demandas",
+   "Celular corporativo"
+  ],
+  "seguranca": [
+   "Diante de comportamento ofensivo, ameaçador ou violento, o profissional não é obrigado a permanecer exposto: manter a serenidade, afastar-se e acionar a Gerência ou serviços competentes (Art. 196)."
+  ],
+  "etapas": [
+   [
+    "Profissional ARATAN",
+    "Acolher o solicitante com cumprimento, identificação e postura atenta. Ouvir a exposição sem interromper, sem reação defensiva e sem atribuir culpa (Art. 193)."
+   ],
+   [
+    "Profissional ARATAN",
+    "Verificar se há risco imediato. Se houver, aplicar o POP-ARA-006."
+   ],
+   [
+    "Profissional ARATAN",
+    "Registrar a demanda: data, canal, empreendimento/local, descrição objetiva, classificação de urgência (Art. 189)."
+   ],
+   [
+    "Profissional ARATAN",
+    "Informar ao solicitante o número do registro e os próximos passos conhecidos. Não prometer prazo ou solução sem validação."
+   ],
+   [
+    "Supervisor Operacional",
+    "Analisar se a demanda está no escopo da ARATAN. Se não estiver, orientar com clareza o canal correto (síndico, administradora, terceirizada)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Encaminhar ao responsável pela execução, com prazo aplicável ou previsão validada."
+   ],
+   [
+    "Supervisor Operacional",
+    "Atualizar o status a cada mudança. Confirmação de recebimento não significa providência executada (Art. 190)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Dar retorno ao solicitante sobre o andamento e sobre impedimentos relevantes, sem omitir dificuldades."
+   ],
+   [
+    "Supervisor Operacional",
+    "Encerrar somente com evidência compatível com a demanda e comunicar o solicitante (Art. 190 §2º)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Em reclamação procedente: reconhecer o transtorno, informar as providências e, quando apropriado, apresentar desculpas institucionais sinceras, sem assumir precipitadamente responsabilidade jurídica (Art. 194)."
+   ],
+   [
+    "Gerência Operacional",
+    "Mensalmente, analisar reclamações recorrentes para identificar causas e alimentar planos de ação e indicadores (Art. 195)."
+   ]
+  ],
+  "criterios": [
+   "100% das demandas registradas com número e status.",
+   "Primeiro retorno ao solicitante (referência sugerida a validar: até 24 h úteis).",
+   "Nenhuma demanda encerrada sem evidência.",
+   "Solicitante não precisa repetir informações já registradas (Art. 191 §3º)."
+  ],
+  "excecoes": [
+   [
+    "Pedido fora do escopo ou que exija privilégio indevido",
+    "Recusar com cordialidade, explicar o limite e orientar o canal adequado."
+   ],
+   [
+    "Reclamação contra profissional da ARATAN",
+    "Registrar com discrição e encaminhar à Gerência; se envolver assédio ou irregularidade grave, aplicar o POP-ARA-015."
+   ],
+   [
+    "Troca de turno ou de supervisor com demandas abertas",
+    "Transferir pelo POP-ARA-012, sem perda de histórico."
+   ],
+   [
+    "Demanda depende do síndico",
+    "Encaminhar formalmente e manter status \"aguardando contratante\"."
+   ]
+  ],
+  "registros": [
+   [
+    "Registro da demanda com histórico de status",
+    "Supervisor Operacional",
+    "Conforme tabela de temporalidade"
+   ],
+   [
+    "Evidência de conclusão",
+    "Supervisor Operacional",
+    "Junto ao registro"
+   ],
+   [
+    "Análise mensal de reclamações",
+    "Gerência Operacional",
+    "Relatório gerencial"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-006",
+   "POP-ARA-012",
+   "POP-ARA-013",
+   "POP-ARA-015"
+  ]
+ },
+ {
+  "code": "POP-ARA-006",
+  "title": "Classificação e escalonamento de ocorrências e resposta inicial a emergências",
+  "processo": "Segurança e continuidade",
+  "base": "Cap. VIII, Seção VI (Arts. 293 a 297); Cap. XIII, Seção X (Arts. 541 a 544); Cap. XVII, Seção X (Arts. 770 a 772); Cap. XI, Seção VIII (Arts. 445 a 449); Cap. X, Art. 401",
+  "frequencia": "A cada ocorrência operacional, incidente ou emergência.",
+  "objetivo": "Definir como as ocorrências são classificadas, a quem e em quanto tempo são comunicadas, e como deve ser a resposta inicial em emergências, priorizando a proteção das pessoas e o acionamento dos serviços competentes.",
+  "aplicacao": "Todos os profissionais da ARATAN em qualquer empreendimento atendido, inclusive em plantão ou acionamento emergencial.",
+  "definicoes": [
+   [
+    "Rotineira",
+    "Demanda ordinária, tratável no fluxo regular."
+   ],
+   [
+    "Prioritária",
+    "Impacto relevante, exige encaminhamento e acompanhamento preferencial."
+   ],
+   [
+    "Crítica",
+    "Risco significativo a pessoas, instalações, informações ou continuidade de serviços."
+   ],
+   [
+    "Emergencial",
+    "Exige resposta imediata de proteção e acionamento de recursos competentes (Art. 295)."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Profissional ARATAN",
+    "Identifica, protege-se, aciona serviços de emergência e comunica o supervisor."
+   ],
+   [
+    "Supervisor Operacional",
+    "Coordena a resposta inicial dentro da competência, comunica Gerência e síndico, registra."
+   ],
+   [
+    "Gerência Operacional",
+    "Comunica a Direção e o contratante em ocorrências críticas; define o responsável pela comunicação."
+   ],
+   [
+    "Direção",
+    "Autoriza posicionamentos institucionais e comunicação externa (porta-voz)."
+   ]
+  ],
+  "requisitos": [
+   "Lista de contatos de emergência do empreendimento atualizada (SAMU 192, Bombeiros 193, Polícia 190, Defesa Civil 199, concessionárias, síndico, zelador, Gerência).",
+   "Escala de plantão/acionamento vigente, quando houver."
+  ],
+  "materiais": [
+   "Celular corporativo com contatos de emergência",
+   "Formulário de registro de ocorrência",
+   "Lanterna",
+   "Material de isolamento (fita/cone), quando disponível"
+  ],
+  "seguranca": [
+   "Proteger a própria integridade antes de qualquer ação (Art. 542, II).",
+   "Não realizar primeiros socorros ou intervenções técnicas sem capacitação (Art. 543).",
+   "Não desativar dispositivos de segurança nem improvisar soluções perigosas (Art. 536)."
+  ],
+  "etapas": [
+   [
+    "Profissional ARATAN",
+    "Identificar a situação e avaliar se há risco às pessoas. Afastar-se do perigo."
+   ],
+   [
+    "Profissional ARATAN",
+    "Emergência: acionar imediatamente o serviço público competente (192, 193, 190) informando local, natureza aparente, riscos e vítimas."
+   ],
+   [
+    "Profissional ARATAN",
+    "Isolar ou afastar pessoas da área quando seguro; preservar rotas de acesso para o socorro."
+   ],
+   [
+    "Profissional ARATAN",
+    "Comunicar o supervisor ou plantonista imediatamente após o acionamento do socorro."
+   ],
+   [
+    "Supervisor Operacional",
+    "Classificar a ocorrência (rotineira, prioritária, crítica, emergencial) e comunicar conforme a matriz abaixo. Referência sugerida a validar: Emergencial e Crítica: Gerência e síndico imediatamente, por telefone; Prioritária: Gerência no mesmo turno; Rotineira: fluxo regular."
+   ],
+   [
+    "Supervisor Operacional",
+    "Comunicar com objetividade: local, natureza aparente, riscos conhecidos, providências adotadas. Evitar especulações (Art. 544)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Preservar evidências e o local, na medida legal, até a chegada das autoridades."
+   ],
+   [
+    "Supervisor Operacional",
+    "Após o atendimento, registrar a ocorrência distinguindo fatos observados, informações de terceiros e providências executadas (Art. 772 §1º)."
+   ],
+   [
+    "Gerência Operacional",
+    "Em ocorrência crítica, comunicar a Direção. Nenhum profissional fala com imprensa ou publica sobre o fato sem autorização; a comunicação externa é feita pelo porta-voz designado (Art. 445)."
+   ],
+   [
+    "Gerência Operacional",
+    "Realizar avaliação pós-ocorrência: causas, falhas de controle, ações corretivas e eventual revisão de POP."
+   ]
+  ],
+  "criterios": [
+   "Socorro acionado sem atraso em 100% das emergências.",
+   "Comunicações dentro dos tempos definidos na matriz.",
+   "Registro completo da ocorrência em até 24 h após o atendimento (sugestão).",
+   "Nenhuma divulgação de imagem ou dado sensível de vítimas."
+  ],
+  "excecoes": [
+   [
+    "Emergência dentro de unidade privativa",
+    "Acionar serviços públicos e síndico; ingresso só nas hipóteses legais e estritamente necessárias (POP-ARA-007; Art. 742)."
+   ],
+   [
+    "Acidente com profissional",
+    "Após o socorro, aplicar o POP-ARA-010 (comunicação de acidente e CAT)."
+   ],
+   [
+    "Incidente com dados ou imagens",
+    "Aplicar o POP-ARA-009."
+   ],
+   [
+    "Ordens conflitantes durante a ocorrência",
+    "Priorizar segurança e legalidade; buscar a orientação do responsável competente (Art. 297)."
+   ]
+  ],
+  "registros": [
+   [
+    "Registro de ocorrência",
+    "Supervisor Operacional",
+    "Conforme tabela de temporalidade"
+   ],
+   [
+    "Registro de comunicações realizadas (horário, destinatário)",
+    "Supervisor Operacional",
+    "Junto à ocorrência"
+   ],
+   [
+    "Relatório pós-ocorrência (críticas/emergenciais)",
+    "Gerência Operacional",
+    "Permanente"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-007",
+   "POP-ARA-009",
+   "POP-ARA-010",
+   "Plano de emergência do empreendimento",
+   "Matriz de contatos de emergência"
+  ]
+ },
+ {
+  "code": "POP-ARA-007",
+  "title": "Acesso a empreendimentos, áreas técnicas e unidades privativas",
+  "processo": "Conduta em ambiente residencial",
+  "base": "Cap. XVII, Seções II e III (Arts. 736 a 744); Cap. XIII, Seção VIII (Arts. 533 a 536)",
+  "frequencia": "A cada ingresso em empreendimento, área técnica ou unidade privativa.",
+  "objetivo": "Padronizar o ingresso e a circulação dos profissionais nos empreendimentos, garantindo segurança, respeito à privacidade e observância dos limites legais, especialmente no acesso a áreas técnicas e unidades privativas.",
+  "aplicacao": "Todos os profissionais da ARATAN, inclusive em vistorias, acompanhamento de manutenção e atendimento de ocorrências.",
+  "definicoes": [
+   [
+    "Área técnica",
+    "Casas de máquinas, quadros elétricos, reservatórios, central de gás, bombas, salas de pressurização e similares."
+   ],
+   [
+    "Unidade privativa",
+    "Apartamento ou casa protegido pela intimidade de seus ocupantes."
+   ],
+   [
+    "Credencial",
+    "Crachá, cartão, chave, tag ou senha de acesso."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Profissional ARATAN",
+    "Cumpre os procedimentos de acesso, usa credenciais apenas para a finalidade autorizada."
+   ],
+   [
+    "Supervisor Operacional",
+    "Agenda e conduz vistorias em unidades privativas com autorização; controla chaves sob sua guarda."
+   ],
+   [
+    "Gerência Operacional",
+    "Trata recusas de acesso e situações que exijam decisão do síndico ou orientação jurídica."
+   ]
+  ],
+  "requisitos": [
+   "Credencial válida e uniforme.",
+   "Para área técnica: autorização e, quando exigido, acompanhamento do responsável.",
+   "Para unidade privativa: autorização do ocupante legitimado ou hipótese legal específica."
+  ],
+  "materiais": [
+   "Crachá institucional",
+   "Termo de autorização de vistoria em unidade (modelo)",
+   "EPIs exigidos para a área técnica"
+  ],
+  "seguranca": [
+   "Em área técnica, apenas inspeção visual. Proibido intervir em instalações elétricas, elevadores, gás, bombas, sistemas de incêndio (Art. 535).",
+   "Trabalho em altura (NR-35), espaço confinado (NR-33) e eletricidade (NR-10) somente com habilitação e requisitos integrais."
+  ],
+  "etapas": [
+   [
+    "Profissional ARATAN",
+    "Identificar-se na portaria, informar a finalidade da visita e seguir o procedimento do empreendimento (Art. 737)."
+   ],
+   [
+    "Profissional ARATAN",
+    "Circular apenas pelos ambientes necessários à atividade (Art. 738)."
+   ],
+   [
+    "Profissional ARATAN",
+    "Área técnica: solicitar autorização/chave ao responsável, usar EPIs, registrar entrada e saída quando houver controle, e não manusear equipamentos."
+   ],
+   [
+    "Supervisor Operacional",
+    "Unidade privativa: solicitar a vistoria ao ocupante informando finalidade, responsável, data e condições (Art. 741 §2º). Obter autorização, preferencialmente por escrito."
+   ],
+   [
+    "Supervisor Operacional",
+    "Durante a atividade na unidade: limitar-se à finalidade, não manusear objetos pessoais, não fotografar além do necessário, não permanecer além do tempo necessário (Art. 743)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Registrar a vistoria apenas com as informações necessárias."
+   ],
+   [
+    "Profissional ARATAN",
+    "Ao sair, devolver chaves e credenciais temporárias e registrar a saída."
+   ],
+   [
+    "Profissional ARATAN",
+    "Comunicar imediatamente o extravio de chaves/cartões ou suspeita de uso indevido (Art. 739 §2º)."
+   ]
+  ],
+  "criterios": [
+   "Nenhum ingresso em unidade privativa sem autorização registrada ou hipótese legal.",
+   "Nenhuma credencial emprestada ou compartilhada.",
+   "Controle de chaves sem divergência."
+  ],
+  "excecoes": [
+   [
+    "Ocupante recusa o ingresso",
+    "Não insistir nem constranger. Registrar e encaminhar à Gerência/síndico para tratamento adequado (Art. 741 §3º)."
+   ],
+   [
+    "Emergência com risco relevante em unidade",
+    "Acionar serviços públicos e o síndico; ingresso somente nas hipóteses legais, com medidas estritamente necessárias e documentação (Art. 742)."
+   ],
+   [
+    "Suspeita genérica ou conveniência administrativa",
+    "Não autoriza ingresso emergencial (Art. 742 §1º)."
+   ],
+   [
+    "Desligamento do profissional",
+    "Recolher credenciais e revisar acessos (Art. 739 §3º)."
+   ]
+  ],
+  "registros": [
+   [
+    "Autorização de vistoria em unidade privativa",
+    "Supervisor Operacional",
+    "Conforme tabela de temporalidade"
+   ],
+   [
+    "Controle de chaves e credenciais",
+    "Supervisor Operacional",
+    "Período contratual"
+   ],
+   [
+    "Comunicação de extravio",
+    "Profissional ARATAN",
+    "Junto ao controle"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-002",
+   "POP-ARA-006",
+   "POP-ARA-011",
+   "Regimento interno do condomínio"
+  ]
+ },
+ {
+  "code": "POP-ARA-008",
+  "title": "Consulta, preservação e disponibilização de imagens de videomonitoramento",
+  "processo": "Proteção de dados e privacidade",
+  "base": "Cap. VII, Seção VI (Arts. 245 a 248); Cap. VII, Seção IV (LGPD)",
+  "frequencia": "A cada solicitação de consulta ou cópia de imagens.",
+  "objetivo": "Garantir que o acesso a imagens de câmeras ocorra apenas para finalidade legítima, com registro, autorização e proteção dos dados dos titulares, em conformidade com a LGPD.",
+  "aplicacao": "Profissionais da ARATAN que tenham acesso autorizado a sistemas de videomonitoramento dos empreendimentos atendidos.",
+  "definicoes": [
+   [
+    "Consulta",
+    "Visualização de gravação para apurar fato específico."
+   ],
+   [
+    "Extração",
+    "Cópia de trecho de gravação para preservação ou entrega."
+   ],
+   [
+    "Titular",
+    "Pessoa identificável nas imagens."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Supervisor Operacional",
+    "Recebe a solicitação, verifica a legitimidade, realiza a consulta autorizada e registra."
+   ],
+   [
+    "Gerência Operacional",
+    "Autoriza extrações e entregas a terceiros; consulta o síndico/controlador e o jurídico quando necessário."
+   ],
+   [
+    "Síndico / controlador",
+    "Decide sobre a entrega de imagens do condomínio, como controlador dos dados."
+   ]
+  ],
+  "requisitos": [
+   "Acesso ao sistema concedido formalmente.",
+   "Solicitação com finalidade, período e local definidos."
+  ],
+  "materiais": [
+   "Formulário de solicitação e registro de consulta de imagens",
+   "Mídia ou link seguro para entrega"
+  ],
+  "seguranca": [
+   "Proibido fotografar telas, enviar imagens a contatos pessoais, compartilhar em grupos informais ou publicar (Art. 246)."
+  ],
+  "etapas": [
+   [
+    "Supervisor Operacional",
+    "Receber a solicitação formal (morador, síndico, autoridade) e registrar: solicitante, finalidade, data/hora e local do fato."
+   ],
+   [
+    "Supervisor Operacional",
+    "Avaliar a legitimidade. Pedido informal ou por curiosidade não autoriza consulta (Art. 246, XI)."
+   ],
+   [
+    "Gerência Operacional",
+    "Autorizar a consulta e, se houver entrega, verificar com o síndico (controlador) e, se necessário, com o jurídico."
+   ],
+   [
+    "Supervisor Operacional",
+    "Realizar a consulta limitada ao período e local informados, em ambiente reservado."
+   ],
+   [
+    "Supervisor Operacional",
+    "Se houver ocorrência relevante, extrair e preservar o trecho com integridade (sem edição), identificando o arquivo."
+   ],
+   [
+    "Gerência Operacional",
+    "Entregar a autoridades ou titulares somente com base legal e autorização do controlador, por canal seguro. Requisição de autoridade: preferencialmente por ofício."
+   ],
+   [
+    "Supervisor Operacional",
+    "Registrar: finalidade, responsável, período pesquisado, trechos extraídos e destinatário (Art. 247 §1º)."
+   ]
+  ],
+  "criterios": [
+   "100% das consultas registradas.",
+   "Nenhuma imagem compartilhada fora do fluxo autorizado.",
+   "Imagens de crianças e adolescentes tratadas com cautela reforçada."
+  ],
+  "excecoes": [
+   [
+    "Morador pede para ver imagem de terceiro",
+    "Não exibir; registrar o pedido e encaminhar ao síndico/controlador."
+   ],
+   [
+    "Prazo de gravação prestes a expirar",
+    "Preservar o trecho imediatamente e depois concluir a análise de entrega."
+   ],
+   [
+    "Divulgação indevida detectada",
+    "Aplicar o POP-ARA-009."
+   ]
+  ],
+  "registros": [
+   [
+    "Registro de consulta/extração de imagens",
+    "Supervisor Operacional",
+    "Conforme tabela de temporalidade"
+   ],
+   [
+    "Autorizações de entrega",
+    "Gerência Operacional",
+    "Conforme tabela de temporalidade"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-009",
+   "Política de proteção de dados (a aprovar)",
+   "LGPD (Lei 13.709/2018)"
+  ]
+ },
+ {
+  "code": "POP-ARA-009",
+  "title": "Resposta a incidentes de segurança da informação e de dados pessoais",
+  "processo": "Proteção de dados e privacidade",
+  "base": "Cap. VII, Seção XI (Arts. 263 a 266); Cap. VII, Seções IV e V",
+  "frequencia": "A cada suspeita ou confirmação de incidente.",
+  "objetivo": "Definir a resposta imediata a incidentes que comprometam a confidencialidade, integridade ou disponibilidade de informações, inclusive dados pessoais de moradores e colaboradores, em conformidade com a LGPD e a regulamentação da ANPD.",
+  "aplicacao": "Todos os profissionais da ARATAN, em relação a dispositivos, contas, sistemas, documentos e imagens sob responsabilidade da empresa.",
+  "definicoes": [
+   [
+    "Incidente",
+    "Ex.: perda/furto de celular, envio ao destinatário errado, acesso não autorizado, vazamento de imagens, conta invadida, exclusão indevida de registros (Art. 263)."
+   ],
+   [
+    "Controlador / Operador",
+    "Controlador decide sobre o tratamento (em geral o condomínio); operador trata em nome do controlador (frequentemente a ARATAN)."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Profissional ARATAN",
+    "Comunica imediatamente, preserva evidências e não divulga."
+   ],
+   [
+    "Gerência Operacional",
+    "Avalia o incidente, coordena a contenção e informa a Direção."
+   ],
+   [
+    "Direção",
+    "Decide comunicações ao controlador, à ANPD e aos titulares, com apoio jurídico."
+   ]
+  ],
+  "requisitos": [
+   "Canal corporativo de comunicação de incidentes definido (ex.: telefone e e-mail da Gerência)."
+  ],
+  "materiais": [
+   "Formulário de registro de incidente"
+  ],
+  "seguranca": [
+   "Não tentar \"investigar\" acessando contas ou dispositivos de terceiros (Art. 691 §2º)."
+  ],
+  "etapas": [
+   [
+    "Profissional ARATAN",
+    "Comunicar imediatamente a Gerência pelo canal corporativo (Art. 264, I)."
+   ],
+   [
+    "Profissional ARATAN",
+    "Preservar as evidências (não apagar mensagens, não formatar aparelho)."
+   ],
+   [
+    "Gerência Operacional",
+    "Adotar a contenção autorizada: trocar senhas, bloquear o aparelho remotamente, revogar acessos, solicitar exclusão ao destinatário incorreto."
+   ],
+   [
+    "Gerência Operacional",
+    "Registrar os fatos conhecidos e identificar os sistemas, dados e titulares potencialmente afetados."
+   ],
+   [
+    "Direção",
+    "Avaliar o risco aos titulares. Se a ARATAN for operadora, informar o controlador sem demora (Art. 265 §1º). Se for controladora, avaliar a comunicação à ANPD e aos titulares nos prazos da regulamentação vigente."
+   ],
+   [
+    "Profissional ARATAN",
+    "Não fazer comunicação pública sobre o incidente (Art. 265 §4º)."
+   ],
+   [
+    "Gerência Operacional",
+    "Concluir a análise de causas e definir ações corretivas, considerando falhas organizacionais (Art. 266)."
+   ]
+  ],
+  "criterios": [
+   "Comunicação interna no mesmo dia da identificação.",
+   "Controlador informado sem demora quando a ARATAN for operadora.",
+   "Ações corretivas registradas."
+  ],
+  "excecoes": [
+   [
+    "Furto de celular corporativo",
+    "Também registrar boletim de ocorrência e aplicar o POP-ARA-010 (ocorrência patrimonial)."
+   ],
+   [
+    "Incidente envolvendo o próprio gestor",
+    "Comunicar diretamente à Direção."
+   ]
+  ],
+  "registros": [
+   [
+    "Registro de incidente",
+    "Gerência Operacional",
+    "Conforme tabela de temporalidade"
+   ],
+   [
+    "Comunicações ao controlador/ANPD/titulares",
+    "Direção",
+    "Permanente"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-008",
+   "POP-ARA-010",
+   "LGPD e Resolução ANPD sobre comunicação de incidentes"
+  ]
+ },
+ {
+  "code": "POP-ARA-010",
+  "title": "Comunicação de acidentes de trabalho e de ocorrências patrimoniais",
+  "processo": "Saúde e segurança / Patrimônio",
+  "base": "Cap. XIII, Seção XI (Arts. 545 a 547); Cap. XII, Seção VIII (Arts. 489 a 492)",
+  "frequencia": "A cada acidente de trabalho, quase-acidente ou dano, extravio, furto ou roubo de bem.",
+  "objetivo": "Garantir a comunicação tempestiva de acidentes e ocorrências patrimoniais, o cumprimento do prazo legal da CAT e uma apuração focada em causas, sem atribuição automática de culpa.",
+  "aplicacao": "Profissionais próprios da ARATAN e bens sob responsabilidade operacional da ARATAN (veículos, celulares, rádios, ferramentas, equipamentos).",
+  "definicoes": [
+   [
+    "CAT",
+    "Comunicação de Acidente de Trabalho: até o 1º dia útil seguinte à ocorrência; em caso de morte, imediatamente (Art. 546)."
+   ],
+   [
+    "Quase-acidente",
+    "Evento que poderia ter causado lesão ou dano."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Profissional ARATAN",
+    "Comunica o fato imediatamente ao supervisor."
+   ],
+   [
+    "Supervisor Operacional",
+    "Registra a ocorrência e encaminha ao setor responsável."
+   ],
+   [
+    "RH / Departamento Pessoal",
+    "Avalia e emite a CAT dentro do prazo legal."
+   ],
+   [
+    "Gerência Operacional",
+    "Coordena a apuração de causas e as ações preventivas."
+   ]
+  ],
+  "requisitos": [
+   "Contato do RH/DP para emissão de CAT.",
+   "Termo de responsabilidade do bem envolvido (POP-ARA-011)."
+  ],
+  "materiais": [
+   "Formulário de comunicação de acidente/ocorrência patrimonial"
+  ],
+  "seguranca": [
+   "Prioridade absoluta: socorro às vítimas e segurança do local (Art. 491)."
+  ],
+  "etapas": [
+   [
+    "Profissional ARATAN",
+    "Garantir a segurança e acionar o socorro, se necessário (POP-ARA-006)."
+   ],
+   [
+    "Profissional ARATAN",
+    "Comunicar o supervisor imediatamente."
+   ],
+   [
+    "Supervisor Operacional",
+    "Registrar: data, local, descrição objetiva, pessoas e bens envolvidos, providências adotadas, riscos remanescentes e evidências (Art. 490)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Furto/roubo: orientar o registro do boletim de ocorrência."
+   ],
+   [
+    "Supervisor Operacional",
+    "Acidente com profissional: enviar o registro ao RH/DP no mesmo dia. Em dúvida sobre o enquadramento, encaminhar mesmo assim para não perder o prazo (Art. 546 §4º)."
+   ],
+   [
+    "RH / Departamento Pessoal",
+    "Emitir a CAT até o 1º dia útil seguinte (imediatamente em caso de morte)."
+   ],
+   [
+    "Gerência Operacional",
+    "Apurar causas considerando condições de trabalho, procedimentos, equipamentos e organização; distinguir desgaste natural, defeito, ato de terceiro e conduta individual (Art. 492)."
+   ],
+   [
+    "Gerência Operacional",
+    "Definir ações preventivas e atualizar POPs ou treinamentos, se necessário."
+   ]
+  ],
+  "criterios": [
+   "100% das CATs emitidas no prazo legal.",
+   "Nenhuma responsabilização automática do portador do bem (Art. 492 §1º).",
+   "Descontos salariais somente nas hipóteses legais."
+  ],
+  "excecoes": [
+   [
+    "Acidente de trânsito com veículo corporativo",
+    "Sinalizar o local, socorro, boletim de ocorrência, comunicar a Gerência; não assumir culpa no local."
+   ],
+   [
+    "Acidente com empregado de terceirizada",
+    "Prestar apoio inicial, comunicar o preposto; a CAT é responsabilidade do empregador."
+   ]
+  ],
+  "registros": [
+   [
+    "Comunicação de acidente/ocorrência",
+    "Supervisor Operacional",
+    "Conforme tabela de temporalidade"
+   ],
+   [
+    "CAT emitida",
+    "RH / DP",
+    "Conforme legislação"
+   ],
+   [
+    "Relatório de apuração",
+    "Gerência Operacional",
+    "Permanente"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-006",
+   "POP-ARA-011",
+   "Lei 8.213/1991, art. 22",
+   "PGR da ARATAN"
+  ]
+ },
+ {
+  "code": "POP-ARA-011",
+  "title": "Entrega, guarda e devolução de equipamentos e bens de uso individual",
+  "processo": "Patrimônio",
+  "base": "Cap. XII, Seções II, III, IV e VI (Arts. 465 a 468 e correlatos)",
+  "frequencia": "Na admissão, na entrega de novo bem, na troca e no desligamento.",
+  "objetivo": "Padronizar a entrega e a devolução de bens (celulares, rádios, notebooks, ferramentas, uniformes e EPIs), com registro do estado de conservação e orientações de uso.",
+  "aplicacao": "Bens da ARATAN disponibilizados a profissionais para uso no trabalho.",
+  "definicoes": [
+   [
+    "Termo de responsabilidade",
+    "Documento que registra o bem entregue, seu estado e as orientações (Art. 466)."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Gerência Operacional",
+    "Controla o inventário e autoriza entregas."
+   ],
+   [
+    "Supervisor Operacional",
+    "Realiza a entrega/devolução e confere o estado."
+   ],
+   [
+    "Profissional ARATAN",
+    "Usa conforme a finalidade, comunica defeitos e devolve quando solicitado."
+   ]
+  ],
+  "requisitos": [
+   "Bem inventariado e identificado."
+  ],
+  "materiais": [
+   "Termo de responsabilidade patrimonial",
+   "Inventário de bens"
+  ],
+  "seguranca": [
+   "EPIs devem ter CA válido e estar em boas condições na entrega."
+  ],
+  "etapas": [
+   [
+    "Supervisor Operacional",
+    "Conferir o bem, os acessórios e o estado de conservação; fotografar quando relevante."
+   ],
+   [
+    "Supervisor Operacional",
+    "Preencher o termo: bem, estado, acessórios, finalidade, orientações, data, quem entrega e quem recebe, como comunicar danos e condições de devolução (Art. 466)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Orientar o uso correto e colher a assinatura do profissional."
+   ],
+   [
+    "Profissional ARATAN",
+    "Usar somente para o trabalho, guardar adequadamente, não emprestar e comunicar defeitos ou extravios imediatamente (Art. 467)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Na devolução, conferir identificação, acessórios e estado, considerando o desgaste natural (Art. 468)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Dispositivos eletrônicos: orientar o profissional a remover dados pessoais e revogar os acessos corporativos."
+   ],
+   [
+    "Gerência Operacional",
+    "Atualizar o inventário e registrar eventuais divergências para avaliação objetiva."
+   ]
+  ],
+  "criterios": [
+   "100% dos bens individuais com termo assinado.",
+   "Inventário conciliado semestralmente (sugestão)."
+  ],
+  "excecoes": [
+   [
+    "Recusa de assinatura",
+    "Registrar a entrega com testemunha; nunca falsificar ciência."
+   ],
+   [
+    "Dano identificado na devolução",
+    "Registrar e apurar conforme o POP-ARA-010, sem desconto automático."
+   ]
+  ],
+  "registros": [
+   [
+    "Termo de responsabilidade",
+    "Gerência Operacional",
+    "Enquanto durar o vínculo + prazo legal"
+   ],
+   [
+    "Inventário de bens",
+    "Gerência Operacional",
+    "Permanente"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-010",
+   "NR-6 (EPI)"
+  ]
+ },
+ {
+  "code": "POP-ARA-012",
+  "title": "Passagem de serviço, substituições e continuidade operacional",
+  "processo": "Continuidade operacional",
+  "base": "Cap. VIII, Seção IX (Arts. 306 a 308); Cap. IX, Seção X (Arts. 353 a 355); Cap. VI, Art. 191; Cap. XIV, Art. 597",
+  "frequencia": "Em férias, afastamentos, desligamentos, trocas de carteira de empreendimentos e transições contratuais.",
+  "objetivo": "Evitar a perda de demandas, pendências e informações quando um profissional se ausenta ou é substituído, garantindo que o substituto atue com limites de autoridade claros.",
+  "aplicacao": "Supervisores, gerentes e demais profissionais com carteira de empreendimentos ou pendências sob sua responsabilidade.",
+  "definicoes": [
+   [
+    "Passagem de serviço",
+    "Transferência organizada de atividades, pendências e informações ao substituto."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Gerência Operacional",
+    "Designa o substituto, define os limites de autoridade e comunica os envolvidos."
+   ],
+   [
+    "Profissional que se afasta",
+    "Prepara e entrega o resumo de passagem."
+   ],
+   [
+    "Substituto",
+    "Confirma o recebimento e assume o acompanhamento."
+   ]
+  ],
+  "requisitos": [
+   "Substituto com competência e capacitação compatíveis (Art. 307)."
+  ],
+  "materiais": [
+   "Formulário de passagem de serviço"
+  ],
+  "seguranca": [
+   "Senhas pessoais nunca são transferidas; acessos são concedidos por mecanismo autorizado (Art. 308 §2º)."
+  ],
+  "etapas": [
+   [
+    "Gerência Operacional",
+    "Designar formalmente o substituto, o período e os limites de autoridade."
+   ],
+   [
+    "Profissional que se afasta",
+    "Preencher o resumo de passagem: empreendimentos, demandas abertas, NCs e prazos, ocorrências relevantes, reuniões agendadas, contatos e particularidades."
+   ],
+   [
+    "Profissional que se afasta",
+    "Fazer reunião de passagem com o substituto (presencial ou remota)."
+   ],
+   [
+    "Gerência Operacional",
+    "Solicitar a concessão dos acessos necessários ao substituto."
+   ],
+   [
+    "Gerência Operacional",
+    "Comunicar a substituição ao síndico e aos prepostos afetados."
+   ],
+   [
+    "Substituto",
+    "Confirmar o recebimento e atualizar o responsável nas pendências transferidas, mantendo o histórico."
+   ],
+   [
+    "Substituto",
+    "No retorno do titular, fazer a passagem inversa com o mesmo formulário."
+   ]
+  ],
+  "criterios": [
+   "Nenhuma pendência sem responsável após a substituição.",
+   "Síndico informado antes do início da substituição."
+  ],
+  "excecoes": [
+   [
+    "Afastamento imprevisto (doença)",
+    "A Gerência reconstrói a passagem a partir dos registros, sem exigir a participação do profissional afastado (Art. 308 §3º)."
+   ],
+   [
+    "Substituto sem alçada para uma decisão",
+    "Escalar à Gerência (Art. 355 §1º)."
+   ]
+  ],
+  "registros": [
+   [
+    "Formulário de passagem de serviço",
+    "Gerência Operacional",
+    "Período contratual"
+   ],
+   [
+    "Designação de substituto",
+    "Gerência Operacional",
+    "Período contratual"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-003",
+   "POP-ARA-005",
+   "Matriz de alçadas (a aprovar)"
+  ]
+ },
+ {
+  "code": "POP-ARA-013",
+  "title": "Elaboração e envio do relatório gerencial ao cliente",
+  "processo": "Comunicação com o cliente",
+  "base": "Cap. X, Seções X e XI (Arts. 402 a 408); Cap. XI, Seção III (Arts. 421 a 425)",
+  "frequencia": "Mensal (sugestão), ou na periodicidade definida em contrato.",
+  "objetivo": "Padronizar o conteúdo, a revisão e o envio dos relatórios gerenciais ao síndico/contratante, com informações objetivas, indicadores confiáveis e recomendações fundamentadas.",
+  "aplicacao": "Todos os empreendimentos com contrato de gerenciamento e supervisão da ARATAN.",
+  "definicoes": [
+   [
+    "Indicador",
+    "Medida com fórmula, fonte, periodicidade e responsável definidos (Art. 404)."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Supervisor Operacional",
+    "Consolida os dados do período e redige a minuta."
+   ],
+   [
+    "Gerência Operacional",
+    "Revisa, valida os indicadores e aprova o envio."
+   ],
+   [
+    "Síndico / contratante",
+    "Recebe e decide sobre as recomendações."
+   ]
+  ],
+  "requisitos": [
+   "Checklists, NCs, demandas e ocorrências do período registrados e atualizados."
+  ],
+  "materiais": [
+   "Modelo de relatório gerencial com identidade visual ARATAN",
+   "Planilha de indicadores"
+  ],
+  "seguranca": [
+   "Não incluir dados pessoais desnecessários nem imagens que exponham pessoas."
+  ],
+  "etapas": [
+   [
+    "Supervisor Operacional",
+    "Extrair os dados do período: vistorias realizadas, NCs abertas/encerradas, demandas, ocorrências."
+   ],
+   [
+    "Supervisor Operacional",
+    "Calcular os indicadores (cumprimento de cronograma, % conforme, NCs por criticidade, prazo médio de tratamento, % correções no prazo, reincidência, demandas atendidas)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Redigir a minuta com: identificação e período, escopo, resumo das inspeções, indicadores, ocorrências relevantes, NCs, providências, pendências e responsáveis, riscos e prioridades, recomendações, limitações da análise e evidências (Art. 407)."
+   ],
+   [
+    "Supervisor Operacional",
+    "Separar claramente constatações, informações de terceiros, análises e recomendações."
+   ],
+   [
+    "Gerência Operacional",
+    "Revisar valores, datas e prazos antes do envio (Art. 425 §1º). Indicadores estimados não podem ser apresentados como reais."
+   ],
+   [
+    "Gerência Operacional",
+    "Aprovar e enviar pelo canal oficial ao síndico/contratante."
+   ],
+   [
+    "Gerência Operacional",
+    "Apresentar e discutir o relatório em reunião, quando previsto, registrando as decisões em ata."
+   ]
+  ],
+  "criterios": [
+   "Relatório enviado até o 5º dia útil do mês seguinte (sugestão).",
+   "Nenhum erro de dado identificado pelo cliente.",
+   "Riscos relevantes nunca omitidos (Art. 301)."
+  ],
+  "excecoes": [
+   [
+    "Situação crítica no meio do período",
+    "Comunicar imediatamente (POP-ARA-006); não aguardar o relatório."
+   ],
+   [
+    "Erro identificado após o envio",
+    "Emitir errata identificada com a versão corrigida."
+   ]
+  ],
+  "registros": [
+   [
+    "Relatório gerencial enviado",
+    "Gerência Operacional",
+    "Período contratual + histórico"
+   ],
+   [
+    "Planilha de indicadores",
+    "Supervisor Operacional",
+    "Período contratual"
+   ]
+  ],
+  "documentos": [
+   "POP-ARA-002",
+   "POP-ARA-003",
+   "POP-ARA-005"
+  ]
+ },
+ {
+  "code": "POP-ARA-014",
+  "title": "Integração e acolhimento de novos profissionais",
+  "processo": "Capacitação e desenvolvimento",
+  "base": "Cap. XV, Seção III (Arts. 617 a 620); Cap. I, Art. 15; Cap. V",
+  "frequencia": "Na admissão de cada novo profissional e em transferências de função.",
+  "objetivo": "Garantir que todo novo profissional conheça a cultura, o Regulamento, os padrões de hospitalidade, os POPs aplicáveis e os canais de reporte antes de atuar sozinho em campo.",
+  "aplicacao": "Novos profissionais próprios da ARATAN.",
+  "definicoes": [
+   [
+    "Acompanhamento inicial",
+    "Período em que o novo profissional atua com orientação de um profissional experiente."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Gerência Operacional",
+    "Define o responsável pela integração e aprova a liberação para atuação autônoma."
+   ],
+   [
+    "Responsável pela integração",
+    "Conduz o programa e registra as orientações."
+   ],
+   [
+    "Profissional ARATAN",
+    "Participa e confirma a ciência."
+   ]
+  ],
+  "requisitos": [
+   "Formalidades de admissão e treinamentos legais concluídos (a integração não os substitui)."
+  ],
+  "materiais": [
+   "RIC-ARA-001",
+   "POPs aplicáveis à função",
+   "Uniforme, crachá e EPIs",
+   "Lista de presença/ciência"
+  ],
+  "seguranca": [
+   "Nenhuma atividade técnica ou de risco antes da capacitação e habilitação exigidas (Art. 619 §3º)."
+  ],
+  "etapas": [
+   [
+    "Responsável pela integração",
+    "Dia 1: apresentar história, missão, visão, valores e os três pilares (Hospitalidade Residencial, Excelência Técnica e Segurança, Inteligência Operacional e Inovação)."
+   ],
+   [
+    "Responsável pela integração",
+    "Apresentar o Regulamento Interno e o Código de Ética e colher a ciência (física ou eletrônica)."
+   ],
+   [
+    "Responsável pela integração",
+    "Orientar sobre uniforme, apresentação pessoal, postura e atendimento a moradores e síndicos."
+   ],
+   [
+    "Responsável pela integração",
+    "Orientar sobre hierarquia, limites de autoridade, confidencialidade, LGPD, saúde e segurança."
+   ],
+   [
+    "Responsável pela integração",
+    "Treinar nos POPs da função, nos sistemas e nos canais de comunicação, ocorrência e emergência."
+   ],
+   [
+    "Gerência Operacional",
+    "Entregar os bens e EPIs com termo (POP-ARA-011) e conceder os acessos autorizados."
+   ],
+   [
+    "Responsável pela integração",
+    "Conduzir o acompanhamento inicial em campo (sugestão: 2 semanas para supervisores)."
+   ],
+   [
+    "Gerência Operacional",
+    "Avaliar a adaptação e liberar a atuação autônoma, registrando a decisão."
+   ]
+  ],
+  "criterios": [
+   "100% dos novos profissionais com ciência do RIC registrada.",
+   "Integração concluída antes da atuação autônoma."
+  ],
+  "excecoes": [
+   [
+    "Admissão urgente para cobertura",
+    "Integração mínima (ética, segurança, emergência, POPs críticos) antes de ir a campo, com o restante em até 15 dias."
+   ]
+  ],
+  "registros": [
+   [
+    "Registro de integração e ciência do RIC",
+    "Gerência Operacional",
+    "Enquanto durar o vínculo + prazo legal"
+   ],
+   [
+    "Liberação para atuação autônoma",
+    "Gerência Operacional",
+    "Prontuário do profissional"
+   ]
+  ],
+  "documentos": [
+   "RIC-ARA-001",
+   "POP-ARA-011",
+   "Matriz de competências (a elaborar)"
+  ]
+ },
+ {
+  "code": "POP-ARA-015",
+  "title": "Recebimento, apuração de relatos e aplicação de medidas disciplinares",
+  "processo": "Integridade e conduta",
+  "base": "Cap. XVI, Seções IV a XIII (Arts. 685 a 724); Cap. III, Seções X e XI",
+  "frequencia": "A cada relato, denúncia ou constatação de possível infração de profissional próprio.",
+  "objetivo": "Garantir que relatos de irregularidades sejam recebidos com confidencialidade, apurados com imparcialidade e que eventuais medidas sejam proporcionais, fundamentadas e precedidas do direito de esclarecimento.",
+  "aplicacao": "Profissionais próprios da ARATAN. Condutas de empregados de terceirizadas seguem o POP-ARA-004 (comunicação ao empregador).",
+  "definicoes": [
+   [
+    "Medidas possíveis (CLT)",
+    "Orientação (sem natureza disciplinar), advertência verbal, advertência escrita, suspensão (máx. 30 dias, art. 474 CLT) e justa causa nas hipóteses legais (Art. 702)."
+   ],
+   [
+    "Retaliação",
+    "Qualquer prejuízo a quem relatou de boa-fé, o que é proibido (Art. 688)."
+   ]
+  ],
+  "responsaveis": [
+   [
+    "Gerência Operacional",
+    "Recebe e tria relatos e conduz apurações de menor complexidade."
+   ],
+   [
+    "Direção",
+    "Conduz ou designa a apuração de casos graves ou que envolvam a Gerência; decide sobre suspensão e justa causa."
+   ],
+   [
+    "Apoio jurídico",
+    "Avalia casos complexos e enquadramento legal."
+   ]
+  ],
+  "requisitos": [
+   "Canal de relato definido e divulgado.",
+   "Apurador sem conflito de interesses (Art. 694)."
+  ],
+  "materiais": [
+   "Formulário de registro de relato",
+   "Modelo de termo de esclarecimento",
+   "Modelo de advertência escrita"
+  ],
+  "seguranca": [
+   "Em casos de assédio ou violência, adotar medidas de proteção à possível vítima antes da conclusão da apuração (Art. 696 §3º)."
+  ],
+  "etapas": [
+   [
+    "Gerência Operacional",
+    "Receber o relato (identificado ou não) e registrar com confidencialidade."
+   ],
+   [
+    "Gerência Operacional",
+    "Fazer a triagem: fato, data, local, envolvidos, risco imediato, documentos e competência (Art. 690). Se envolver um superior do apurador, encaminhar a responsável não subordinado."
+   ],
+   [
+    "Gerência Operacional",
+    "Preservar as evidências pertinentes por meios lícitos."
+   ],
+   [
+    "Apurador designado",
+    "Realizar as diligências: documentos, registros, entrevistas, cronologia (Art. 695)."
+   ],
+   [
+    "Apurador designado",
+    "Oferecer ao profissional a oportunidade de apresentar esclarecimentos antes da decisão (Art. 698)."
+   ],
+   [
+    "Apurador designado",
+    "Concluir distinguindo: comprovado, parcialmente comprovado, não comprovado, sem infração, falha organizacional (Art. 700)."
+   ],
+   [
+    "Direção",
+    "Decidir a medida proporcional à gravidade, sem dupla punição pelo mesmo fato e com imediatidade."
+   ],
+   [
+    "Gerência Operacional",
+    "Comunicar a medida ao profissional com respeito e em particular, nunca em grupos (Art. 723). Advertência escrita: fato, data, dever e decisão. Recusa de assinatura: registrar com testemunhas."
+   ],
+   [
+    "Gerência Operacional",
+    "Registrar a decisão e informar o canal de revisão (Art. 724)."
+   ]
+  ],
+  "criterios": [
+   "Nenhuma medida aplicada sem oportunidade de esclarecimento.",
+   "Identidade do comunicante preservada.",
+   "Zero casos de retaliação."
+  ],
+  "excecoes": [
+   [
+    "Denúncia contra a Direção",
+    "Encaminhar a instância independente ou apoio jurídico externo."
+   ],
+   [
+    "Fato que exige comunicação a autoridade",
+    "Encaminhar conforme a lei, com apoio jurídico."
+   ]
+  ],
+  "registros": [
+   [
+    "Registro do relato e da apuração",
+    "Gerência Operacional",
+    "Confidencial, conforme tabela de temporalidade"
+   ],
+   [
+    "Decisão disciplinar e ciência",
+    "Direção",
+    "Prontuário do profissional"
+   ]
+  ],
+  "documentos": [
+   "RIC-ARA-001, Cap. XVI",
+   "Código de Ética e Integridade",
+   "CLT arts. 474 e 482"
+  ]
+ }
+]

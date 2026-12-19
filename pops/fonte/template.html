@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E2545">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<title>Aratan · Qual POP aplicar?</title>
+<meta name="claude:search" content="Assistente de procedimentos operacionais: o supervisor descreve em texto uma ocorrência em um condomínio e a página indica o POP adequado, com passo a passo, POPs complementares, local identificado e um registro pronto para copiar. Visual azul-marinho e dourado. Também chamado de triagem de ocorrências ou buscador de POP.">
+<style>
+@font-face{font-family:Lato;font-weight:400;src:url(data:font/woff2;base64,__LATO_R__) format("woff2")}
+@font-face{font-family:Lato;font-weight:700;src:url(data:font/woff2;base64,__LATO_B__) format("woff2")}
+@font-face{font-family:Lato;font-weight:900;src:url(data:font/woff2;base64,__LATO_K__) format("woff2")}
+:root{--navy:#0E2545;--gold:#BF9349;--goldl:#F6EEDF;--text:#24364B;--grey:#6F7B88;--light:#EEF1F4;--line:#D5DAE0;--red:#B3261E;--redl:#FCEBEA;--amber:#8A5A00;--amberl:#FFF4DC}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--light);color:var(--text);font-family:Lato,system-ui,sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+header{background:var(--navy);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header .brand{font-weight:900;letter-spacing:.08em;font-size:18px}
+header .sub{font-size:11px;letter-spacing:.12em;opacity:.85;text-transform:uppercase}
+main{max-width:820px;margin:0 auto;padding:18px 14px 40px}
+.hero{background:#fff;border-radius:16px;padding:20px;box-shadow:0 1px 3px rgba(14,37,69,.08)}
+.hero img{height:44px;display:block;margin-bottom:10px}
+.kicker{color:var(--gold);font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+h1{color:var(--navy);font-weight:900;font-size:24px;line-height:1.2;margin:4px 0 6px}
+.rule{width:56px;height:3px;background:var(--gold);margin:8px 0 14px;border-radius:2px}
+p.lead{margin:0 0 14px;color:var(--grey)}
+textarea{width:100%;min-height:120px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;color:var(--text);resize:vertical;background:#fff}
+textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px var(--goldl)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+button{font:inherit;font-weight:700;border-radius:10px;border:0;padding:12px 18px;cursor:pointer}
+.primary{background:var(--navy);color:#fff;flex:1;min-width:180px}
+.primary:hover{background:#17345f}
+.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line)}
+.ghost:hover{border-color:var(--gold)}
+.btnlink{display:inline-block;text-decoration:none;font-weight:700;border-radius:10px;padding:12px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips span{font-size:13px;color:var(--grey)}
+.chip{font-size:13px;font-weight:400;padding:6px 10px;border-radius:999px;background:var(--light);color:var(--navy);border:1px solid var(--line)}
+.chip:hover{border-color:var(--gold)}
+#mic{display:none}
+.card{background:#fff;border-radius:16px;padding:18px 20px;margin-top:16px;box-shadow:0 1px 3px rgba(14,37,69,.08)}
+.alert{border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px}
+.alert>b{display:block;margin-bottom:2px}
+.alert.red{background:var(--redl);color:var(--red);border-left:5px solid var(--red)}
+.alert.amber{background:var(--amberl);color:var(--amber);border-left:5px solid #D99A00}
+.alert.info{background:var(--goldl);color:#6b4f1d;border-left:5px solid var(--gold)}
+.alert ul{margin:6px 0 0;padding-left:20px}
+.pop-main{border-top:5px solid var(--gold)}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:6px;background:var(--navy);color:#fff}
+.tag.gold{background:var(--gold)}
+.code{color:var(--gold);font-weight:900;letter-spacing:.04em;margin-top:8px}
+h2{color:var(--navy);font-weight:900;font-size:20px;line-height:1.25;margin:2px 0 6px}
+h3{color:var(--navy);font-size:15px;margin:16px 0 6px;font-weight:700}
+.why{font-size:13px;color:var(--grey)}
+.why em{font-style:normal;background:var(--goldl);color:#6b4f1d;padding:1px 6px;border-radius:5px;margin:2px 2px 0 0;display:inline-block}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:8px 0 8px 40px;border-bottom:1px solid var(--light)}
+ol.steps li:before{content:counter(s);position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.who{display:block;font-size:12px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.06em}
+ul.plain{margin:0;padding-left:20px}
+ul.plain li{margin:3px 0}
+details{border-top:1px solid var(--light);padding:10px 0 0;margin-top:12px}
+summary{cursor:pointer;font-weight:700;color:var(--navy)}
+.mini{display:grid;gap:10px;margin-top:8px}
+.mini a{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff}
+.mini a:hover{border-color:var(--gold)}
+.mini .c{color:var(--gold);font-weight:900;font-size:13px}
+.mini .t{color:var(--navy);font-weight:700}
+.mini .r{font-size:13px;color:var(--grey)}
+.reg{white-space:pre-wrap;font-family:Lato,system-ui,sans-serif;background:var(--light);border-radius:10px;padding:12px 14px;font-size:14px;margin:0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.fields label{font-size:12px;font-weight:700;color:var(--grey);text-transform:uppercase;letter-spacing:.06em}
+.fields input{width:100%;font:inherit;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:3px}
+.loc{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0}
+.loc span{background:var(--light);border-radius:8px;padding:4px 10px;font-size:14px}
+.loc b{color:var(--navy)}
+.list-all{columns:2;column-gap:20px;font-size:14px;padding-left:0;list-style:none;margin:8px 0 0}
+.list-all li{break-inside:avoid;margin:4px 0}
+.list-all a{color:var(--navy);text-decoration:none}
+.list-all a:hover{text-decoration:underline}
+footer{text-align:center;color:var(--grey);font-size:12px;padding:10px 14px 30px}
+footer i{color:var(--gold);display:block;font-size:13px;margin-bottom:4px}
+.hidden{display:none}
+@media (max-width:560px){h1{font-size:21px}.fields{grid-template-columns:1fr}.list-all{columns:1}.hero,.card{padding:16px}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">ARATAN</div><div class="sub">Gerenciamento e Supervisão</div></div><div class="sub">Assistente de POPs</div></header>
+<main>
+  <section class="hero">
+    <img src="data:image/jpeg;base64,__LOGO__" alt="Aratan">
+    <div class="kicker">Supervisão e Gerência</div>
+    <h1>Descreva o que você encontrou. Eu indico o POP.</h1>
+    <div class="rule"></div>
+    <p class="lead">Escreva como falaria com a Gerência: o que viu, onde (bloco, andar, referência) e se há risco.</p>
+    <textarea id="relato" placeholder="Ex.: Bloco 4, terceiro andar, encontrei uma rachadura próximo da coluna, perto do elevador."></textarea>
+    <div class="row">
+      <button class="primary" id="btn">Identificar o POP</button>
+      <button class="ghost" id="mic" type="button">🎤 Ditar</button>
+      <button class="ghost" id="limpar" type="button">Limpar</button>
+    </div>
+    <div class="chips"><span>Exemplos:</span>
+      <button class="chip" type="button">Bloco 4, 3º andar, rachadura próximo da coluna, perto do elevador</button>
+      <button class="chip" type="button">Morador do apto 302 reclamou que a limpeza da garagem não foi feita</button>
+      <button class="chip" type="button">Cheiro de gás forte no hall do bloco B</button>
+      <button class="chip" type="button">Síndico pediu as imagens da câmera da portaria de ontem</button>
+      <button class="chip" type="button">Vou sair de férias e preciso passar minhas pendências</button>
+    </div>
+  </section>
+
+  <div id="out"></div>
+
+  <section class="card">
+    <details>
+      <summary>Ver todos os 15 POPs</summary>
+      <ul class="list-all" id="todos"></ul>
+    </details>
+  </section>
+</main>
+<footer><i>A excelência de ser bem cuidado, todos os dias.</i>POPs em Minuta 0.1, sujeitos à aprovação da Direção (RIC-ARA-001, Art. 571). Este assistente orienta; não substitui o julgamento do profissional nem o acionamento de emergência.</footer>
+
+<script>
+const POPS = __POPS__;
+__REGRAS__
+
+const BY = Object.fromEntries(POPS.map(p => [p.code, p]));
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// Normaliza mantendo o mesmo comprimento (para extrair trechos do texto original).
+function norm(t){
+  let o = "";
+  for (const ch of t){
+    const b = ch.normalize("NFD")[0].toLowerCase();
+    o += (b.length === 1 && /[a-z0-9]/.test(b)) ? b : (ch.length === 1 ? " " : " ".repeat(ch.length));
+  }
+  return o;
+}
+const has = (n, term) => (" " + n + " ").includes(" " + term);
+
+function pontuar(n){
+  const res = {};
+  for (const [code, grupos] of Object.entries(REGRAS)){
+    let score = 0; const hits = [];
+    for (const [peso, termos] of grupos){
+      for (const t of termos){
+        if (has(n, t) && !hits.some(h => h.includes(t.trim()))){ score += peso; hits.push(t.trim()); }
+      }
+    }
+    res[code] = {score, hits};
+  }
+  return res;
+}
+
+const ORD = {primeiro:1,segundo:2,terceiro:3,quarto:4,quinto:5,sexto:6,setimo:7,oitavo:8,nono:9,decimo:10,"decimo primeiro":11,"decimo segundo":12};
+function local(orig){
+  const n = norm(orig), L = {};
+  let m;
+  if ((m = n.match(/\bbloco\s+([a-z0-9]{1,4})\b/))) L.Bloco = m[1].toUpperCase();
+  if ((m = n.match(/\btorre\s+([a-z0-9]{1,4})\b/))) L.Torre = m[1].toUpperCase();
+  if ((m = n.match(/\b(\d{1,2})\s*(?:o|a)?\s*andar\b/)) || (m = n.match(/\bandar\s+(\d{1,2})\b/))) L.Andar = m[1] + "º";
+  else if ((m = n.match(/\b(decimo primeiro|decimo segundo|primeiro|segundo|terceiro|quarto|quinto|sexto|setimo|oitavo|nono|decimo)\s+andar\b/))) L.Andar = ORD[m[1]] + "º";
+  else if ((m = n.match(/\b(terreo|subsolo(?:\s+\d)?|cobertura|mezanino)\b/))) L.Andar = m[1].replace("terreo","Térreo").replace("subsolo","Subsolo").replace("cobertura","Cobertura").replace("mezanino","Mezanino");
+  if ((m = n.match(/\b(?:apto|apartamento|ap|unidade)\s+(\d{1,4}\s?[a-z]?)\b/))) L.Unidade = m[1].toUpperCase().replace(" ","");
+  const refs = [], re = /\b(proximo|perto|ao lado|em frente|junto|atras|embaixo|em cima|acima|abaixo)\s+(?:a|ao|a|da|do|de|das|dos|na|no)?\s*([^,.;\n]+)/g;
+  while ((m = re.exec(n))){
+    let s = orig.substr(m.index, m[0].length).trim();
+    s = s.replace(/\s+(e|mas|que)\s.*$/i, "").trim();
+    refs.push(s);
+  }
+  if (refs.length) L["Referência"] = refs.join("; ");
+  return L;
+}
+
+function analisar(orig){
+  const n = norm(orig);
+  const sc = pontuar(n);
+  const estrutural = ESTRUTURAL.filter(t => has(n, t));
+  const agrav = AGRAVANTES.filter(t => has(n, t));
+  const emerg = sc["POP-ARA-006"].hits.length && REGRAS["POP-ARA-006"][0][1].some(t => has(n, t));
+  // POP-003 só é relevante com um problema concreto, não apenas com o nome de um local.
+  if (!REGRAS["POP-ARA-003"].slice(0,2).some(([_,ts]) => ts.some(t => has(n,t)))) sc["POP-ARA-003"].score = Math.min(sc["POP-ARA-003"].score, 1);
+  const ord = Object.entries(sc).sort((a,b) => b[1].score - a[1].score);
+  let principal = ord[0][1].score >= 2 ? ord[0][0] : null;
+  const alertas = [];
+  const extra = {};
+
+  if (emerg){
+    principal = "POP-ARA-006";
+    alertas.push(["red","Situação de emergência: proteja as pessoas primeiro","Afaste as pessoas, acione o serviço competente (Bombeiros 193, SAMU 192, Polícia 190, concessionária de gás) e comunique imediatamente o Supervisor/Gerência. Depois siga o POP abaixo."]);
+  }
+  if (estrutural.length){
+    if (!emerg){
+      if (agrav.length){
+        principal = "POP-ARA-006";
+        alertas.push(["red","Sinais de agravamento em possível problema estrutural","O relato indica <b>" + agrav.map(t => esc(palavra(t))).join(", ") + "</b>. Trate como ocorrência urgente: isole e sinalize a área, não permita circulação sob o ponto afetado, comunique a Gerência agora e solicite avaliação de engenheiro habilitado pelo condomínio."]);
+        extra["POP-ARA-003"] = "Registrar a não conformidade com fotos, medidas e localização, e acompanhar até a correção.";
+      } else {
+        principal = principal === "POP-ARA-006" ? principal : "POP-ARA-003";
+        extra["POP-ARA-006"] = "Classificar a gravidade. Se a fissura aumentar, houver estalos, desplacamento ou ferragem exposta, vira ocorrência urgente.";
+      }
+    }
+    alertas.push(["info","Atenção: ainda não existe POP específico para patologia estrutural","Rachaduras e trincas são tratadas hoje pelos POPs gerais de não conformidade e ocorrências. Registre fotos com referência de tamanho (régua ou trena), largura e comprimento aproximados, localização exata e se há infiltração. A avaliação técnica é sempre de engenheiro habilitado, contratado pelo condomínio (a ARATAN não emite laudo)."]);
+    if (sc["POP-ARA-002"].score < 2) extra["POP-ARA-002"] = extra["POP-ARA-002"] || "Se o achado ocorreu em vistoria, registrar a evidência no checklist da vistoria.";
+  }
+  if (!principal && !estrutural.length){
+    return {principal:null, sc, ord, alertas, extra, local: local(orig)};
+  }
+  const compl = ord.filter(([c,v]) => c !== principal && v.score >= 2).slice(0,3).map(([c]) => c);
+  for (const c of Object.keys(extra)) if (c !== principal && !compl.includes(c)) compl.push(c);
+  if ((principal === "POP-ARA-003" || principal === "POP-ARA-005") && sc["POP-ARA-004"].score >= 1 && !compl.includes("POP-ARA-004")) compl.push("POP-ARA-004");
+  return {principal, sc, ord, alertas, extra, compl: compl.slice(0,4), local: local(orig)};
+}
+
+let ORIG = "";
+function palavra(term){
+  const n = " " + norm(ORIG), i = n.indexOf(" " + term.trim());
+  if (i < 0) return term;
+  let j = i + term.trim().length;
+  while (j < n.length && n[j] !== " ") j++;
+  return ORIG.substring(i, j - 1).trim() || term;
+}
+function blocoPOP(p, hits){
+  const passos = p.etapas.map(([q,a]) => `<li><span class="who">${esc(q)}</span>${esc(a)}</li>`).join("");
+  const seg = p.seguranca.map(s => `<li>${esc(s)}</li>`).join("");
+  const exc = p.excecoes.map(([s,a]) => `<li><b>${esc(s)}:</b> ${esc(a)}</li>`).join("");
+  const crit = p.criterios.map(s => `<li>${esc(s)}</li>`).join("");
+  const reg = p.registros.map(([r,q,t]) => `<li>${esc(r)} <span class="why">(${esc(q)}; ${esc(t)})</span></li>`).join("");
+  const resp = p.responsaveis.map(([q,a]) => `<li><b>${esc(q)}:</b> ${esc(a)}</li>`).join("");
+  return `
+  <div class="code">${p.code}</div>
+  <h2>${esc(p.title)}</h2>
+  ${hits && hits.length ? `<div class="why">Identificado por: ${[...new Set(hits.map(palavra))].map(h => `<em>${esc(h)}</em>`).join("")}</div>` : ""}
+  <h3>Objetivo</h3><p style="margin:0">${esc(p.objetivo)}</p>
+  <h3>O que fazer, passo a passo</h3><ol class="steps">${passos}</ol>
+  <h3>Segurança</h3><ul class="plain">${seg}</ul>
+  <details><summary>Situações especiais (exceções)</summary><ul class="plain">${exc}</ul></details>
+  <details><summary>Responsáveis</summary><ul class="plain">${resp}</ul></details>
+  <details><summary>Critérios de qualidade e registros</summary><ul class="plain">${crit}</ul><h3>Registros</h3><ul class="plain">${reg}</ul></details>
+  <details><summary>Base no Regulamento</summary><p style="margin:6px 0 0">${esc(p.base)}</p></details>`;
+}
+
+function registro(orig, r){
+  const L = r.local, d = new Date();
+  const dt = d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  const emp = localStorage.getItem("ara_emp") || "", nome = localStorage.getItem("ara_nome") || "";
+  const locTxt = Object.entries(L).map(([k,v]) => `${k}: ${v}`).join(" | ") || "não identificado no relato (complete)";
+  const p = r.principal ? BY[r.principal] : null;
+  return [
+    "*ARATAN · Registro de ocorrência*",
+    "Data/hora: " + dt,
+    "Empreendimento: " + (emp || "(preencher)"),
+    "Responsável pelo registro: " + (nome || "(preencher)"),
+    "Local: " + locTxt,
+    "Relato: " + orig.trim(),
+    "POP aplicado: " + (p ? p.code + " · " + p.title : "a definir pela Gerência"),
+    r.compl && r.compl.length ? "POPs complementares: " + r.compl.join(", ") : null,
+    r.alertas.some(a => a[0] === "red") ? "Classificação inicial: URGENTE" : null,
+    "Evidências: (anexar fotos)"
+  ].filter(Boolean).join("\n");
+}
+
+function render(){
+  const orig = $("#relato").value;
+  if (orig.trim().length < 5){ $("#out").innerHTML = `<div class="alert amber"><b>Escreva um pouco mais</b>Conte o que encontrou e onde.</div>`; return; }
+  ORIG = orig; const r = analisar(orig);
+  let h = r.alertas.map(([cls,t,b]) => `<div class="alert ${cls}"><b>${t}</b>${b}</div>`).join("");
+  const L = r.local;
+  if (Object.keys(L).length) h += `<div class="card"><div class="kicker">Local identificado</div><div class="loc">${Object.entries(L).map(([k,v]) => `<span><b>${k}:</b> ${esc(v)}</span>`).join("")}</div></div>`;
+
+  if (!r.principal){
+    const sug = r.ord.filter(([_,v]) => v.score >= 1).slice(0,3).map(([c]) => c);
+    h += `<div class="alert amber"><b>Não encontrei um POP claro para esse relato</b>Tente descrever com mais detalhes: o que aconteceu, onde, quem está envolvido e se há risco. Na dúvida:
+      <ul><li>É uma <b>falha ou defeito</b> em instalação ou serviço? Use o POP-ARA-003.</li><li>É um <b>pedido ou reclamação de morador</b>? Use o POP-ARA-005.</li><li>Há <b>risco para pessoas</b>? Use o POP-ARA-006 e acione a Gerência.</li><li>Se nada se encaixa, comunique a Gerência: pode ser um caso para um novo POP (POP-ARA-001).</li></ul></div>`;
+    if (sug.length) h += `<div class="card"><div class="kicker">Talvez seja um destes</div><div class="mini">${sug.map(c => mini(c, "Pista fraca no relato: " + r.sc[c].hits.join(", "))).join("")}</div></div>`;
+  } else {
+    const p = BY[r.principal];
+    h += `<section class="card pop-main" id="pop"><span class="tag gold">POP indicado</span>${blocoPOP(p, r.sc[p.code].hits)}</section>`;
+    if (r.compl.length) h += `<div class="card"><div class="kicker">Aplicar também</div><div class="mini">${r.compl.map(c => mini(c, r.extra[c] || ("Relacionado: " + r.sc[c].hits.join(", ")))).join("")}</div></div>`;
+  }
+  h += `<div class="card"><div class="kicker">Registro pronto para enviar</div><h3 style="margin-top:4px">Copie e envie à Gerência ou ao grupo da operação</h3>
+    <div class="fields"><div><label>Empreendimento</label><input id="emp" value="${esc(localStorage.getItem("ara_emp")||"")}" placeholder="Ex.: Residencial Jardins"></div>
+    <div><label>Seu nome</label><input id="nome" value="${esc(localStorage.getItem("ara_nome")||"")}" placeholder="Ex.: João (Supervisor)"></div></div>
+    <pre class="reg" id="reg"></pre>
+    <div class="row"><button class="primary" id="copiar" type="button">Copiar registro</button><a class="ghost btnlink" id="wpp" href="#" target="_blank" rel="noopener">Enviar pelo WhatsApp</a></div></div>`;
+  $("#out").innerHTML = h;
+  const upd = () => { const t = registro(orig, r); $("#reg").textContent = t; $("#wpp").href = "https://wa.me/?text=" + encodeURIComponent(t); };
+  upd();
+  for (const id of ["emp","nome"]) $("#"+id).addEventListener("input", e => { localStorage.setItem("ara_"+id, e.target.value); upd(); });
+  $("#copiar").onclick = async () => { try { await navigator.clipboard.writeText($("#reg").textContent); $("#copiar").textContent = "Copiado ✓"; } catch(e){ const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($("#reg")); s.removeAllRanges(); s.addRange(rg); $("#copiar").textContent = "Selecionado: use Ctrl+C"; } setTimeout(() => $("#copiar").textContent = "Copiar registro", 2500); };
+  $("#out").firstElementChild.scrollIntoView({behavior:"smooth", block:"start"});
+}
+function mini(c, why){
+  const p = BY[c];
+  return `<a href="#" data-pop="${c}"><div class="c">${c}</div><div class="t">${esc(p.title)}</div><div class="r">${esc(why)}</div></a>`;
+}
+function abrir(c){
+  const p = BY[c];
+  $("#out").innerHTML = `<section class="card pop-main"><span class="tag">Consulta</span>${blocoPOP(p)}</section>`;
+  $("#out").firstElementChild.scrollIntoView({behavior:"smooth"});
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-pop]");
+  if (a){ e.preventDefault(); abrir(a.dataset.pop); }
+});
+$("#btn").onclick = render;
+$("#limpar").onclick = () => { $("#relato").value = ""; $("#out").innerHTML = ""; $("#relato").focus(); };
+$("#relato").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) render(); });
+document.querySelectorAll(".chip").forEach(b => b.onclick = () => { $("#relato").value = b.textContent; render(); });
+$("#todos").innerHTML = POPS.map(p => `<li><a href="#" data-pop="${p.code}"><b>${p.code.slice(4)}</b> · ${esc(p.title)}</a></li>`).join("");
+// Ditado por voz, quando o navegador permite.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR){
+  const mic = $("#mic"); mic.style.display = "inline-block";
+  mic.onclick = () => { try { const r = new SR(); r.lang = "pt-BR"; r.interimResults = false; mic.textContent = "🎙️ Ouvindo..."; r.onresult = ev => { const t = ev.results[0][0].transcript; const ta = $("#relato"); ta.value = (ta.value ? ta.value.trim() + " " : "") + t; }; r.onend = () => mic.textContent = "🎤 Ditar"; r.onerror = () => { mic.textContent = "Ditado indisponível aqui"; }; r.start(); } catch(e){ mic.textContent = "Ditado indisponível aqui"; } };
+}
+try { const q = new URLSearchParams(location.search).get("q"); if (q){ $("#relato").value = q; render(); } } catch(e){}
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if (typeof module !== "undefined") module.exports = {analisar, local, norm};
+</script>
+</body>
+</html>
