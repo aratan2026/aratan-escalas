@@ -75,3 +75,45 @@ const REGRAS = {
 const ESTRUTURAL = ["rachad", "trinca", "fissura", "desplaca", "armadura exposta", "ferragem exposta", "recalque", "afundad", "laje cedendo", "viga", "pilar", "coluna", "estrutural", "inclinad"];
 // Sinais de agravamento que exigem tratar como ocorrência urgente.
 const AGRAVANTES = ["aumentando", "abrindo", "estalo", "estalando", "cedendo", "desprendendo", "caindo", "caiu", "soltando", "inclinad", "risco", "perigo", "grande", "larga", "profunda", "armadura exposta", "ferragem exposta", "desplaca", "infiltracao forte"];
+
+// ---- Risco de vida (protocolo fixo de emergência; mesmo conteúdo do app com login)
+const CATEGORIAS = {
+  obito: { nome: 'Possível óbito', termos: ['obito', 'veio a obito', 'morreu', 'morreram', 'morto', 'morta', 'mortos', 'falecid', 'faleceu', 'sem vida', 'cadaver', 'corpo no', 'corpo na', 'encontrado morto', 'encontrada morta', 'sem sinais vitais'] },
+  violencia: { nome: 'Agressão ou violência', termos: ['briga', 'brigaram', 'brigando', 'agressao', 'agrediu', 'agredid', 'espancad', 'espancou', 'esfaque', 'facada', 'faca', 'tiro', 'tiros', 'disparo', 'baleado', 'baleada', 'arma de fogo', 'revolver', 'pistola', 'armado', 'armada', 'homicid', 'assassin', 'matou', 'ameacou de morte', 'ameaca de morte', 'vai matar', 'quer matar', 'luta corporal', 'sangue', 'sangrando', 'ensanguentad'] },
+  domestica: { nome: 'Violência doméstica', termos: ['briga de casal', 'violencia domestica', 'marido bateu', 'bateu na esposa', 'bateu na mulher', 'agrediu a esposa', 'agrediu a mulher', 'agrediu a companheira', 'ex marido', 'ex companheiro', 'feminicid', 'maria da penha', 'gritos de socorro', 'pedindo socorro', 'pediu socorro'] },
+  autoexterminio: { nome: 'Risco de suicídio', termos: ['suicid', 'se matar', 'tirar a propria vida', 'tentou se matar', 'ameacando pular', 'ameacou pular', 'vai pular', 'enforcad', 'overdose'] },
+  sexual: { nome: 'Violência sexual', termos: ['estupro', 'estuprad', 'abuso sexual', 'abusou sexualmente', 'assedio sexual', 'importunacao sexual'] },
+  vulneravel: { nome: 'Criança ou idoso em risco', termos: ['crianca sozinha', 'crianca trancada', 'crianca caiu', 'crianca machucada', 'bebe sozinho', 'idoso caido', 'idosa caida', 'idoso sozinho', 'maus tratos', 'crianca agredida', 'crianca apanhando'] },
+  saude: { nome: 'Emergência médica grave', termos: ['desacordad', 'inconsciente', 'nao respira', 'parou de respirar', 'parada cardiaca', 'infarto', 'convulsao', 'convulsionando', 'desmaiou e nao', 'afogad', 'afogamento', 'engasgad', 'ferido grave', 'ferida grave', 'ferimento grave', 'muito sangue', 'hemorragia', 'queimadura grave', 'choque eletrico', 'eletrocutad', 'caiu do', 'caiu da', 'queda de altura', 'atropelad', 'atropelamento'] },
+  sinistro: { nome: 'Incêndio, explosão ou desabamento', termos: ['incendio', 'fogo no', 'fogo na', 'pegando fogo', 'explosao', 'explodiu', 'vazamento de gas', 'cheiro forte de gas', 'desabamento', 'desabou', 'desabando', 'colapso', 'pessoas presas', 'pessoa presa nos escombros', 'soterrad'] },
+  crime: { nome: 'Crime em andamento', termos: ['assalto', 'assaltante', 'roubo em andamento', 'invasao', 'invasor', 'invadiu', 'sequestro', 'sequestrad', 'refem', 'refens', 'arrombamento em andamento'] },
+};
+
+const TELEFONES = [
+  { numero: '190', nome: 'Polícia Militar', quando: 'agressão, arma, briga com ferido, crime em andamento, violência doméstica, óbito' },
+  { numero: '192', nome: 'SAMU', quando: 'ferido, pessoa desacordada, sem respirar, tentativa de suicídio, mal súbito' },
+  { numero: '193', nome: 'Corpo de Bombeiros', quando: 'incêndio, gás, desabamento, pessoa presa, afogamento, queda de altura' },
+  { numero: '180', nome: 'Central de Atendimento à Mulher', quando: 'violência contra a mulher (orientação e denúncia, 24h)' },
+  { numero: '100', nome: 'Disque Direitos Humanos', quando: 'violência contra criança, adolescente, idoso ou pessoa com deficiência' },
+  { numero: '188', nome: 'CVV', quando: 'apoio emocional a quem pensa em suicídio (24h, gratuito)' },
+  { numero: '199', nome: 'Defesa Civil', quando: 'risco estrutural, desabamento' },
+];
+
+/** Primeiros passos fixos (não dependem de IA). */
+const PRIMEIROS_PASSOS = [
+  'Proteja a sua vida primeiro: não entre em briga, não tente desarmar ninguém e não se coloque entre agressor e vítima.',
+  'Ligue já para o serviço de emergência adequado (190, 192 ou 193). Diga o endereço completo do condomínio, bloco, andar e unidade.',
+  'Afaste moradores e curiosos do local. Se houver risco (fogo, gás, desabamento), evacue a área.',
+  'Se houver vítima e for seguro, preste o socorro que souber e siga as orientações do atendente do 192 até o socorro chegar.',
+  'Não mexa em nada no local (objetos, armas, corpo, sangue) e não deixe ninguém mexer: o local precisa ser preservado para a perícia.',
+  'Comunique a Gerência da ARATAN imediatamente, por telefone, assim que as autoridades forem acionadas.',
+  'Preserve as imagens das câmeras (não apague, não compartilhe em grupos): entregue só às autoridades, por pedido formal (POP-ARA-008).',
+  'Não divulgue nomes, fotos ou vídeos em redes sociais ou grupos de WhatsApp.',
+];
+function detectarRiscoDeVida(texto) {
+  const n = norm(texto); const categorias = [];
+  for (const [id, c] of Object.entries(CATEGORIAS)) { const t = c.termos.filter((x) => has(n, x)); if (t.length) categorias.push({ id, nome: c.nome, termos: t }); }
+  const soBriga = categorias.length === 1 && categorias[0].id === 'violencia' && categorias[0].termos.every((t) => ['briga', 'brigaram', 'brigando', 'faca'].includes(t));
+  return { grave: categorias.length > 0 && !soBriga, categorias: soBriga ? [] : categorias };
+}
+const FONES_POR_CATEGORIA = { obito: ['190','192'], violencia: ['190','192'], domestica: ['190','180','192'], autoexterminio: ['192','188','190'], sexual: ['190','180','192'], vulneravel: ['190','100','192'], saude: ['192','193'], sinistro: ['193','192','199'], crime: ['190'] };
