@@ -91,6 +91,7 @@ summary{cursor:pointer;font-weight:700;color:var(--navy)}
 .grav.baixo{background:#e6f2ea;border-color:#b9dcc4;color:#2e7347}
 @keyframes pulso{50%{box-shadow:0 0 0 6px #c6282833}}
 @media (prefers-reduced-motion:reduce){.grav.alto{animation:none}}
+.abord{background:#fff4dc;border:2px solid #d99a00;border-radius:16px;padding:16px 18px;margin-top:16px;color:#5c3d00}.abord .top{font-weight:800;color:#8a5a00;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.abord h3{color:#5c3d00;margin:4px 0 8px}.abord ol{padding-left:20px;margin:0}.abord li{margin:6px 0}
 .emerg{background:#b3302a;color:#fff;border-radius:16px;padding:16px 18px;margin-top:16px}
 .emerg h3{color:#fff}
 .emerg .top{font-weight:900;font-size:14px;letter-spacing:.03em}
@@ -277,13 +278,14 @@ function registro(orig, r){
     "POP aplicado: " + (p ? p.code + " · " + p.title : "a definir pela Gerência"),
     r.compl && r.compl.length ? "POPs complementares: " + r.compl.join(", ") : null,
     "Nível de gravidade: " + nivel(r).nome + (r.risco && r.risco.grave ? " (risco de vida: " + r.risco.categorias.map(c => c.nome).join(", ") + ")" : ""),
+    r.alterado && r.alterado.alterado ? "Abordagem: morador alterado (feita com testemunha, à distância e no campo das câmeras)" : null,
     "Evidências: (anexar fotos)"
   ].filter(Boolean).join("\n");
 }
 
 function nivel(r){
   if (r.risco && r.risco.grave) return {id:"alto",nome:"ALTO",txt:"Risco de vida. Demanda prioritária: aja agora e avise a Gerência."};
-  if (r.alertas.some(a => a[0] === "red") || r.estrutural) return {id:"medio",nome:"MÉDIO",txt:"Requer atenção. Trate hoje e comunique a Gerência."};
+  if (r.alertas.some(a => a[0] === "red") || r.estrutural || (r.alterado && r.alterado.alterado)) return {id:"medio",nome:"MÉDIO",txt:"Requer atenção. Trate hoje e comunique a Gerência."};
   return {id:"baixo",nome:"BAIXO",txt:"Demanda de rotina. Siga o POP e registre."};
 }
 function selo(r){ const n = nivel(r); return `<div class="grav ${n.id}" ${n.id==="alto"?'role="alert"':''}><span class="i">${n.id==="alto"?"⚠️":n.id==="medio"?"❗":"✓"}</span><div><b>NÍVEL DE GRAVIDADE ${n.nome}</b><span>${n.txt}</span></div></div>`; }
@@ -293,13 +295,22 @@ function emergencia(r){
     <div class="fones">${fones.map(n => { const t = TELEFONES.find(x => x.numero === n); return `<a href="tel:${n}"><b>${n}</b><span>${esc(t.nome)}</span></a>`; }).join("")}</div>
     <h3>Primeiros passos</h3><ol>${PRIMEIROS_PASSOS.map(p => `<li>${esc(p)}</li>`).join("")}</ol></section>`;
 }
+function abordagem(){
+  return `<section class="abord"><div class="top">Abordagem segura · morador alterado</div><h3>Como abordar uma pessoa embriagada, desnorteada ou sob efeito de substância</h3><ol>${PASSOS_ALTERADO.map(p => `<li>${esc(p)}</li>`).join("")}</ol></section>`;
+}
 function render(){
   const orig = $("#relato").value;
   if (orig.trim().length < 5){ $("#out").innerHTML = `<div class="alert amber"><b>Escreva um pouco mais</b>Conte o que encontrou e onde.</div>`; return; }
   ORIG = orig; const r = analisar(orig);
   r.risco = detectarRiscoDeVida(orig);
   if (r.risco.grave) { if (r.principal && r.principal !== "POP-ARA-006") r.compl = [r.principal, ...(r.compl||[]).filter(c => c !== "POP-ARA-006")].slice(0,4); r.principal = "POP-ARA-006"; r.compl = r.compl || []; r.alertas = r.alertas.filter(a => a[0] !== "red"); }
-  let h = selo(r) + (r.risco.grave ? emergencia(r) : "") + r.alertas.map(([cls,t,b]) => `<div class="alert ${cls}"><b>${t}</b>${b}</div>`).join("");
+  r.alterado = detectarMoradorAlterado(orig);
+  if (r.alterado.alterado && !r.risco.grave && (!r.principal || r.principal === "POP-ARA-015")) {
+    r.principal = "POP-ARA-006";
+    r.compl = ["POP-ARA-005", ...(r.compl||[]).filter(c => !["POP-ARA-006","POP-ARA-005","POP-ARA-015"].includes(c))].slice(0,4);
+    r.sc["POP-ARA-006"].hits = [...new Set([...r.sc["POP-ARA-006"].hits, ...r.alterado.termos])];
+  }
+  let h = selo(r) + (r.risco.grave ? emergencia(r) : "") + (r.alterado.alterado ? abordagem() : "") + r.alertas.map(([cls,t,b]) => `<div class="alert ${cls}"><b>${t}</b>${b}</div>`).join("");
   const L = r.local;
   if (Object.keys(L).length) h += `<div class="card"><div class="kicker">Local identificado</div><div class="loc">${Object.entries(L).map(([k,v]) => `<span><b>${k}:</b> ${esc(v)}</span>`).join("")}</div></div>`;
 

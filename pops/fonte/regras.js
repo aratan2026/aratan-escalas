@@ -117,3 +117,33 @@ function detectarRiscoDeVida(texto) {
   return { grave: categorias.length > 0 && !soBriga, categorias: soBriga ? [] : categorias };
 }
 const FONES_POR_CATEGORIA = { obito: ['190','192'], violencia: ['190','192'], domestica: ['190','180','192'], autoexterminio: ['192','188','190'], sexual: ['190','180','192'], vulneravel: ['190','100','192'], saude: ['192','193'], sinistro: ['193','192','199'], crime: ['190'] };
+
+// Abordagem de morador alterado (procedimento da diretoria, 20/12/2026)
+
+const TERMOS_ALTERADO = [
+  'embriagad', 'bebad', 'bebum', 'alcoolizad', 'cheirando a alcool', 'cheiro de alcool', 'bebendo muito', 'muito bebado',
+  'drogad', 'entorpecid', 'sob efeito', 'usando droga', 'usou droga', 'cheirando cola', 'maconha', 'cocaina', 'crack',
+  'desnortead', 'desorientad', 'transtornad', 'alterado', 'alterada', 'muito nervoso', 'muito nervosa', 'fora de si',
+  'surtando', 'surtou', 'em surto', 'surto', 'agitado', 'agitada', 'agressivo', 'agressiva', 'descontrolad', 'falando coisas sem sentido',
+];
+
+/** Termos de colaborador (aí o caso é de conduta interna, POP-ARA-015, não de abordagem a morador). */
+const DE_COLABORADOR = ['colaborador', 'colaboradora', 'funcionario da aratan', 'funcionaria da aratan', 'supervisor', 'supervisora', 'nosso funcionario', 'nossa funcionaria'];
+
+function detectarMoradorAlterado(texto) {
+  const n = norm(texto);
+  const termos = TERMOS_ALTERADO.filter((t) => has(n, t));
+  const colaborador = DE_COLABORADOR.some((t) => has(n, t));
+  return { alterado: termos.length > 0 && !colaborador, termos };
+}
+
+const PASSOS_ALTERADO = [
+  'Vá sempre acompanhado de outra pessoa, que serve de testemunha.',
+  'Mantenha uma distância segura e não encoste na pessoa.',
+  'Fale em voz alta, mas em tom respeitoso, para que a pessoa preste atenção em você.',
+  'Passe as orientações da forma mais simples possível: frases curtas, uma coisa de cada vez.',
+  'Não entre na unidade nem em nenhum lugar onde a pessoa esteja, mesmo que ela abra a porta e convide você a entrar. Fale sempre de onde você consegue manter a sua segurança.',
+  'Com ou sem testemunha, posicione-se onde as câmeras consigam captar as imagens, para servirem de prova.',
+  'Se houver ameaça, agressão, arma ou risco para a própria pessoa ou para outros, afaste-se e ligue 190 (ou 192 se ela parecer passar mal).',
+  'Registre o atendimento e comunique a Gerência.',
+];
