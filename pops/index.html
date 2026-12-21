@@ -642,6 +642,15 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
     vozMasculina = ehMasculina(escolhida);
     if (ui && ui.atualizarVozes) ui.atualizarVozes();
   }
+  // Tom: no Android o navegador só mostra "Português (Brasil)" e usa a voz escolhida nas
+  // configurações do celular, sem dizer se é de homem ou de mulher. Por isso o tom é ajustável.
+  var CHAVE_TOM = 'jarvis-tom';
+  function tomAtual() {
+    var t = null; try { t = global.localStorage && global.localStorage.getItem(CHAVE_TOM); } catch (e) { /* ignora */ }
+    return t || (vozMasculina ? 'normal' : 'grave');
+  }
+  function definirTom(t) { try { global.localStorage.setItem(CHAVE_TOM, t); } catch (e) { /* ignora */ } }
+  function ehAndroid() { return /Android/i.test((global.navigator && global.navigator.userAgent) || ''); }
   function definirVoz(nome) {
     try { if (nome) global.localStorage.setItem(CHAVE_VOZ, nome); else global.localStorage.removeItem(CHAVE_VOZ); } catch (e) { /* ignora */ }
     escolherVoz();
@@ -692,7 +701,7 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
       var u = new global.SpeechSynthesisUtterance(f);
       u.lang = (vozPt && vozPt.lang) || 'pt-BR'; if (vozPt) u.voice = vozPt; u.rate = 1.0;
       // Sem voz masculina no aparelho: deixa a voz disponível mais grave.
-      u.pitch = vozMasculina ? 0.95 : 0.6;
+      u.pitch = tomAtual() === 'grave' ? 0.6 : 1;
       if (i === frases.length - 1) {
         u.onend = u.onerror = function () { falando = false; notificar(); if (aoTerminar) aoTerminar(); };
       }
@@ -824,6 +833,8 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
       '<form class="jv-form"><input type="text" placeholder="Ou digite aqui…" enterkeyhint="send" aria-label="Digite para o Jarvis"><button type="submit" class="jv-btn" style="flex:0 0 auto">Enviar</button></form>' +
       '<div class="jv-dicas"></div>' +
       '<label class="jv-voz">Voz do Jarvis <select aria-label="Voz do Jarvis"></select></label>' +
+      '<label class="jv-voz jv-tom">Tom <select aria-label="Tom da voz"><option value="normal">Normal</option><option value="grave">Grave (mais masculino)</option></select></label>' +
+      '<div class="jv-nota jv-android" hidden>No Android, a voz masculina se escolhe no celular: Configurações › Acessibilidade › Saída de texto para fala › ⚙ do Google › Instalar dados de voz › Português (Brasil) › escolha uma voz de homem. Depois deixe o Tom em Normal.</div>' +
       '<div class="jv-nota">A voz é reconhecida pelo próprio celular. Sem custo.</div>' +
       '</div>';
     if (o.base) painel.style.setProperty('--jv-base', o.base + 'px');
@@ -898,8 +909,9 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
     var sel = $('.jv-voz select');
     function atualizarVozes() {
       var vs = vozesPt();
-      if (!vs.length) { $('.jv-voz').style.display = 'none'; return; }
-      $('.jv-voz').style.display = '';
+      var caixa = sel.parentNode;
+      if (vs.length < 2) { caixa.style.display = 'none'; return; }
+      caixa.style.display = '';
       sel.innerHTML = '';
       vs.slice().sort(function (a, b) { return (ehMasculina(b) ? 1 : 0) - (ehMasculina(a) ? 1 : 0); }).forEach(function (v) {
         var op = doc.createElement('option'); op.value = v.name;
@@ -908,6 +920,10 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
         sel.appendChild(op);
       });
     }
+    var selTom = $('.jv-tom select');
+    selTom.value = tomAtual();
+    selTom.addEventListener('change', function () { destravarVoz(); definirTom(selTom.value); falar('Olá, eu sou o Jarvis. Esta é a minha voz.'); });
+    if (ehAndroid() && !vozMasculina) $('.jv-android').hidden = false;
     sel.addEventListener('change', function () { destravarVoz(); definirVoz(sel.value); falar('Olá, eu sou o Jarvis. Esta é a minha voz.'); });
     atualizarVozes();
 
@@ -941,7 +957,7 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
     suporte: { ouvir: !!Reconhecedor, falar: !!sintese },
     norm: norm, limparChamado: limparChamado, entender: entender, destinoDe: destinoDe, DESTINOS: DESTINOS,
     falar: falar, calar: calar, ouvir: ouvir, pararDeOuvir: pararDeOuvir, paraFala: paraFala, emFrases: emFrases,
-    montar: montar, desmontar: desmontar, ajudaGeral: ajudaGeral, definirVoz: definirVoz, ehMasculina: ehMasculina,
+    montar: montar, desmontar: desmontar, ajudaGeral: ajudaGeral, definirVoz: definirVoz, definirTom: definirTom, tomAtual: tomAtual, ehMasculina: ehMasculina,
     get voz() { return vozPt; },
     get ui() { return ui; },
   };
