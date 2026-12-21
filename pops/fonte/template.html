@@ -335,6 +335,8 @@ function render(){
   for (const id of ["emp","nome"]) $("#"+id).addEventListener("input", e => { localStorage.setItem("ara_"+id, e.target.value); upd(); });
   $("#copiar").onclick = async () => { try { await navigator.clipboard.writeText($("#reg").textContent); $("#copiar").textContent = "Copiado ✓"; } catch(e){ const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($("#reg")); s.removeAllRanges(); s.addRange(rg); $("#copiar").textContent = "Selecionado: use Ctrl+C"; } setTimeout(() => $("#copiar").textContent = "Copiar registro", 2500); };
   $("#out").firstElementChild.scrollIntoView({behavior:"smooth", block:"start"});
+  window.__ultimoResultado = r;
+  return r;
 }
 function mini(c, why){
   const p = BY[c];
@@ -360,9 +362,15 @@ if (SR){
   const mic = $("#mic"); mic.style.display = "inline-block";
   mic.onclick = () => { try { const r = new SR(); r.lang = "pt-BR"; r.interimResults = false; mic.textContent = "🎙️ Ouvindo..."; r.onresult = ev => { const t = ev.results[0][0].transcript; const ta = $("#relato"); ta.value = (ta.value ? ta.value.trim() + " " : "") + t; }; r.onend = () => mic.textContent = "🎤 Ditar"; r.onerror = () => { mic.textContent = "Ditado indisponível aqui"; }; r.start(); } catch(e){ mic.textContent = "Ditado indisponível aqui"; } };
 }
-try { const q = new URLSearchParams(location.search).get("q"); if (q){ $("#relato").value = q; render(); } } catch(e){}
+try { const q = new URLSearchParams(location.search).get("q") || new URLSearchParams(location.search).get("relato"); if (q){ $("#relato").value = q; render(); } } catch(e){}
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 if (typeof module !== "undefined") module.exports = {analisar, local, norm};
+</script>
+<script>
+__JARVIS__
+</script>
+<script>
+__JARVIS_POPS__
 </script>
 </body>
 </html>
