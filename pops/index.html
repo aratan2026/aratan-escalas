@@ -517,7 +517,7 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
 </script>
 <script>
 /*
- * JARVIS · assistente de voz da ARATAN (Gerência e Supervisão)
+ * Assistente de voz (código interno: Jarvis) da ARATAN (Gerência e Supervisão)
  * Sem IA e sem custo: o próprio navegador reconhece a fala (Web Speech API)
  * e lê a resposta em voz alta (speechSynthesis). Nada é enviado a servidores da ARATAN.
  *
@@ -542,7 +542,7 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
   /** Tira o chamado "Jarvis" / "ok Jarvis" / "ei Jarvis" do começo e do fim da frase. */
   function limparChamado(t) {
     return String(t || '').trim()
-      .replace(/^\s*(?:(?:ok|ok[eê]|ei|e[ií]|oi|ol[aá]|fala|al[oô])[\s,]+)?(?:jarvis|j[aá]rvis|jarves|j[aá]rbas|jarbis|djarvis)[\s,.:!?-]*/i, '')
+      .replace(/^\s*(?:(?:ok|ok[eê]|ei|e[ií]|oi|ol[aá]|fala|al[oô])[\s,]+)?(?:jarvis|j[aá]rvis|jarves|j[aá]rbas|jarbis|djarvis|assistente(?: de voz)?)[\s,.:!?-]*/i, '')
       .replace(/[\s,]+(?:jarvis|j[aá]rvis)[\s.!?]*$/i, '')
       .trim();
   }
@@ -820,19 +820,19 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
     var o = opcoes || {};
     if (!doc.getElementById('jv-estilo')) { var s = el('style', { id: 'jv-estilo' }); s.textContent = CSS; doc.head.appendChild(s); }
 
-    var fab = el('button', { type: 'button', 'class': 'jv-fab', 'aria-label': 'Falar com o Jarvis', 'aria-expanded': 'false' }, MIC + '<span>Jarvis</span>');
-    var painel = el('section', { 'class': 'jv-painel', role: 'dialog', 'aria-label': 'Jarvis, assistente de voz', hidden: '' });
+    var fab = el('button', { type: 'button', 'class': 'jv-fab', 'aria-label': 'Falar com o assistente de voz', 'aria-expanded': 'false' }, MIC + '<span>Assistente de voz</span>');
+    var painel = el('section', { 'class': 'jv-painel', role: 'dialog', 'aria-label': 'Assistente de voz da ARATAN', hidden: '' });
     painel.innerHTML = '' +
       '<div class="jv-cab">' + MIC.replace('<svg', '<svg style="width:26px;height:26px;fill:#c9a96a"') +
-      '<div><b>JARVIS</b><small>Assistente de voz · ARATAN</small></div><button type="button" class="jv-x">Fechar</button></div>' +
+      '<div><b>ASSISTENTE DE VOZ</b><small>ARATAN · Gerência e Supervisão</small></div><button type="button" class="jv-x">Fechar</button></div>' +
       '<div class="jv-corpo">' +
       '<div class="jv-status" aria-live="polite"></div>' +
       '<div class="jv-voce"></div>' +
       '<div class="jv-resp" aria-live="polite"></div>' +
       '<div class="jv-acoes"><button type="button" class="jv-btn jv-falar">🎤 Falar</button><button type="button" class="jv-btn jv-sec jv-parar">⏹ Parar</button></div>' +
-      '<form class="jv-form"><input type="text" placeholder="Ou digite aqui…" enterkeyhint="send" aria-label="Digite para o Jarvis"><button type="submit" class="jv-btn" style="flex:0 0 auto">Enviar</button></form>' +
+      '<form class="jv-form"><input type="text" placeholder="Ou digite aqui…" enterkeyhint="send" aria-label="Digite para o assistente"><button type="submit" class="jv-btn" style="flex:0 0 auto">Enviar</button></form>' +
       '<div class="jv-dicas"></div>' +
-      '<label class="jv-voz">Voz do Jarvis <select aria-label="Voz do Jarvis"></select></label>' +
+      '<label class="jv-voz">Voz <select aria-label="Voz do assistente"></select></label>' +
       '<label class="jv-voz jv-tom">Tom <select aria-label="Tom da voz"><option value="normal">Normal</option><option value="grave">Grave (mais masculino)</option></select></label>' +
       '<div class="jv-nota jv-android" hidden>No Android, a voz masculina se escolhe no celular: Configurações › Acessibilidade › Saída de texto para fala › ⚙ do Google › Instalar dados de voz › Português (Brasil) › escolha uma voz de homem. Depois deixe o Tom em Normal.</div>' +
       '<div class="jv-nota">A voz é reconhecida pelo próprio celular. Sem custo.</div>' +
@@ -922,9 +922,9 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
     }
     var selTom = $('.jv-tom select');
     selTom.value = tomAtual();
-    selTom.addEventListener('change', function () { destravarVoz(); definirTom(selTom.value); falar('Olá, eu sou o Jarvis. Esta é a minha voz.'); });
+    selTom.addEventListener('change', function () { destravarVoz(); definirTom(selTom.value); falar('Olá, eu sou o assistente de voz da ARATAN. Esta é a minha voz.'); });
     if (ehAndroid() && !vozMasculina) $('.jv-android').hidden = false;
-    sel.addEventListener('change', function () { destravarVoz(); definirVoz(sel.value); falar('Olá, eu sou o Jarvis. Esta é a minha voz.'); });
+    sel.addEventListener('change', function () { destravarVoz(); definirVoz(sel.value); falar('Olá, eu sou o assistente de voz da ARATAN. Esta é a minha voz.'); });
     atualizarVozes();
 
     var aoMudar = function (st) {
@@ -947,7 +947,7 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
   /* ---------------- Respostas prontas ---------------- */
 
   function ajudaGeral() {
-    return 'Eu sou o Jarvis, o assistente de voz da ARATAN. Para trocar a minha voz, use a lista Voz do Jarvis no painel. Posso abrir os aplicativos: diga "abrir POPs" ou "abrir escalas". ' +
+    return 'Eu sou o assistente de voz da ARATAN. Posso abrir os aplicativos: diga "abrir POPs" ou "abrir escalas". ' +
       'Para uma ocorrência, descreva o que aconteceu, por exemplo: "morador embriagado no bloco B". Eu indico o POP e leio os passos. ' +
       'Diga "repetir" para ouvir de novo e "parar" para eu me calar.';
   }
