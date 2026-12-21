@@ -38,8 +38,8 @@ Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou
 - Depois de mudar regras, POPs ou layout (`pops/fonte/template.html`), gere de novo: `python3 pops/fonte/build.py` (gera `pops/index.html`).
 - Testes de relatos: `node pops/fonte/test_app.js`.
 
-## Jarvis (assistente de voz, sem IA e sem custo)
-- Botão **Jarvis** no Gerador de Escalas e no Assistente de POPs. O próprio navegador reconhece a fala e lê a resposta.
+## Assistente de voz (sem IA e sem custo; no código: Jarvis)
+- Botão **Assistente de voz** no Gerador de Escalas e no Assistente de POPs. O próprio navegador reconhece a fala e lê a resposta.
 - Escalas: "escala 12 por 36", "mês de março", "condomínio ...", "adicionar Maria Souza", "distribuir folgas", "o que falta", "gerar PDF", "abrir POPs".
 - POPs: descreva a ocorrência e ele indica o POP e lê gravidade, abordagem e passos; "ler todos os passos", "copiar registro", "abrir escalas".
 - Núcleo em `jarvis/jarvis.js` (mesmo arquivo do aratan-registro), comandos das escalas em `jarvis-escala.js`, dos POPs em `pops/fonte/jarvis-pops.js` (embutido no `pops/index.html` pelo build).
