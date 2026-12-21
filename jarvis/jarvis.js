@@ -94,15 +94,39 @@
 
   /* ---------------- Voz ---------------- */
 
-  var vozPt = null;
+  // Voz do Jarvis: masculina (pedido da diretoria). Procura uma voz masculina em português;
+  // se o aparelho não tiver, usa a melhor voz em português com o tom mais grave.
+  var MASCULINAS = /antonio|ant[oô]nio|daniel|felipe|f[aá]bio|humberto|j[uú]lio|nicolau|val[eé]rio|donato|leonel|mac[eé]rio|eddy|reed|rocko|grandpa|ricardo|male|masculin|homem|pt-br-x-ptd|ptd-|-ptd/i;
+  var FEMININAS = /luciana|francisca|thalita|maria|female|feminin|mulher|joana|catarina|fernanda|helo|vit[oó]ria|yara|leila|leticia|let[ií]cia|manuela|giovanna|brenda|elza|raquel|afs|pte/i;
+  var CHAVE_VOZ = 'jarvis-voz';
+  var vozPt = null, vozMasculina = false;
+  function vozesPt() {
+    if (!sintese) return [];
+    return (sintese.getVoices() || []).filter(function (v) { return /^pt/i.test(v.lang); });
+  }
+  function ehMasculina(v) { return !!v && MASCULINAS.test(v.name + ' ' + (v.voiceURI || '')); }
   function escolherVoz() {
-    if (!sintese) return;
-    var vs = sintese.getVoices() || [];
-    vozPt = vs.filter(function (v) { return /^pt[-_]BR/i.test(v.lang); }).sort(function (a, b) {
-      // Prefere vozes naturais/online (Google, Microsoft, Luciana) às robóticas.
-      var p = function (v) { return (/google|natural|online|luciana|francisca|thalita|antonio/i.test(v.name) ? 0 : 1); };
-      return p(a) - p(b);
-    })[0] || vs.filter(function (v) { return /^pt/i.test(v.lang); })[0] || null;
+    var vs = vozesPt();
+    var salva = null; try { salva = global.localStorage && global.localStorage.getItem(CHAVE_VOZ); } catch (e) { /* ignora */ }
+    var escolhida = salva && vs.filter(function (v) { return v.name === salva; })[0];
+    if (!escolhida) {
+      var nota = function (v) {
+        var n = 0;
+        if (ehMasculina(v)) n -= 10;
+        else if (FEMININAS.test(v.name)) n += 5;
+        if (/^pt[-_]BR/i.test(v.lang)) n -= 3;
+        if (/natural|online|neural|premium|enhanced|melhorad|google/i.test(v.name)) n -= 1;
+        return n;
+      };
+      escolhida = vs.slice().sort(function (a, b) { return nota(a) - nota(b); })[0] || null;
+    }
+    vozPt = escolhida;
+    vozMasculina = ehMasculina(escolhida);
+    if (ui && ui.atualizarVozes) ui.atualizarVozes();
+  }
+  function definirVoz(nome) {
+    try { if (nome) global.localStorage.setItem(CHAVE_VOZ, nome); else global.localStorage.removeItem(CHAVE_VOZ); } catch (e) { /* ignora */ }
+    escolherVoz();
   }
   if (sintese) {
     escolherVoz();
@@ -148,7 +172,9 @@
     falando = true; notificar();
     frases.forEach(function (f, i) {
       var u = new global.SpeechSynthesisUtterance(f);
-      u.lang = 'pt-BR'; if (vozPt) u.voice = vozPt; u.rate = 1.05; u.pitch = 1;
+      u.lang = (vozPt && vozPt.lang) || 'pt-BR'; if (vozPt) u.voice = vozPt; u.rate = 1.0;
+      // Sem voz masculina no aparelho: deixa a voz disponível mais grave.
+      u.pitch = vozMasculina ? 0.95 : 0.6;
       if (i === frases.length - 1) {
         u.onend = u.onerror = function () { falando = false; notificar(); if (aoTerminar) aoTerminar(); };
       }
@@ -235,6 +261,7 @@
     '.jv-form input:focus{outline:none;border-color:#c9a96a}' +
     '.jv-dicas{display:flex;flex-wrap:wrap;gap:6px}.jv-dicas button{font:13px Montserrat,Lato,Arial,sans-serif;padding:6px 10px;border-radius:99px;border:1px solid #ede7dd;background:#fbfaf7;color:#0f2747;cursor:pointer;text-align:left}' +
     '.jv-nota{font-size:11px;color:#7a828b}' +
+    '.jv-voz{display:flex;align-items:center;gap:8px;font-size:12px;color:#5d6670}.jv-voz select{flex:1;min-width:0;border:1.5px solid #ede7dd;border-radius:10px;padding:6px 8px;font:13px Montserrat,Lato,Arial,sans-serif;color:#0f2747;background:#fff}' +
     '@media print{.jv-fab,.jv-painel{display:none!important}}';
 
   var MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
@@ -278,6 +305,7 @@
       '<div class="jv-acoes"><button type="button" class="jv-btn jv-falar">🎤 Falar</button><button type="button" class="jv-btn jv-sec jv-parar">⏹ Parar</button></div>' +
       '<form class="jv-form"><input type="text" placeholder="Ou digite aqui…" enterkeyhint="send" aria-label="Digite para o Jarvis"><button type="submit" class="jv-btn" style="flex:0 0 auto">Enviar</button></form>' +
       '<div class="jv-dicas"></div>' +
+      '<label class="jv-voz">Voz do Jarvis <select aria-label="Voz do Jarvis"></select></label>' +
       '<div class="jv-nota">A voz é reconhecida pelo próprio celular. Sem custo.</div>' +
       '</div>';
     if (o.base) painel.style.setProperty('--jv-base', o.base + 'px');
@@ -349,13 +377,29 @@
     });
     if (!Reconhecedor) $('.jv-falar').style.display = 'none';
 
+    var sel = $('.jv-voz select');
+    function atualizarVozes() {
+      var vs = vozesPt();
+      if (!vs.length) { $('.jv-voz').style.display = 'none'; return; }
+      $('.jv-voz').style.display = '';
+      sel.innerHTML = '';
+      vs.slice().sort(function (a, b) { return (ehMasculina(b) ? 1 : 0) - (ehMasculina(a) ? 1 : 0); }).forEach(function (v) {
+        var op = doc.createElement('option'); op.value = v.name;
+        op.textContent = (ehMasculina(v) ? '♂ ' : '') + v.name.replace(/^(Microsoft|Google)\s*/, '').slice(0, 40);
+        if (vozPt && v.name === vozPt.name) op.selected = true;
+        sel.appendChild(op);
+      });
+    }
+    sel.addEventListener('change', function () { destravarVoz(); definirVoz(sel.value); falar('Olá, eu sou o Jarvis. Esta é a minha voz.'); });
+    atualizarVozes();
+
     var aoMudar = function (st) {
       fab.classList.toggle('jv-ouvindo', st.ouvindo);
       $('.jv-falar').textContent = st.ouvindo ? '🎤 Ouvindo…' : '🎤 Falar';
     };
     ouvintes.push(aoMudar);
 
-    ui = { fab: fab, painel: painel, abrir: abrir, fechar: fechar, responder: responder, tratar: tratar, aoMudar: aoMudar };
+    ui = { fab: fab, painel: painel, abrir: abrir, fechar: fechar, responder: responder, tratar: tratar, aoMudar: aoMudar, atualizarVozes: atualizarVozes };
     return ui;
   }
 
@@ -369,7 +413,7 @@
   /* ---------------- Respostas prontas ---------------- */
 
   function ajudaGeral() {
-    return 'Eu sou o Jarvis, o assistente de voz da ARATAN. Posso abrir os aplicativos: diga "abrir POPs" ou "abrir escalas". ' +
+    return 'Eu sou o Jarvis, o assistente de voz da ARATAN. Para trocar a minha voz, use a lista Voz do Jarvis no painel. Posso abrir os aplicativos: diga "abrir POPs" ou "abrir escalas". ' +
       'Para uma ocorrência, descreva o que aconteceu, por exemplo: "morador embriagado no bloco B". Eu indico o POP e leio os passos. ' +
       'Diga "repetir" para ouvir de novo e "parar" para eu me calar.';
   }
@@ -379,7 +423,8 @@
     suporte: { ouvir: !!Reconhecedor, falar: !!sintese },
     norm: norm, limparChamado: limparChamado, entender: entender, destinoDe: destinoDe, DESTINOS: DESTINOS,
     falar: falar, calar: calar, ouvir: ouvir, pararDeOuvir: pararDeOuvir, paraFala: paraFala, emFrases: emFrases,
-    montar: montar, desmontar: desmontar, ajudaGeral: ajudaGeral,
+    montar: montar, desmontar: desmontar, ajudaGeral: ajudaGeral, definirVoz: definirVoz, ehMasculina: ehMasculina,
+    get voz() { return vozPt; },
     get ui() { return ui; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);
