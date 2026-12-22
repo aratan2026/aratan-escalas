@@ -212,6 +212,29 @@ language sql security definer set search_path = public, extensions as $$
   delete from public.ponto_sessoes where token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex');
 $$;
 
+-- O colaborador troca a própria senha. Pede a atual, com o mesmo limite de erros do login, e encerra os outros aparelhos.
+create or replace function public.ponto_trocar_senha(p_token text, p_atual text, p_nova text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare c public.ponto_colaboradores; v_nova text := coalesce(p_nova, '');
+begin
+  select * into c from public.ponto_colaboradores where id = public.ponto_sessao(p_token) for update;
+  if c.id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
+  if c.bloqueado_ate > now() then
+    return jsonb_build_object('ok', false, 'mensagem', 'Muitas tentativas erradas. Aguarde 10 minutos ou peça uma nova senha à diretoria.');
+  end if;
+  if c.senha_hash <> crypt(coalesce(p_atual, ''), c.senha_hash) then
+    update public.ponto_colaboradores set falhas = case when falhas >= 7 then 0 else falhas + 1 end,
+      bloqueado_ate = case when falhas >= 7 then now() + interval '10 minutes' end where id = c.id;
+    return jsonb_build_object('ok', false, 'mensagem', 'A senha atual não confere.');
+  end if;
+  if length(v_nova) < 6 then return jsonb_build_object('ok', false, 'mensagem', 'A senha nova precisa ter pelo menos 6 caracteres.'); end if;
+  if octet_length(v_nova) > 72 then return jsonb_build_object('ok', false, 'mensagem', 'A senha nova é longa demais. Use até 60 caracteres.'); end if;
+  if v_nova = p_atual then return jsonb_build_object('ok', false, 'mensagem', 'A senha nova precisa ser diferente da atual.'); end if;
+  update public.ponto_colaboradores set senha_hash = crypt(v_nova, gen_salt('bf', 8)), falhas = 0, bloqueado_ate = null where id = c.id;
+  delete from public.ponto_sessoes where colaborador_id = c.id and token_hash <> encode(digest(p_token, 'sha256'), 'hex');
+  return jsonb_build_object('ok', true);
+end $$;
+
 create or replace function public.ponto_jornada_json(c public.ponto_colaboradores) returns jsonb
 language sql immutable set search_path = public as $$
   select case when c.j_entrada is not null then jsonb_build_object('entrada', to_char(c.j_entrada, 'HH24:MI'), 'almoco_saida', to_char(c.j_almoco_saida, 'HH24:MI'), 'almoco_volta', to_char(c.j_almoco_volta, 'HH24:MI'), 'saida', to_char(c.j_saida, 'HH24:MI')) end;
@@ -461,7 +484,8 @@ revoke all on function public.ponto_chave(text), public.ponto_distancia(double p
   public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean, jsonb, text), public.ponto_consultar(date, date, uuid)
   from public, anon, authenticated;
 grant execute on function public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean, jsonb, text), public.ponto_consultar(date, date, uuid), public.ponto_ler_regras(), public.ponto_salvar_regras(int, jsonb), public.ponto_excluir_colaborador(uuid) to authenticated;
-grant execute on function public.ponto_entrar(text, text), public.ponto_sair(text), public.ponto_situacao(text),
+revoke all on function public.ponto_trocar_senha(text, text, text) from public;
+grant execute on function public.ponto_entrar(text, text), public.ponto_sair(text), public.ponto_trocar_senha(text, text, text), public.ponto_situacao(text),
   public.ponto_checar(text, text, double precision, double precision, double precision),
   public.ponto_registrar(text, text, double precision, double precision, double precision, text, jsonb, jsonb) to anon, authenticated;
 

@@ -40,7 +40,7 @@ function pontoLogin(msg){
     <form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
       <button class="primary" id="pEntrar" type="submit">Entrar</button></form>
-    <p class="muted">${ler ? "É o mesmo usuário e senha do ponto. " : ""}O usuário e a senha são criados pela diretoria. Esqueceu? Peça uma senha nova à Gerência.</p></section>`;
+    <p class="muted">${ler ? "É o mesmo usuário e senha do ponto. " : ""}O usuário e a senha são criados pela diretoria. Depois de entrar no ponto, você pode trocar a senha. Esqueceu? Peça uma nova à Gerência.</p></section>`;
   document.getElementById("pLogin").onsubmit = async ev => {
     ev.preventDefault();
     const b = document.getElementById("pEntrar"), u = document.getElementById("pUsu").value.trim(); b.disabled = true; b.textContent = "Entrando…";
@@ -79,11 +79,46 @@ function pontoTela(){
       <div class="p-outros"><span class="muted">Precisa registrar outra coisa?</span>${Object.keys(PONTO_TIPOS).filter(t => t !== s.proximo).map(botao).join("")}</div>
       <p class="muted">Esteja no posto e uniformizado. O app confere sua localização e registra a hora. Ligue a localização do celular e permita quando ele pedir.</p></section>
     <section class="card"><div class="kicker">Meus últimos 15 dias</div>${grupos.length ? grupos.reverse().map(g => `<div class="p-dia"><b>${pontoDia(g.r[0].momento)}</b><div>${g.r.map(r => `<span>${PONTO_TIPOS[r.tipo]} <b>${pontoHora(r.momento)}</b></span>`).join("")}</div></div>`).join("") : `<p class="muted">Seus registros vão aparecer aqui.</p>`}</section>
+    <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">🔑 Trocar minha senha</button></section>
     <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento, o horário e, se for o caso, o aviso de horário com o seu ciente, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência.</p></details></section>`;
   const vez = PONTO.vez, rel = setInterval(() => vez === PONTO.vez && document.getElementById("pLembrete") ? pontoLembrete() : clearInterval(rel), 15000); pontoLembrete();
   leituraAviso(document.getElementById("pLeitura"));
   pontoEl().querySelectorAll("[data-ponto]").forEach(b => b.onclick = () => pontoComecar(b.dataset.ponto));
+  document.getElementById("pSenha").onclick = pontoSenha;
   document.getElementById("pSair").onclick = () => { pontoRpc("ponto_sair", { p_token: PONTO.token }).catch(() => {}); PONTO.token = ""; localStorage.removeItem("ara_ponto"); pontoLogin(); };
+}
+
+// Troca da própria senha. Vale também para a leitura de POPs e as regras do condomínio, que usam o mesmo login.
+function pontoSenha(){
+  pontoParar(); const vez = PONTO.vez;
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">Meu acesso</div><h1>Trocar minha senha</h1><div class="rule"></div>
+    <form id="pTroca" class="dir-form"><input type="text" autocomplete="username" value="${esc(localStorage.getItem("ara_ponto_usu") || "")}" hidden>
+      <label>Senha atual<input id="pAtual" type="password" autocomplete="current-password" required></label>
+      <label>Senha nova (mínimo de 6 caracteres)<input id="pNova" type="password" autocomplete="new-password" minlength="6" maxlength="60" required></label>
+      <label>Repita a senha nova<input id="pNova2" type="password" autocomplete="new-password" required></label>
+      <label class="l-check" style="display:flex;align-items:center;gap:8px"><input id="pVer" type="checkbox"> <span>Mostrar as senhas</span></label>
+      <div id="pSenMsg" role="alert"></div>
+      <button class="primary" id="pSalvar" type="submit">Salvar senha nova</button><button class="ghost" id="pVoltar" type="button">Voltar</button></form>
+    <p class="muted">A senha é só sua: não passe para ninguém. Ela vale para o ponto, a leitura de POPs e as regras do condomínio.</p></section>`;
+  const el = i => document.getElementById(i), msg = t => { el("pSenMsg").innerHTML = t ? `<div class="alert red" style="margin:0">${esc(t)}</div>` : ""; };
+  el("pVoltar").onclick = pontoAbrir;
+  el("pVer").onchange = () => ["pAtual", "pNova", "pNova2"].forEach(i => { el(i).type = el("pVer").checked ? "text" : "password"; });
+  el("pTroca").onsubmit = async ev => {
+    ev.preventDefault(); msg("");
+    if (el("pNova").value !== el("pNova2").value) return msg("As duas senhas novas estão diferentes. Digite de novo.");
+    const b = el("pSalvar"); b.disabled = true; b.textContent = "Salvando…";
+    try {
+      const r = await convRpc("ponto_trocar_senha", { p_token: PONTO.token, p_atual: el("pAtual").value, p_nova: el("pNova").value });
+      if (vez !== PONTO.vez) return;
+      if (r.erro === "sessao") return pontoSessaoCaiu();
+      if (r.ok) {
+        pontoEl().innerHTML = `<section class="hero"><div class="alert green" role="status" style="margin:0"><b>Senha trocada</b>Use a senha nova a partir de agora. Se você estava com o app aberto em outro celular, ele vai pedir a senha nova.</div><div class="row"><button class="primary" id="pFim" type="button">Voltar ao ponto</button></div></section>`;
+        el("pFim").onclick = pontoAbrir; return;
+      }
+      msg(r.mensagem);
+    } catch (e) { if (vez !== PONTO.vez) return; msg(e.codigo === "PGRST202" ? "A troca de senha ainda está sendo ativada. Sua senha continua a mesma. Tente mais tarde." : e instanceof TypeError ? "Sem internet. Verifique a conexão e tente de novo." : e.message); }
+    b.disabled = false; b.textContent = "Salvar senha nova";
+  };
 }
 
 function pontoErro(msg, denovo){
