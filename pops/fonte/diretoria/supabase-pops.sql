@@ -1,34 +1,42 @@
 -- ============================================================
--- ARATAN: Assistente de POPs + convenções por condomínio
--- Rode DEPOIS do schema.sql: Supabase > SQL Editor > New query > cole tudo > Run.
--- Pode rodar de novo sem perder dados (é idempotente).
+-- ARATAN · Assistente de POPs (link do GitHub) · projeto Supabase "Aratan Pops"
+-- Banco próprio do app de POPs (não depende do Registro).
+-- Rode no Supabase: SQL Editor > New query > cole tudo > Run. Pode rodar de novo sem perder dados.
 -- ============================================================
+create extension if not exists pgcrypto with schema extensions;
 
--- ---------- Localização do condomínio (para o app saber onde o supervisor está) ----------
-alter table public.condominios add column if not exists latitude double precision;
-alter table public.condominios add column if not exists longitude double precision;
-alter table public.condominios add column if not exists raio_m int not null default 300;
-
--- ---------- Supervisores e gerentes (login por usuário + PIN) ----------
-create table if not exists public.supervisores (
-  id uuid primary key references auth.users(id) on delete cascade,
+-- ---------- Condomínios (cadastrados pela diretoria no painel) ----------
+create table if not exists public.condominios (
+  id uuid primary key default gen_random_uuid(),
   nome text not null,
-  usuario text not null unique,
-  cargo text not null default 'supervisor' check (cargo in ('supervisor','gerente')),
+  endereco text,
   ativo boolean not null default true,
-  tentativas_falhas int not null default 0,
-  bloqueado_ate timestamptz,
+  latitude double precision,
+  longitude double precision,
+  raio_m int not null default 300 check (raio_m between 50 and 3000),
   criado_em timestamptz not null default now()
 );
 
--- ---------- Documentos: convenção e regimento de cada condomínio + Regulamento Interno da ARATAN ----------
--- tipo 'regulamento' = Regulamento Interno da ARATAN (vale para todos: condominio_id vazio).
+-- ---------- Diretoria: só quem está nesta tabela entra no painel ----------
+-- Ninguém se cadastra sozinho: o usuário é criado em Authentication e incluído aqui por SQL.
+create table if not exists public.admins (
+  id uuid primary key references auth.users(id) on delete cascade,
+  nome text not null default '',
+  criado_em timestamptz not null default now()
+);
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where id = auth.uid());
+$$;
+
+-- ---------- Documentos e artigos ----------
 create table if not exists public.documentos (
   id uuid primary key default gen_random_uuid(),
   condominio_id uuid references public.condominios(id) on delete cascade,
   tipo text not null check (tipo in ('convencao','regimento','regulamento')),
   nome_arquivo text not null,
-  caminho text not null,                 -- arquivo no bucket "documentos"
+  caminho text not null,
   paginas int,
   total_trechos int not null default 0,
   enviado_em timestamptz not null default now(),
@@ -37,72 +45,55 @@ create table if not exists public.documentos (
 );
 create unique index if not exists documentos_um_regulamento on public.documentos(tipo) where condominio_id is null;
 
--- Artigos já separados na hora do envio: as consultas leem daqui, nunca do PDF.
 create table if not exists public.trechos (
   id bigint generated always as identity primary key,
   documento_id uuid not null references public.documentos(id) on delete cascade,
   condominio_id uuid references public.condominios(id) on delete cascade,
   tipo text not null,
   ordem int not null,
-  referencia text not null default '',   -- ex.: "Art. 23"
-  secao text not null default '',        -- ex.: "CAPÍTULO V – DO USO DAS PARTES COMUNS"
+  referencia text not null default '',
+  secao text not null default '',
   texto text not null
 );
 create index if not exists trechos_condominio_idx on public.trechos(condominio_id);
 
--- ---------- Funções auxiliares ----------
-create or replace function public.is_supervisor() returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.supervisores where id = auth.uid() and ativo);
-$$;
-
--- ---------- Segurança (RLS) ----------
-alter table public.supervisores enable row level security;
-alter table public.documentos   enable row level security;
-alter table public.trechos      enable row level security;
+-- ---------- Segurança (RLS): só a diretoria lê e grava as tabelas ----------
+alter table public.condominios enable row level security;
+alter table public.admins      enable row level security;
+alter table public.documentos  enable row level security;
+alter table public.trechos     enable row level security;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['supervisores','documentos','trechos'] loop
+  foreach t in array array['condominios','documentos','trechos','admins'] loop
     execute format('drop policy if exists admin_tudo on public.%I', t);
     execute format('create policy admin_tudo on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
   end loop;
 end $$;
+drop policy if exists admin_ve_si on public.admins;
+create policy admin_ve_si on public.admins for select to authenticated using (id = auth.uid());
 
-drop policy if exists sup_ve_si on public.supervisores;
-create policy sup_ve_si on public.supervisores for select to authenticated using (id = auth.uid());
-
-drop policy if exists sup_ve_condominios on public.condominios;
-create policy sup_ve_condominios on public.condominios for select to authenticated
-  using (public.is_supervisor() and ativo);
-
-drop policy if exists sup_ve_documentos on public.documentos;
-create policy sup_ve_documentos on public.documentos for select to authenticated using (public.is_supervisor());
-
-drop policy if exists sup_ve_trechos on public.trechos;
-create policy sup_ve_trechos on public.trechos for select to authenticated using (public.is_supervisor());
+revoke all on public.condominios, public.admins, public.documentos, public.trechos from anon;
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.condominios, public.documentos, public.trechos to authenticated;
+grant select on public.admins to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.is_admin() to authenticated;
 
 -- ---------- Arquivos (PDF original), bucket privado "documentos" ----------
--- caminho = <condominio_id>/<tipo>.pdf  (regulamento da ARATAN: aratan/regulamento.pdf)
 insert into storage.buckets (id, name, public) values ('documentos', 'documentos', false)
 on conflict (id) do nothing;
-
 drop policy if exists documentos_admin on storage.objects;
 create policy documentos_admin on storage.objects for all to authenticated
   using (bucket_id = 'documentos' and public.is_admin())
   with check (bucket_id = 'documentos' and public.is_admin());
 
-drop policy if exists documentos_sup_ve on storage.objects;
-create policy documentos_sup_ve on storage.objects for select to authenticated
-  using (bucket_id = 'documentos' and public.is_supervisor());
-
 -- ============================================================
--- Link do GitHub (aratan2026.github.io/aratan-escalas/pops/)
+-- Código da equipe e consultas da equipe (link do GitHub)
 -- A equipe consulta as convenções com um CÓDIGO DA EQUIPE definido pela diretoria.
 -- Ninguém lê as tabelas direto: só por estas funções, que conferem o código.
 -- ============================================================
-create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.pops_config (
   id int primary key default 1 check (id = 1),

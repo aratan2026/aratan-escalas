@@ -547,15 +547,15 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
 // Convenções por condomínio no link do GitHub (sem servidor e sem IA):
 // a equipe informa o CÓDIGO DA EQUIPE uma vez; o app reconhece o condomínio pelo GPS
 // e mostra, junto do POP, os artigos da convenção, do regimento e do Regulamento ARATAN.
-// A chave abaixo é a chave PÚBLICA do Supabase (feita para ficar no navegador).
+// A chave abaixo é a chave PUBLICÁVEL do Supabase (feita para ficar no navegador).
 // Os dados só saem pelas funções pops_condominios / pops_trechos, que conferem o código.
-const SB_URL = "https://gvpjidcrcogwjfabmzjq.supabase.co";
-const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd2cGppZGNyY29nd2pmYWJtempxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMjE3MDAsImV4cCI6MjExMTg5NzcwMH0.R2KdJcvXGzQ2edzWkolK96PBN5wIJUyQHB4a5M2EV1I";
+const SB_URL = "https://trnifuwkcrftwugjoprn.supabase.co";
+const SB_KEY = "sb_publishable_LRITD9Dmv2Uh8mAWPxtNcQ_dlPdnhJI";
 const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimento interno do condomínio", regulamento: "Regulamento Interno da ARATAN" };
 const CONV = { codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
 
 async function convRpc(fn, args){
-  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; throw e; }
   return j;
@@ -685,7 +685,7 @@ convIniciar();
     document.body.classList.add("modo-dir"); box.classList.remove("hidden"); btn.textContent = "← Voltar ao assistente";
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=abc30d3166"); painel.montar(box, { url: SB_URL, key: SB_KEY, voltar: fechar }); }
+    try { painel = await import("./diretoria.js?v=4a5eb0d816"); painel.montar(box, { url: SB_URL, key: SB_KEY, voltar: fechar }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   btn.onclick = () => document.body.classList.contains("modo-dir") ? fechar() : abrir();
