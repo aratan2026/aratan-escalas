@@ -15,7 +15,7 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ geolocation: { latitude: -7.1197, longitude: -34.8452 }, permissions: ['geolocation'], viewport: { width: 420, height: 900 }, deviceScaleFactor: 1 });
-  await ctx.route('https://gvpjidcrcogwjfabmzjq.supabase.co/**', async (r) => {
+  await ctx.route('https://trnifuwkcrftwugjoprn.supabase.co/**', async (r) => {
     const u = new URL(r.request().url()); const p = u.pathname; const m = r.request().method();
     const body = r.request().postData() ? (() => { try { return JSON.parse(r.request().postData()); } catch { return null; } })() : null;
     if (m === 'OPTIONS') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });

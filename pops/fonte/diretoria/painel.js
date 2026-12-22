@@ -7,7 +7,7 @@ import { lerPdf, dividirEmTrechos, pareceEscaneado, TIPOS_DOC } from './docs-lib
 let sb, raiz, opts;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dataBR = (iso) => new Date(iso).toLocaleDateString('pt-BR');
-const SEM_TABELAS = 'O banco ainda não tem as tabelas das convenções. Rode o arquivo supabase-diretoria.sql no Supabase (SQL Editor) uma vez.';
+const SEM_TABELAS = 'O banco ainda não tem as tabelas das convenções. Rode o arquivo supabase-pops.sql no Supabase (SQL Editor) uma vez.';
 
 export function coordenadasDe(texto) {
   const t = decodeURIComponent(String(texto || ''));
@@ -35,7 +35,7 @@ async function iniciar() {
 function telaLogin(msg = '') {
   raiz.innerHTML = `<section class="hero dir-login">
     <div class="kicker">Gerência e Supervisão</div><h1>Acesso Diretoria</h1><div class="rule"></div>
-    <p class="lead">Entre com o e-mail e a senha da diretoria (os mesmos do Registro).</p>
+    <p class="lead">Entre com o e-mail e a senha da diretoria.</p>
     ${msg ? `<div class="alert red" style="margin:0 0 12px"><b>Não entrou</b>${esc(msg)}</div>` : ''}
     <form id="dLogin" class="dir-form">
       <label>E-mail<input id="dEmail" type="email" autocomplete="username" required></label>

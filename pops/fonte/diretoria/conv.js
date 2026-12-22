@@ -1,7 +1,7 @@
 // Convenções por condomínio no link do GitHub (sem servidor e sem IA):
 // a equipe informa o CÓDIGO DA EQUIPE uma vez; o app reconhece o condomínio pelo GPS
 // e mostra, junto do POP, os artigos da convenção, do regimento e do Regulamento ARATAN.
-// A chave abaixo é a chave PÚBLICA do Supabase (feita para ficar no navegador).
+// A chave abaixo é a chave PUBLICÁVEL do Supabase (feita para ficar no navegador).
 // Os dados só saem pelas funções pops_condominios / pops_trechos, que conferem o código.
 const SB_URL = "__SB_URL__";
 const SB_KEY = "__SB_KEY__";
@@ -9,7 +9,7 @@ const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimen
 const CONV = { codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
 
 async function convRpc(fn, args){
-  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; throw e; }
   return j;

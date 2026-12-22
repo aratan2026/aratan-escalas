@@ -3,9 +3,9 @@
 import json, base64, os
 d = os.path.dirname(os.path.abspath(__file__)) + '/'
 b64 = lambda f: base64.b64encode(open(d + f, 'rb').read()).decode()
-# Supabase do Registro: URL e chave PÚBLICA (anon), feitas para ficar no navegador. Nunca coloque a service_role aqui.
-SB_URL = 'https://gvpjidcrcogwjfabmzjq.supabase.co'
-SB_KEY = open(d + 'diretoria/anon-key.txt').read().strip()
+# Supabase do app de POPs (projeto "Aratan Pops"): URL e chave PUBLICÁVEL, feitas para ficar no navegador. Nunca coloque a service_role aqui.
+SB_URL = 'https://trnifuwkcrftwugjoprn.supabase.co'
+SB_KEY = open(d + 'diretoria/chave-publicavel.txt').read().strip()
 h = open(d + 'template.html', encoding='utf-8').read()
 pops = json.load(open(d + 'pops.json', encoding='utf-8'))
 h = (h.replace('__LATO_R__', b64('lato-Regular.woff2')).replace('__LATO_B__', b64('lato-Bold.woff2'))
