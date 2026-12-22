@@ -1,5 +1,5 @@
 /* Service worker do assistente de POPs: funciona offline e busca a versão nova quando há internet */
-var CACHE = 'aratan-pops-v6';
+var CACHE = 'aratan-pops-v7';
 var ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', '../assets/icon-192.png', '../assets/icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));

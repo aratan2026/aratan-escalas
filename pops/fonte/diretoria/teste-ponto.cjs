@@ -1,4 +1,4 @@
-// Teste do ponto no navegador, com câmera e GPS simulados e as funções SQL de verdade (Postgres local).
+// Teste do ponto no navegador, com GPS simulado e as funções SQL de verdade (Postgres local).
 // Uso: sh teste-ponto.sh --so-criar && node teste-ponto.cjs
 const { chromium } = require('playwright'); const { spawnSync } = require('child_process');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -12,8 +12,8 @@ const jwt = `${b64({ alg: 'HS256' })}.${b64({ sub: ADM, role: 'authenticated', e
 let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ ') + n); c ? ok++ : falhas++; };
 (async () => {
   sql(`insert into auth.users values ('${ADM}','d@x'); insert into admins values ('${ADM}','Dir'); insert into condominios (id,nome,latitude,longitude,raio_m) values ('${C1}','Residencial Jardins',-7.1195,-34.845,200);`);
-  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-  const ctx = await b.newContext({ geolocation: { latitude: -7.21001, longitude: -34.84512, accuracy: 15 }, permissions: ['geolocation', 'camera'], viewport: { width: 400, height: 860 }, acceptDownloads: true });
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ geolocation: { latitude: -7.21001, longitude: -34.84512, accuracy: 15 }, permissions: ['geolocation'], viewport: { width: 400, height: 860 }, acceptDownloads: true });
   const H = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' };
   await ctx.route('https://trnifuwkcrftwugjoprn.supabase.co/**', (r) => {
     const q = r.request(), p = new URL(q.url()).pathname; if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: { ...H, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
@@ -24,7 +24,6 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
     try {
       if (p === '/rest/v1/condominios') return r.fulfill({ headers: H, json: JSON.parse(sql(`${papel} select json_agg(c) from condominios c`)) });
       if (p === '/rest/v1/documentos') return r.fulfill({ headers: H, json: [] });
-      if (p.endsWith('ponto_registrar')) sql("update ponto_fotos set foto_hash = gen_random_uuid()"); // a câmera simulada repete quadros
       const fn = p.replace('/rest/v1/rpc/', ''), a = q.postDataJSON() || {};
       const s = sql(`${papel} select to_json(public.${fn}(${Object.entries(a).map(([k, v]) => `${k} => ${lit(v)}`).join(', ')}))`);
       return r.fulfill({ headers: H, json: s ? JSON.parse(s) : null });
@@ -43,23 +42,23 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
   await pg.goto('http://localhost:8766/pops/'); await pg.click('.opcao[href="#ponto"]');
   await pg.fill('#pUsu', 'roberto'); await pg.fill('#pSen', 'errada'); await pg.click('#pEntrar'); await pg.waitForSelector('#ponto .alert'); chk('senha errada avisa', /incorretos/.test(await pg.locator('#ponto').textContent()));
   await pg.fill('#pSen', 'segredo1'); await pg.click('#pEntrar'); await pg.waitForSelector('[data-ponto=entrada].p-grande'); chk('entra e sugere Entrada', true); await foto('p3-ponto');
-  await pg.click('[data-ponto=entrada]'); await pg.waitForSelector('#pDeNovo', { timeout: 9000 }); chk('fora do condomínio: bloqueia antes da câmera', /fora da área/.test(await pg.locator('#ponto').textContent()) && sql('select count(*) from ponto_registros') === '0'); await foto('p4-fora');
+  await pg.click('[data-ponto=entrada]'); await pg.waitForSelector('#pDeNovo', { timeout: 9000 }); chk('fora do condomínio: bloqueia', /fora da área/.test(await pg.locator('#ponto').textContent()) && sql('select count(*) from ponto_registros') === '0'); await foto('p4-fora');
   await ctx.setGeolocation({ latitude: -7.11961, longitude: -34.845123, accuracy: 15 });
   await pg.click('#pDeNovo'); await pg.waitForSelector('text=não está confiável', { timeout: 9000 }); chk('GPS falso que "teleporta" é bloqueado', true);
   sql("update ponto_recusas set momento = momento - interval '1 day'");
-  const marcar = async (t, n) => { await pg.click(`[data-ponto=${t}]`); await pg.waitForSelector('#pFoto', { timeout: 9000 }); await pg.waitForFunction(() => document.getElementById('pVid').videoWidth > 0); await pg.click('#pFoto'); if (n) await foto(n); await pg.click('#pOk'); };
+  const marcar = async (t, n) => { await pg.click(`[data-ponto=${t}]`); await pg.waitForSelector('#pOk', { timeout: 9000 }); if (n) await foto(n); await pg.click('#pOk'); };
   await pg.click('#pVoltar'); await pg.waitForSelector('[data-ponto=entrada]');
-  await marcar('entrada', 'p5-selfie'); await pg.waitForSelector('#pFim', { timeout: 9000 }); chk('registra entrada com selfie e GPS', sql('select count(*) from ponto_fotos') === '1'); await foto('p6-ok');
-  chk('câmera desligada depois', await pg.evaluate(() => PONTO.stream === null)); await pg.click('#pFim');
+  await marcar('entrada', 'p5-confirma'); await pg.waitForSelector('#pFim', { timeout: 9000 }); chk('registra entrada com GPS', sql('select count(*) from ponto_registros where distancia_m < 200') === '1'); await foto('p6-ok');
+  await pg.click('#pFim');
   await pg.waitForSelector('[data-ponto=almoco_saida].p-grande'); 
-  offline = false; await pg.click('[data-ponto=almoco_saida]'); await pg.waitForSelector('#pFoto', { timeout: 9000 }); await pg.waitForFunction(() => document.getElementById('pVid').videoWidth > 0); await pg.click('#pFoto'); offline = true; await pg.click('#pOk');
-  await pg.waitForSelector('text=Sem internet', { timeout: 9000 }); offline = false; await pg.click('#pDeNovo'); await pg.waitForSelector('#pFim', { timeout: 9000 }); chk('sem internet avisa e reaproveita a selfie', sql('select count(*) from ponto_registros') === '2'); await pg.click('#pFim');
+  offline = false; await pg.click('[data-ponto=almoco_saida]'); await pg.waitForSelector('#pOk', { timeout: 9000 }); offline = true; await pg.click('#pOk');
+  await pg.waitForSelector('text=Sem internet', { timeout: 9000 }); offline = false; await pg.click('#pDeNovo'); await pg.waitForSelector('#pFim', { timeout: 9000 }); chk('sem internet avisa e registra na nova tentativa', sql('select count(*) from ponto_registros') === '2'); await pg.click('#pFim');
   for (const t of ['almoco_volta', 'saida']) { await pg.waitForSelector(`[data-ponto=${t}].p-grande`); await marcar(t); await pg.waitForSelector('#pFim', { timeout: 9000 }); await pg.click('#pFim'); }
   await pg.waitForSelector('[data-ponto=entrada].p-grande'); chk('quatro marcações na mesma jornada', sql('select count(*), count(distinct jornada) from ponto_registros') === '4|1'); await foto('p7-historico');
   sql("update ponto_registros set momento = momento - case tipo when 'entrada' then interval '9 hours' when 'almoco_saida' then interval '5 hours' when 'almoco_volta' then interval '4 hours' else interval '0' end");
   // Diretoria consulta
   await pg.goto('http://localhost:8766/pops/#diretoria'); await pg.waitForSelector('.rJ'); chk('jornada completa com 8h trabalhadas', /Completa/.test(await pg.locator('.rJ').textContent()) && /8h00|7h59/.test(await pg.locator('.rJ').textContent()));
-  await pg.locator('.rM button').first().click(); await pg.waitForSelector('.rImg img'); await pg.waitForTimeout(200); chk('diretoria vê a selfie', await pg.evaluate(() => document.querySelector('.rImg img').naturalWidth > 100)); await foto('p8-registros');
+  await pg.locator('.rM button').first().click(); await pg.waitForSelector('.rLocal'); chk('diretoria vê a localização e o mapa', /-7\.11961,-34\.845123/.test(await pg.locator('.rLocal a').getAttribute('href'))); await foto('p8-registros');
   const [d] = await Promise.all([pg.waitForEvent('download'), pg.click('.rCsv')]); chk('baixa a planilha', /Roberto/.test(fs.readFileSync(await d.path(), 'utf8')));
   await pg.click('[data-aba=avisos]'); await pg.waitForSelector('text=Possível GPS falso'); chk('avisos mostram as tentativas barradas', /fora da área/.test(await pg.locator('#dir').textContent())); await foto('p9-avisos');
   chk('não estoura a largura do celular', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
