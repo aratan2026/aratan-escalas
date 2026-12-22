@@ -152,5 +152,15 @@ revoke all on function public.pops_codigo_ok(text) from public, anon, authentica
 revoke all on function public.pops_definir_codigo(text) from public, anon;
 grant execute on function public.pops_definir_codigo(text) to authenticated;
 grant execute on function public.pops_codigo_definido() to authenticated;
-grant execute on function public.pops_condominios(text) to anon, authenticated;
-grant execute on function public.pops_trechos(text, uuid) to anon, authenticated;
+grant execute on function public.pops_condominios(text) to authenticated;
+grant execute on function public.pops_trechos(text, uuid) to authenticated;
+-- O código da equipe só vale enquanto o login do colaborador (supabase-pops-login.sql) não foi ativado.
+do $$ begin
+  if to_regprocedure('public.pops_minhas_regras(text)') is null then
+    grant execute on function public.pops_condominios(text) to anon;
+    grant execute on function public.pops_trechos(text, uuid) to anon;
+  else
+    revoke execute on function public.pops_condominios(text) from public, anon;
+    revoke execute on function public.pops_trechos(text, uuid) from public, anon;
+  end if;
+end $$;

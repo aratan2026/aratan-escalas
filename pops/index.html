@@ -589,14 +589,15 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
 </script>
 <script>
 // Convenções por condomínio no link do GitHub (sem servidor e sem IA):
-// a equipe informa o CÓDIGO DA EQUIPE uma vez; o app reconhece o condomínio pelo GPS
-// e mostra, junto do POP, os artigos da convenção, do regimento e do Regulamento ARATAN.
+// o colaborador entra com o MESMO login do ponto; o servidor sabe o condomínio do cadastro dele
+// (função pops_minhas_regras) e o app mostra, junto do POP, os artigos da convenção, do regimento
+// e do Regulamento ARATAN. Enquanto o banco não tiver essa função, vale o antigo código da equipe.
 // A chave abaixo é a chave PUBLICÁVEL do Supabase (feita para ficar no navegador).
 // Os dados só saem pelas funções pops_condominios / pops_trechos, que conferem o código.
 const SB_URL = "https://trnifuwkcrftwugjoprn.supabase.co";
 const SB_KEY = "sb_publishable_LRITD9Dmv2Uh8mAWPxtNcQ_dlPdnhJI";
 const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimento interno do condomínio", regulamento: "Regulamento Interno da ARATAN" };
-const CONV = { codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
+const CONV = { modo: "", login: null, codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
 
 async function convRpc(fn, args){
   const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
@@ -628,7 +629,33 @@ function convGps(){
   }, () => { CONV.gps = "Localização não permitida. Escolha o condomínio na lista (ou permita a localização no navegador)."; convPintar(); if (!CONV.trechos) convEscolher(null); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
 
+function convToken(){ return (typeof PONTO !== "undefined" && PONTO.token) || localStorage.getItem("ara_ponto") || ""; }
+function convLimparLogin(){ if (typeof PONTO !== "undefined") PONTO.token = ""; localStorage.removeItem("ara_ponto"); }
+
 async function convIniciar(){
+  CONV.erro = ""; CONV.carregando = true; convPintar();
+  let r;
+  try { r = await convRpc("pops_minhas_regras", { p_token: convToken() }); }
+  catch (e) {
+    CONV.carregando = false;
+    if (e.codigo === "PGRST202") { CONV.modo = "codigo"; return convIniciarCodigo(); }   // banco ainda sem o login: código antigo
+    CONV.modo = "login"; CONV.erro = "Sem conexão com a base de convenções agora. Os POPs continuam funcionando."; return convPintar();
+  }
+  CONV.carregando = false;
+  if (r.ok) {
+    CONV.modo = "login"; CONV.login = r; CONV.condo = r.condominio; CONV.dist = null; CONV.trechos = r.trechos || [];
+    if (r.condominio && r.condominio.nome && (!localStorage.getItem("ara_emp") || localStorage.getItem("ara_emp_auto") === "1")) { localStorage.setItem("ara_emp", r.condominio.nome); localStorage.setItem("ara_emp_auto", "1"); }
+    convPintar();
+    if (window.__ultimoResultado && $("#out").innerHTML) render();
+    return;
+  }
+  if (r.erro === "sem_ponto") { CONV.modo = "codigo"; return convIniciarCodigo(); }
+  CONV.modo = "login"; CONV.login = null; CONV.trechos = null; CONV.condo = null;
+  if (convToken()) { convLimparLogin(); CONV.erro = r.mensagem || "Seu acesso expirou. Entre de novo."; }
+  convPintar();
+}
+
+async function convIniciarCodigo(){
   if (!CONV.codigo) return convPintar();
   CONV.carregando = true; CONV.erro = ""; convPintar();
   try { CONV.condos = await convRpc("pops_condominios", { p_codigo: CONV.codigo }); }
@@ -641,13 +668,44 @@ async function convIniciar(){
   CONV.carregando = false; convPintar(); convGps();
 }
 
+function convPintarLogin(el){
+  if (CONV.carregando) { el.innerHTML = `<div class="conv"><div class="conv-t">📍 Regras do condomínio</div><div class="conv-s">Carregando…</div></div>`; return; }
+  if (CONV.login) {
+    const docs = (CONV.condo && CONV.condo.docs || []).map(t => TIPOS_DOC[t]).join(" e ");
+    el.innerHTML = `<div class="conv ok"><div class="conv-t">📍 ${esc(CONV.condo && CONV.condo.nome || "Condomínio")}</div>
+      <div class="conv-s">Olá, ${esc(CONV.login.colaborador || "")}. ${docs ? "Uso: " + esc(docs) + " + Regulamento ARATAN." : "Este condomínio ainda não tem convenção enviada; uso o Regulamento ARATAN."}</div>
+      ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
+      <button class="conv-sair" type="button" id="convSair">Sair</button></div>`;
+    document.getElementById("convSair").onclick = () => { const t = convToken(); if (t) convRpc("ponto_sair", { p_token: t }).catch(() => {}); convLimparLogin(); Object.assign(CONV, { login: null, condo: null, trechos: null, erro: "" }); convPintar(); if (window.__ultimoResultado && $("#out").innerHTML) render(); };
+    return;
+  }
+  el.innerHTML = `<div class="conv"><div class="conv-t">📍 Regras do seu condomínio</div><div class="conv-s">Entre com o seu usuário e senha (os mesmos do ponto) para ver, junto do POP, os artigos da convenção e do regimento do seu condomínio e do Regulamento ARATAN. O POP aparece mesmo sem entrar.</div>
+    ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
+    <form class="conv-f" id="convLogin"><input id="convUsu" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"><input id="convSen" type="password" placeholder="Senha" autocomplete="current-password"><button class="ghost" type="submit" id="convEntrar">Entrar</button></form></div>`;
+  document.getElementById("convLogin").onsubmit = async ev => {
+    ev.preventDefault();
+    const u = document.getElementById("convUsu").value.trim(), s = document.getElementById("convSen").value;
+    if (!u || !s) return;
+    const b = document.getElementById("convEntrar"); b.disabled = true; b.textContent = "Entrando…";
+    localStorage.setItem("ara_ponto_usu", u);
+    try {
+      const r = await convRpc("ponto_entrar", { p_usuario: u, p_senha: s });
+      if (!r.ok) { CONV.erro = r.mensagem || "Usuário ou senha incorretos."; return convPintar(); }
+      if (typeof PONTO !== "undefined") PONTO.token = r.token;
+      localStorage.setItem("ara_ponto", r.token);
+      convIniciar();
+    } catch (e) { CONV.erro = e instanceof TypeError ? "Sem internet. Tente de novo." : e.message; convPintar(); }
+  };
+}
+
 function convPintar(){
   const el = document.getElementById("conv"); if (!el) return;
+  if (CONV.modo !== "codigo") return convPintarLogin(el);
   if (!CONV.codigo) {
     el.innerHTML = `<div class="conv"><div class="conv-t">📍 Regras do condomínio</div><div class="conv-s">Com o código da equipe, o app reconhece o condomínio pela sua localização e mostra os artigos da convenção, do regimento e do Regulamento ARATAN junto do POP.</div>
       ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
       <form class="conv-f" id="convForm"><input id="convCod" placeholder="Código da equipe" autocomplete="off" autocapitalize="characters"><button class="ghost" type="submit">Entrar</button></form></div>`;
-    document.getElementById("convForm").onsubmit = ev => { ev.preventDefault(); const v = document.getElementById("convCod").value.trim(); if (!v) return; CONV.codigo = v; localStorage.setItem("ara_codigo", v); convIniciar(); };
+    document.getElementById("convForm").onsubmit = ev => { ev.preventDefault(); const v = document.getElementById("convCod").value.trim(); if (!v) return; CONV.codigo = v; localStorage.setItem("ara_codigo", v); convIniciarCodigo(); };
     return;
   }
   const opts = (CONV.condos || []).map(c => `<option value="${c.id}" ${CONV.condo && CONV.condo.id === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
@@ -706,7 +764,7 @@ function buscarTrechos(trechos, relato, codigos, limite, fortes){
 
 /** Cartão "O que dizem os documentos" para o resultado do POP. */
 function convHtml(r, orig){
-  if (!CONV.codigo || !CONV.trechos || !CONV.trechos.length) return "";
+  if (!CONV.trechos || !CONV.trechos.length || (CONV.modo === "codigo" && !CONV.codigo)) return "";
   const codigos = [r.principal, ...(r.compl || [])].filter(Boolean);
   const fortes = [...new Set(codigos.flatMap(c => (r.sc[c] && r.sc[c].fortes) || []))];
   const blocos = ["convencao", "regimento", "regulamento"].map(tipo => {
@@ -1148,7 +1206,7 @@ async function leituraAviso(el){
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=41c40a6453"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
+    try { painel = await import("./diretoria.js?v=46dd449cf2"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {

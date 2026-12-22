@@ -10,6 +10,7 @@ const TRECHOS = [
   { tipo: 'convencao', referencia: 'Art. 30 (pág. 9)', secao: 'CAPÍTULO VI – DOS ANIMAIS', texto: 'Art. 30. É permitida a permanência de animais domésticos de pequeno porte.' },
   { tipo: 'regulamento', referencia: 'Art. 210 (pág. 60)', secao: 'TÍTULO IV – DA MANUTENÇÃO', texto: 'Art. 210. O supervisor registrará toda patologia estrutural, como rachadura ou infiltração, com fotos e localização.' },
 ];
+const estadoLogin = { ativo: false };
 const log = { busca: [],  rpc: [], insert: [], upload: 0, update: [] };
 let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ ') + n); c ? ok++ : falhas++; };
 (async () => {
@@ -25,6 +26,9 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
     const body = r.request().postData() ? (() => { try { return JSON.parse(r.request().postData()); } catch { return null; } })() : null;
     if (m === 'OPTIONS') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
     const H = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' };
+    if (p === '/rest/v1/rpc/pops_minhas_regras') { log.rpc.push(['minhas', body.p_token]); if (!estadoLogin.ativo) return r.fulfill({ status: 404, headers: H, json: { code: 'PGRST202', message: 'Could not find the function' } }); return r.fulfill({ headers: H, json: body.p_token === 'tok-joao' ? { ok: true, colaborador: 'João', condominio: { id: 'c1', nome: 'Residencial Jardins', docs: ['convencao'] }, trechos: TRECHOS } : { ok: false, erro: 'sessao', mensagem: 'Seu acesso expirou. Entre de novo.' } }); }
+    if (p === '/rest/v1/rpc/ponto_entrar') return r.fulfill({ headers: H, json: body.p_usuario === 'joao' && body.p_senha === '123456' ? { ok: true, token: 'tok-joao' } : { ok: false, mensagem: 'Usuário ou senha incorretos.' } });
+    if (p === '/rest/v1/rpc/ponto_sair') { log.rpc.push(['sair']); return r.fulfill({ status: 204, headers: H, body: '' }); }
     if (p === '/rest/v1/rpc/pops_condominios') { log.rpc.push(['condos', body.p_codigo]); return body.p_codigo.toUpperCase() === 'ARATAN-2027' ? r.fulfill({ headers: H, json: CONDOS }) : r.fulfill({ status: 400, headers: H, json: { code: '28000', message: 'Código da equipe inválido.' } }); }
     if (p === '/rest/v1/rpc/pops_trechos') { log.rpc.push(['trechos', body.p_condominio]); return r.fulfill({ headers: H, json: body.p_condominio === 'c1' ? TRECHOS : TRECHOS.filter((t) => t.tipo === 'regulamento') }); }
     if (p === '/auth/v1/token') return body.password === 'senha123' ? r.fulfill({ headers: H, json: { access_token: jwt('adm'), refresh_token: 'rt', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: 'bearer', user: { id: 'adm', email: 'diretoria@aratan.com', aud: 'authenticated', role: 'authenticated' } } }) : r.fulfill({ status: 400, headers: H, json: { error: 'invalid_grant', error_description: 'Invalid login credentials', msg: 'Invalid login credentials' } });
@@ -115,6 +119,26 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   chk('envia PDF, documento e artigos', log.upload === 1 && log.insert.some((x) => x[0] === 'doc' && x[1].condominio_id === 'c1' && x[1].tipo === 'convencao') && log.insert.some((x) => x[0] === 'trechos' && x[1] > 0));
   await pg.click('#btnDir'); await pg.waitForTimeout(300);
   chk('volta ao início', await pg.locator('.opcao').first().isVisible());
+  // Login do colaborador (depois de rodar supabase-pops-login.sql): sem código da equipe.
+  estadoLogin.ativo = true;
+  await pg.evaluate(() => { localStorage.removeItem('ara_ponto'); localStorage.removeItem('ara_emp'); });
+  await pg.goto('http://localhost:8765/pops/?v=2#pops'); await pg.waitForSelector('#convLogin');
+  chk('login: pede usuário e senha, sem código da equipe', !(await pg.locator('#convCod').count()) && /mesmos do ponto/.test(await pg.locator('#conv').textContent()));
+  await pg.fill('#relato', 'Cheiro de gás forte no hall do bloco B'); await pg.click('#btn'); await pg.waitForSelector('#pop');
+  chk('login: POP aparece sem entrar', /POP-ARA-006/.test(await pg.locator('#out').textContent()) && !(await pg.locator('.doc-b').count()));
+  await pg.fill('#convUsu', 'joao'); await pg.fill('#convSen', 'errada'); await pg.click('#convEntrar'); await pg.waitForSelector('#conv .conv-erro');
+  chk('login: senha errada avisa', /incorretos/.test(await pg.locator('#conv .conv-erro').textContent()));
+  await pg.fill('#convUsu', 'joao'); await pg.fill('#convSen', '123456'); await pg.click('#convEntrar');
+  await pg.waitForFunction(() => /Residencial Jardins/.test(document.querySelector('#conv').textContent));
+  chk('login: mostra o condomínio do cadastro', /Olá, João/.test(await pg.locator('#conv').textContent()) && (await pg.evaluate(() => localStorage.getItem('ara_ponto'))) === 'tok-joao');
+  await pg.fill('#relato', 'Bloco 4, terceiro andar, encontrei uma rachadura próximo da coluna, perto do elevador'); await pg.click('#btn'); await pg.waitForSelector('.doc-b');
+  chk('login: artigos da convenção junto do POP', /Art\. 12/.test(await pg.locator('#out').textContent()));
+  await pg.goto('http://localhost:8765/pops/?v=3#pops'); await pg.waitForFunction(() => /Olá, João/.test(document.querySelector('#conv').textContent));
+  chk('login: continua entrado ao reabrir (mesmo login do ponto)', true);
+  await pg.click('#convSair'); await pg.waitForSelector('#convLogin');
+  chk('login: sair volta a pedir login', log.rpc.some((x) => x[0] === 'sair'));
+  await pg.evaluate(() => localStorage.setItem('ara_ponto', 'tok-velho')); await pg.goto('http://localhost:8765/pops/?v=4#pops'); await pg.waitForSelector('#conv .conv-erro');
+  chk('login: sessão vencida/desativado pede para entrar de novo', /expirou/.test(await pg.locator('#conv .conv-erro').textContent()) && !(await pg.evaluate(() => localStorage.getItem('ara_ponto'))));
   chk('sem erros de JavaScript', erros.length === 0); if (erros.length) console.log(erros);
   console.log(`\n${ok} ok, ${falhas} falhas`);
   await b.close(); srv.close();
