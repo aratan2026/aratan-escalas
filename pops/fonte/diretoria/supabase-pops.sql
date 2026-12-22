@@ -101,6 +101,7 @@ create table if not exists public.pops_config (
   atualizado_em timestamptz not null default now()
 );
 alter table public.pops_config enable row level security;  -- sem políticas: só as funções abaixo acessam
+revoke all on public.pops_config from anon, authenticated;
 
 create or replace function public.pops_definir_codigo(p_codigo text) returns void
 language plpgsql security definer set search_path = public, extensions as $$
