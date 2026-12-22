@@ -28,7 +28,7 @@ export async function abaLeitura(el, sb, opts) {
     <div class="lHoje"></div>
     <section class="card"><div class="kicker">Consultar cientes</div><p class="muted">Cada ciente tem um comprovante com o texto exato que a pessoa leu. Abra e salve em PDF ou imprima.</p>
       <form class="conv-f rF lF"><label class="muted">De<input type="date" name="de" value="${diaISO(new Date(hoje - 29 * 864e5))}" required></label><label class="muted">Até<input type="date" name="ate" value="${diaISO(hoje)}" required></label>
-      <select name="colab" aria-label="Colaborador"><option value="">Todos os colaboradores</option>${col.data.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select>
+      <select name="colab" aria-label="Colaborador"><option value="">Todos os colaboradores</option>${col.data.map((c) => `<option value="${c.id}">${esc(c.nome)}${c.excluido_em ? ' (excluído)' : ''}</option>`).join('')}</select>
       <button class="primary" type="submit">Consultar</button><button class="ghost lCsv" type="button">Baixar planilha</button></form></section><div class="lLista"></div>`;
   const lib = el.querySelector('.lLib');
   if (lib) {

@@ -60,3 +60,62 @@ select public.ponto_salvar_colaborador((select x::uuid from v where k='rob'),'Ro
 reset role; set role anon;
 select 'D4 desativado perde a sessão', public.ponto_situacao(x)->>'erro'='sessao' from v where k='t';
 select 'D5 desativado não entra', public.ponto_entrar('roberto','abc123')->>'mensagem' like '%desativado%';
+-- ---------- Jornada, avisos e ciente ----------
+reset role; set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+create temp table h as select (now() at time zone 'America/Sao_Paulo')::time t; grant all on h to anon, authenticated;
+create function pg_temp.j(e int, a int, b int, s int) returns jsonb language sql as $$ select jsonb_build_object('entrada', to_char(t + e * interval '1 minute','HH24:MI'), 'almoco_saida', to_char(t + a * interval '1 minute','HH24:MI'), 'almoco_volta', to_char(t + b * interval '1 minute','HH24:MI'), 'saida', to_char(t + s * interval '1 minute','HH24:MI')) from h $$;
+\echo '--- esperado ERRO x3: jornada fora de ordem, só almoço, almoço pela metade'
+select public.ponto_salvar_colaborador(null,'Bia','bia','abc123','10000000-0000-0000-0000-000000000001',true,'{"entrada":"07:00","almoco_saida":"14:00","almoco_volta":"12:00","saida":"17:24"}');
+select public.ponto_salvar_colaborador(null,'Bia','bia','abc123','10000000-0000-0000-0000-000000000001',true,'{"almoco_saida":"12:00","almoco_volta":"13:00"}');
+select public.ponto_salvar_colaborador(null,'Bia','bia','abc123','10000000-0000-0000-0000-000000000001',true,'{"entrada":"07:00","almoco_saida":"12:00","saida":"17:24"}');
+select 'J1 turno da noite aceito', public.ponto_salvar_colaborador(null,'Noite','noite','abc123','10000000-0000-0000-0000-000000000001',true,'{"entrada":"19:00","almoco_saida":"23:30","almoco_volta":"00:30","saida":"07:00"}') is not null;
+insert into v select 'bia', public.ponto_salvar_colaborador(null,'Bia','bia','abc123','10000000-0000-0000-0000-000000000001',true, pg_temp.j(10,300,360,600));
+select 'J2 alterar sem mandar jornada mantém', public.ponto_salvar_colaborador(x::uuid,'Bia','bia','','10000000-0000-0000-0000-000000000001',true) is not null and (select e->'jornada'->>'entrada' from jsonb_array_elements(public.ponto_listar_colaboradores()) e where e->>'nome'='Bia') = (pg_temp.j(10,0,0,0)->>'entrada') from v where k='bia';
+reset role; set role anon; insert into v select 'tb', public.ponto_entrar('bia','abc123')->>'token';
+insert into v select 'av', r->'aviso'->>'id' from v, public.ponto_checar(x,'entrada',-7.119612,-34.845123,12) r where k='tb';
+reset role; select 'J3 aviso de 10 min antes', situacao, texto from public.ponto_avisos order by id desc limit 1; set role anon;
+select 'J4 sem ciente não registra e devolve o aviso', r->>'erro'='ciente' and r->'aviso'->>'texto' like '%10 minutos antes%' from v, public.ponto_registrar(x,'entrada',-7.119612,-34.845123,12,'ap') r where k='tb';
+select 'J5 ciente de outro tipo não vale', public.ponto_registrar(x,'almoco_saida',-7.119612,-34.845123,12,'ap',null,jsonb_build_object('aviso',(select x from v where k='av')))->>'erro'='ciente' from v where k='tb';
+select 'J6 com ciente registra', (r->>'ok')::bool from v, public.ponto_registrar(x,'entrada',-7.119612,-34.845123,12,'ap',null,jsonb_build_object('aviso',(select x from v where k='av'),'motivo','  Ônibus adiantou ')) r where k='tb';
+reset role; select 'J7 hora real, previsto e desvio gravados', r.momento > now() - interval '1 minute' and r.desvio_min=-10 and r.situacao='antecipado' and a.motivo='Ônibus adiantou' and a.ciente_em is not null from public.ponto_registros r join public.ponto_avisos a on a.registro_id=r.id order by r.id desc limit 1;
+\echo '--- esperado ERRO x2: ciente não muda nem some'
+update public.ponto_avisos set texto='x' where registro_id is not null; delete from public.ponto_avisos;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.ponto_salvar_colaborador(x::uuid,'Bia','bia','','10000000-0000-0000-0000-000000000001',true, pg_temp.j(-300,-5,20,200)) is not null from v where k='bia';
+reset role; set role anon; select 'J8 5 min de atraso = tolerância', (r->>'ok')::bool and r->>'erro' is null from v, public.ponto_registrar(x,'almoco_saida',-7.119633,-34.845101,12,'ap') r where k='tb';
+reset role; set role authenticated; select public.ponto_salvar_colaborador(x::uuid,'Bia','bia','','10000000-0000-0000-0000-000000000001',true, pg_temp.j(-300,-100,-75,200)) is not null from v where k='bia';
+reset role; set role anon; select 'J9 atraso 1h15 no texto', r->'aviso'->>'situacao', r->'aviso'->>'texto' like '%1h15 depois%' from v, public.ponto_checar(x,'almoco_volta',-7.119633,-34.845101,12) r where k='tb';
+reset role; update public.ponto_colaboradores set j_saida = ((now() at time zone 'America/Sao_Paulo') + interval '8 minutes')::time where usuario='noite';
+select 'J10 vira a meia-noite', public.ponto_desvio(id,'saida')->>'minutos'='-8' from public.ponto_colaboradores where usuario='noite';
+select 'J11 sem jornada, sem aviso', public.ponto_desvio(id,'entrada') is null from public.ponto_colaboradores where usuario_chave='roberto';
+set role authenticated; select 'J12 regras', public.ponto_salvar_regras(10, (public.ponto_ler_regras()->'textos') || '{"fim_atrasado":"Texto novo da diretoria {previsto}"}') is not null; select public.ponto_ler_regras()->>'tolerancia', public.ponto_ler_regras()->'textos'->>'fim_atrasado';
+select 'J13 consulta traz aviso e motivo', count(*)=1 from jsonb_array_elements(public.ponto_consultar(current_date-1,current_date+1)->'registros') r where r->>'motivo'='Ônibus adiantou' and r->>'aviso' like 'Você está%';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+\echo '--- esperado ERRO x2: não diretoria nas regras e nos avisos'
+select public.ponto_salvar_regras(1,'{}'); select * from public.ponto_avisos;
+-- ---------- Recorrência ----------
+reset role;
+insert into public.ponto_colaboradores (id,nome,usuario,usuario_chave,senha_hash,condominio_id) values ('20000000-0000-0000-0000-000000000009','Rec','rec','rec','x','10000000-0000-0000-0000-000000000001');
+create function pg_temp.d(n int, sit text, fim boolean default true) returns void language sql as $$
+  with e as (insert into public.ponto_registros (jornada,colaborador_id,condominio_id,tipo,momento,latitude,longitude,precisao_m,distancia_m,previsto,desvio_min,situacao)
+    values (-1000+n*-1,'20000000-0000-0000-0000-000000000009','10000000-0000-0000-0000-000000000001','entrada',now()-n*interval '1 day',0,0,1,1,'07:00',0,sit) returning 1)
+  insert into public.ponto_registros (jornada,colaborador_id,condominio_id,tipo,momento,latitude,longitude,precisao_m,distancia_m,previsto,desvio_min) select -1000+n*-1,'20000000-0000-0000-0000-000000000009','10000000-0000-0000-0000-000000000001','saida',now()-n*interval '1 day'+interval '1 second',0,0,1,1,'17:00',0 where fim $$;
+select pg_temp.d(9,'atrasado'), pg_temp.d(8,null), pg_temp.d(7,'atrasado'), pg_temp.d(4,'antecipado'), pg_temp.d(1,'atrasado') \g /dev/null
+select 'R1 3 dias seguidos, folga não zera', max(seguidos)=3, string_agg(seguidos::text,',' order by dia)='1,0,1,2,3' from public.ponto_dias('20000000-0000-0000-0000-000000000009');
+select pg_temp.d(0,null,false) \g /dev/null
+select 'R2 dia em andamento no horário não zera', count(*)=5 from public.ponto_dias('20000000-0000-0000-0000-000000000009');
+update public.ponto_registros set situacao='atrasado' where jornada=-1000 and tipo='entrada';
+select 'R3 atrasou hoje: 4º dia', max(seguidos)=4 from public.ponto_dias('20000000-0000-0000-0000-000000000009');
+-- ---------- Excluir ----------
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+\echo '--- esperado ERRO: não diretoria não exclui'
+select public.ponto_excluir_colaborador('20000000-0000-0000-0000-000000000009');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into v select 'novo', public.ponto_salvar_colaborador(null,'Novo','novo','abc123','10000000-0000-0000-0000-000000000001',true);
+select 'X1 sem histórico: apaga', public.ponto_excluir_colaborador(x::uuid)='apagado' from v where k='novo';
+select 'X2 com histórico: arquiva', public.ponto_excluir_colaborador(x::uuid)='arquivado' from v where k='bia';
+select 'X3 perde a sessão e não entra', public.ponto_situacao((select x from v where k='tb'))->>'erro'='sessao', public.ponto_entrar('bia','abc123')->>'ok'='false';
+select 'X4 usuário livre de novo', public.ponto_salvar_colaborador(null,'Bia Nova','bia','abc123','10000000-0000-0000-0000-000000000001',true) is not null;
+select 'X5 histórico continua', count(*)=2 from jsonb_array_elements(public.ponto_consultar(current_date-1,current_date+1)->'registros') r where r->>'colaborador'='Bia';
+\echo '--- esperado ERRO: excluído não pode ser alterado'
+select public.ponto_salvar_colaborador(x::uuid,'Bia','bia2','','10000000-0000-0000-0000-000000000001',true) from v where k='bia';

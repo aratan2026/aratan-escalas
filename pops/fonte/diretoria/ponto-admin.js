@@ -11,18 +11,20 @@ const dia = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: TZ })
 const diaISO = (d) => d.toLocaleDateString('en-CA', { timeZone: TZ });
 const dist = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${m} m`);
 const SEM_PONTO = '<div class="alert red"><b>Falta ativar o ponto no banco</b>Rode o arquivo supabase-ponto.sql no Supabase (SQL Editor) uma vez e recarregue esta página.</div>';
+const SEM_JORNADA = '<div class="alert amber"><b>Falta atualizar o banco</b>Para usar a jornada, os avisos e a recorrência, rode o arquivo supabase-ponto-jornada.sql no Supabase (SQL Editor) uma vez e recarregue esta página.</div>';
 const erroHtml = (e) => (e.code === 'PGRST202' ? SEM_PONTO : `<div class="alert red"><b>Erro ao carregar</b>${esc(e.message)}</div>`);
 
 /** Junta as marcações por jornada e calcula o tempo trabalhado (sem o almoço). */
 export function jornadas(registros) {
   const m = new Map();
-  for (const r of registros) { if (!m.has(r.jornada)) m.set(r.jornada, { id: r.jornada, colaborador: r.colaborador, condominio: r.condominio, inicio: r.momento, regs: [] }); m.get(r.jornada).regs.push(r); }
+  for (const r of registros) { if (!m.has(r.jornada)) m.set(r.jornada, { id: r.jornada, colaborador: r.colaborador, colaborador_id: r.colaborador_id, condominio: r.condominio, inicio: r.momento, regs: [] }); m.get(r.jornada).regs.push(r); }
   return [...m.values()].map((j) => {
     const pega = (t, fim) => { const l = j.regs.filter((r) => r.tipo === t); return l.length ? l[fim ? l.length - 1 : 0] : null; };
     j.entrada = pega('entrada'); j.almoco_saida = pega('almoco_saida'); j.almoco_volta = pega('almoco_volta', true); j.saida = pega('saida', true);
     const t = (r) => Math.floor(new Date(r.momento).getTime() / 60000);
     const almocoOk = !!j.almoco_saida === !!j.almoco_volta;
     j.minutos = j.entrada && j.saida && almocoOk ? t(j.saida) - t(j.entrada) - (j.almoco_saida ? t(j.almoco_volta) - t(j.almoco_saida) : 0) : null;
+    j.fora = j.regs.some((r) => r.situacao); j.avaliada = j.regs.some((r) => r.previsto);
     j.alertas = [...new Set(j.regs.flatMap((r) => r.alertas))];
     return j;
   }).sort((a, b) => b.id - a.id);
@@ -34,10 +36,16 @@ const situacao = (j) => {
   return j.regs[j.regs.length - 1].tipo === 'almoco_saida' ? 'No almoço' : 'Trabalhando';
 };
 
+export const tempo = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`);
+const desvioTxt = (r) => (r.situacao ? `${tempo(Math.abs(r.desvio))} ${r.situacao === 'antecipado' ? 'antes' : 'depois'}` : '');
+const seguidosTxt = (n) => (n > 1 ? `${n}º dia seguido fora do horário` : '1º dia fora do horário');
+
 // ---------- Aba Colaboradores ----------
-export async function abaColaboradores(el, sb, condos) {
-  const { data, error } = await sb.rpc('ponto_listar_colaboradores');
+export async function abaColaboradores(el, sb, condos, aviso = '') {
+  const { data: todos, error } = await sb.rpc('ponto_listar_colaboradores');
   if (error) { el.innerHTML = erroHtml(error); return; }
+  const data = todos.filter((c) => !c.excluido_em);
+  const v2 = await sb.rpc('ponto_ler_regras'), temJornada = !v2.error;
   const nomeC = (id) => condos.find((c) => c.id === id)?.nome || 'Condomínio inativo';
   const opcoes = (sel) => `<option value="">Escolher…</option>${condos.map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.nome)}${c.latitude == null ? ' (sem localização)' : ''}</option>`).join('')}`;
   const form = (c) => `<form class="dir-form cForm" data-id="${c ? c.id : ''}">
@@ -46,14 +54,27 @@ export async function abaColaboradores(el, sb, condos) {
     <label>${c ? 'Nova senha (deixe vazio para manter)' : 'Senha (mínimo de 6 caracteres)'}<input name="senha" autocomplete="off" minlength="6" ${c ? '' : 'required'}></label>
     <label>Condomínio onde trabalha<select name="condo" required>${opcoes(c?.condominio_id)}</select></label>
     ${c ? `<label class="cAtivo"><input type="checkbox" name="ativo" ${c.ativo ? 'checked' : ''}> Pode registrar ponto</label>` : ''}
-    <button class="primary" type="submit">${c ? 'Salvar alterações' : 'Cadastrar colaborador'}</button><div class="cMsg" role="status"></div></form>`;
-  el.innerHTML = `<section class="card"><div class="kicker">Novo colaborador</div><p class="muted">Crie o usuário e a senha e passe para o colaborador. Ele entra em "Ponto", no início do app, e só consegue registrar dentro da área do condomínio escolhido aqui.</p>
+    ${temJornada ? `<fieldset class="cJor"><legend>Jornada de trabalho</legend><p class="muted">Fora destes horários, o colaborador recebe um aviso e precisa dar ciente. Sem almoço ou sem jornada fixa? Deixe vazio.</p>
+      <div>${Object.entries(TIPOS).map(([k, t]) => `<label>${t}<input type="time" name="j_${k}" value="${esc(c?.jornada?.[k])}"></label>`).join('')}</div></fieldset>` : ''}
+    <button class="primary" type="submit">${c ? 'Salvar alterações' : 'Cadastrar colaborador'}</button>${c && temJornada ? '<button class="ghost cExc" type="button">🗑️ Excluir colaborador</button>' : ''}<div class="cMsg" role="status"></div></form>`;
+  el.innerHTML = `${temJornada ? '' : SEM_JORNADA}<section class="card"><div class="kicker">Novo colaborador</div><p class="muted">Crie o usuário e a senha e passe para o colaborador. Ele entra em "Ponto", no início do app, e só consegue registrar dentro da área do condomínio escolhido aqui.</p>
       ${condos.length ? form(null) : '<div class="alert amber">Cadastre primeiro um condomínio na aba Condomínios.</div>'}</section>
-    <section class="card"><div class="kicker">Colaboradores cadastrados (${data.length})</div>${data.length ? data.map((c) => `<details class="cItem"><summary><b>${esc(c.nome)}</b>${c.ativo ? '' : ' <span class="tag">Desativado</span>'}<div class="muted">Usuário: ${esc(c.usuario)} · ${esc(nomeC(c.condominio_id))}</div></summary>${form(c)}</details>`).join('') : '<p class="muted">Nenhum colaborador ainda.</p>'}</section>`;
+    <section class="card"><div class="kicker">Colaboradores cadastrados (${data.length})</div>${aviso}${data.length ? data.map((c) => `<details class="cItem"><summary><b>${esc(c.nome)}</b>${c.ativo ? '' : ' <span class="tag">Desativado</span>'}<div class="muted">Usuário: ${esc(c.usuario)} · ${esc(nomeC(c.condominio_id))}${temJornada ? ` · ${c.jornada ? `Jornada ${Object.keys(TIPOS).filter((t) => c.jornada[t]).map((t) => c.jornada[t]).join(' · ')}` : '<b>Sem jornada cadastrada</b>'}` : ''}</div></summary>${form(c)}</details>`).join('') : '<p class="muted">Nenhum colaborador ainda.</p>'}</section>`;
+  el.querySelectorAll('.cExc').forEach((b) => { b.onclick = () => {
+    const f = b.closest('.cForm'), c = data.find((x) => x.id === f.dataset.id), msg = f.querySelector('.cMsg');
+    msg.innerHTML = `<div class="alert red" role="alert" style="margin-top:0"><b>Excluir ${esc(c.nome)}?</b>Ele sai do cadastro e não entra mais no app. Se já tiver ponto ou ciente de POP, esse histórico continua guardado para consulta.<div class="row"><button class="primary cSim" type="button">Sim, excluir</button><button class="ghost cNao" type="button">Cancelar</button></div></div>`;
+    msg.querySelector('.cNao').onclick = () => { msg.innerHTML = ''; };
+    msg.querySelector('.cSim').onclick = async (ev) => {
+      ev.target.disabled = true; const { data: fim, error: er } = await sb.rpc('ponto_excluir_colaborador', { p_id: c.id });
+      if (er) { msg.innerHTML = `<div class="conv-erro">${esc(er.message)}</div>`; return; }
+      abaColaboradores(el, sb, condos, `<div class="alert green cFim"><b>${esc(c.nome)} foi excluído</b>${fim === 'arquivado' ? 'O histórico continua em Registros de ponto e nos relatórios.' : 'Não havia histórico, então nada ficou guardado.'}</div>`);
+    };
+  }; });
   el.querySelectorAll('.cForm').forEach((f) => { f.onsubmit = async (e) => {
     e.preventDefault();
     const b = f.querySelector('button'), msg = f.querySelector('.cMsg'), novo = !f.dataset.id; b.disabled = true;
     const v = { p_id: f.dataset.id || null, p_nome: f.elements.nome.value, p_usuario: f.elements.usuario.value, p_senha: f.elements.senha.value, p_condominio: f.elements.condo.value, p_ativo: novo ? true : f.elements.ativo.checked };
+    if (temJornada) v.p_jornada = Object.fromEntries(Object.keys(TIPOS).map((t) => [t, f.elements[`j_${t}`].value]).filter((x) => x[1]));
     const { error: er } = await sb.rpc('ponto_salvar_colaborador', v);
     b.disabled = false;
     if (er) { msg.innerHTML = `<div class="conv-erro">${esc(er.message)}</div>`; return; }
@@ -68,18 +89,21 @@ export async function abaRegistros(el, sb) {
   const { data: colabs, error } = await sb.rpc('ponto_listar_colaboradores');
   if (error) { el.innerHTML = erroHtml(error); return; }
   const hoje = new Date();
-  el.innerHTML = `<section class="card"><div class="kicker">Registros de ponto</div><p class="muted">Cada bloco é uma jornada: entrada, almoço e saída. Toque em um horário para ver a localização e o mapa.</p>
+  el.innerHTML = `<section class="card"><div class="kicker">Registros de ponto</div><p class="muted">Cada bloco é uma jornada: entrada, almoço e saída. Toque em um horário para ver a localização, o aviso e o mapa. <b class="tVerde">Verde</b>: tudo no horário. <b class="tVerm">Vermelho</b>: alguma marcação fora do horário.</p>
       <form class="conv-f rF"><label class="muted">De<input type="date" name="de" value="${diaISO(new Date(hoje - 6 * 864e5))}" required></label><label class="muted">Até<input type="date" name="ate" value="${diaISO(hoje)}" required></label>
-      <select name="colab" aria-label="Colaborador"><option value="">Todos os colaboradores</option>${colabs.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select>
-      <button class="primary" type="submit">Consultar</button><button class="ghost rCsv" type="button">Baixar planilha</button></form></section><div class="rLista"></div>`;
-  const f = el.querySelector('.rF'), lista = el.querySelector('.rLista'); let js = [];
+      <select name="colab" aria-label="Colaborador"><option value="">Todos os colaboradores</option>${colabs.map((c) => `<option value="${c.id}">${esc(c.nome)}${c.excluido_em ? ' (excluído)' : ''}</option>`).join('')}</select>
+      <button class="primary" type="submit">Consultar</button><select name="ver" aria-label="Mostrar"><option value="">Mostrar todos</option><option value="fora">Só fora do horário</option><option value="certo">Só no horário</option></select><button class="ghost rCsv" type="button">Baixar planilha</button></form></section><div class="rEvid"></div><div class="rLista"></div>`;
+  const f = el.querySelector('.rF'), lista = el.querySelector('.rLista'), evid = el.querySelector('.rEvid'); let js = [];
   const buscar = async () => {
     lista.innerHTML = '<div class="card">Carregando…</div>';
     const { data, error: er } = await sb.rpc('ponto_consultar', { p_de: f.elements.de.value, p_ate: f.elements.ate.value, p_colaborador: f.elements.colab.value || null });
     if (er) { js = []; lista.innerHTML = erroHtml(er); return; }
-    js = jornadas(data.registros);
-    lista.innerHTML = js.length ? js.map((j) => { const s = situacao(j); return `<section class="card rJ"><div class="rTop"><div><b>${esc(j.colaborador)}</b><div class="muted">${dia(j.inicio)} · ${esc(j.condominio)}</div></div><div class="rSit"><span class="tag ${s === 'Completa' ? '' : 'gold'}">${s}</span>${j.minutos != null ? `<b>${horas(j.minutos)}</b>` : ''}</div></div>
-      <div class="rM">${Object.keys(TIPOS).map((t) => (j[t] ? `<button type="button" class="ghost" data-reg="${j[t].id}"><span>${TIPOS[t]}</span><b>${hora(j[t].momento)}</b></button>` : `<div class="rVazio"><span>${TIPOS[t]}</span><b>--:--</b></div>`)).join('')}</div>
+    const ver = f.elements.ver.value, seq = new Map((data.dias || []).map((d) => [`${d.colaborador_id}|${d.dia}`, d.seguidos]));
+    js = jornadas(data.registros); evid.innerHTML = data.recorrencia ? evidencia(data.recorrencia, js) : SEM_JORNADA;
+    js.forEach((j) => { j.seguidos = j.fora ? seq.get(`${j.colaborador_id}|${diaISO(new Date(j.inicio))}`) || 1 : 0; });
+    js = js.filter((j) => !ver || (ver === 'fora' ? j.fora : j.avaliada && !j.fora));
+    lista.innerHTML = js.length ? js.map((j) => { const s = situacao(j); return `<section class="card rJ ${j.fora ? 'rFora' : j.avaliada ? 'rCerto' : ''}"><div class="rTop"><div><b>${esc(j.colaborador)}</b>${j.fora ? ` <span class="tag tRuim">${seguidosTxt(j.seguidos)}</span>` : j.avaliada ? ' <span class="tag tBom">No horário</span>' : ''}<div class="muted">${dia(j.inicio)} · ${esc(j.condominio)}</div></div><div class="rSit"><span class="tag ${s === 'Completa' ? '' : 'gold'}">${s}</span>${j.minutos != null ? `<b>${horas(j.minutos)}</b>` : ''}</div></div>
+      <div class="rM">${Object.keys(TIPOS).map((t) => (j[t] ? `<button type="button" class="ghost" data-reg="${j[t].id}"${j[t].situacao ? ' data-fora' : ''}><span>${TIPOS[t]}</span><b>${hora(j[t].momento)}</b>${j[t].situacao ? `<i>${desvioTxt(j[t])}</i>` : ''}</button>` : `<div class="rVazio"><span>${TIPOS[t]}</span><b>--:--</b></div>`)).join('')}</div>
       ${j.regs.length > Object.keys(TIPOS).filter((t) => j[t]).length ? `<div class="muted">Há marcações repetidas: ${j.regs.map((r) => `${TIPOS[r.tipo]} ${hora(r.momento)}`).join(', ')}.</div>` : ''}
       ${j.alertas.length ? `<div class="alert amber" style="margin-top:10px"><b>Conferir</b>${j.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}.</div>` : ''}<div class="rDet"></div></section>`; }).join('') : '<div class="card">Nenhum registro nesse período.</div>';
     const regs = new Map(data.registros.map((r) => [String(r.id), r]));
@@ -89,14 +113,25 @@ export async function abaRegistros(el, sb) {
   el.querySelector('.rCsv').onclick = () => baixarCsv(js, f.elements.de.value, f.elements.ate.value);
   await buscar();
 }
+const ciencia = (r) => (r.situacao ? `<div class="alert red" style="margin-top:10px"><b>${desvioTxt(r)} do previsto (${esc(r.previsto)})</b>${esc(r.aviso)}<br><b style="margin-top:6px">Ciente em ${dia(r.ciente_em)} às ${hora(r.ciente_em)}</b>${r.motivo ? `Motivo informado: ${esc(r.motivo)}` : 'Não informou motivo.'}</div>` : r.previsto ? `<div class="muted">Previsto: ${esc(r.previsto)}. Dentro da tolerância.</div>` : '');
+
+// Quem está em evidência: sequência atual e total do período. Os sem ocorrência aparecem como destaque positivo.
+function evidencia(rec, js) {
+  if (!rec.length) return '<section class="card"><div class="kicker">Quem está em evidência</div><p class="muted">Ainda não há dias avaliados. Cadastre a jornada de cada colaborador na aba Colaboradores.</p></section>';
+  const tipos = (id) => { const n = {}; js.filter((j) => j.colaborador_id === id).flatMap((j) => j.regs).filter((r) => r.situacao).forEach((r) => { const k = `${TIPOS[r.tipo]} ${r.situacao === 'antecipado' ? 'antes' : 'depois'} do horário`; n[k] = (n[k] || 0) + 1; }); return Object.entries(n).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k}: ${v}x`).join(' · '); };
+  const ruim = rec.filter((r) => r.fora || r.seguidos), bom = rec.filter((r) => !r.fora && !r.seguidos);
+  return `<section class="card"><div class="kicker">Quem está em evidência</div><p class="muted">Conta dias de trabalho com alguma marcação fora da tolerância. Folga não zera a sequência; um dia todo no horário zera.</p>
+    ${ruim.map((r) => `<div class="aL"><b>${esc(r.nome)}</b> ${r.seguidos ? `<span class="tag tRuim">${seguidosTxt(r.seguidos)}</span>` : '<span class="tag">Voltou ao horário</span>'}<div>${r.fora} de ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'} fora do horário no período</div><div class="muted">${tipos(r.colaborador_id)}</div></div>`).join('')}
+    ${bom.map((r) => `<div class="aL"><b>${esc(r.nome)}</b> <span class="tag tBom">Sempre no horário</span><div class="muted">${r.dias} ${r.dias === 1 ? 'dia' : 'dias'} no período</div></div>`).join('')}</section>`;
+}
 function detalhe(el, r) {
   const mapa = `https://www.google.com/maps/search/?api=1&query=${r.latitude},${r.longitude}`;
-  el.innerHTML = `<div class="rLocal"><b>${TIPOS[r.tipo]} · ${dia(r.momento)} às ${hora(r.momento)}</b><div class="muted">Registro nº ${r.id}<br>A ${dist(r.distancia)} do ponto central do condomínio (margem do GPS: ${dist(r.precisao)})</div><a class="dLink" href="${mapa}" target="_blank" rel="noopener">📍 Ver no mapa</a>${r.alertas.length ? `<div class="conv-erro">${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}</div>` : ''}</div>`;
+  el.innerHTML = `<div class="rLocal"><b>${TIPOS[r.tipo]} · ${dia(r.momento)} às ${hora(r.momento)}</b><div class="muted">Registro nº ${r.id}<br>A ${dist(r.distancia)} do ponto central do condomínio (margem do GPS: ${dist(r.precisao)})</div><a class="dLink" href="${mapa}" target="_blank" rel="noopener">📍 Ver no mapa</a>${ciencia(r)}${r.alertas.length ? `<div class="conv-erro">${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}</div>` : ''}</div>`;
 }
 export const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
 export function csv(js) {
-  const linhas = [['Data', 'Colaborador', 'Condomínio', 'Entrada', 'Saída almoço', 'Volta almoço', 'Saída', 'Horas trabalhadas', 'Situação', 'Conferir']];
-  [...js].reverse().forEach((j) => linhas.push([dia(j.inicio), j.colaborador, j.condominio, ...Object.keys(TIPOS).map((t) => (j[t] ? hora(j[t].momento) : '')), horas(j.minutos), situacao(j), j.alertas.map((a) => ALERTAS[a] || a).join('; ')]));
+  const linhas = [['Data', 'Colaborador', 'Condomínio', 'Entrada', 'Saída almoço', 'Volta almoço', 'Saída', 'Horas trabalhadas', 'Situação', 'Horário', 'Conferir']];
+  [...js].reverse().forEach((j) => linhas.push([dia(j.inicio), j.colaborador, j.condominio, ...Object.keys(TIPOS).map((t) => (j[t] ? hora(j[t].momento) : '')), horas(j.minutos), situacao(j), j.fora ? j.regs.filter((r) => r.situacao).map((r) => `${TIPOS[r.tipo]} ${desvioTxt(r)}`).join('; ') : j.avaliada ? 'No horário' : 'Sem jornada', j.alertas.map((a) => ALERTAS[a] || a).join('; ')]));
   return '\ufeff' + linhas.map((l) => l.map(cel).join(';')).join('\r\n');
 }
 function baixarCsv(js, de, ate) {
@@ -117,4 +152,67 @@ export async function abaAvisos(el, sb) {
     <section class="card"><div class="kicker">Registros para conferir · últimos 30 dias</div><p class="muted">O ponto foi registrado, mas algum sinal da localização ou do celular chamou atenção. Não é prova de fraude: veja o mapa e converse com o colaborador ou com a supervisão do posto.</p>
       ${sus.length ? sus.map((r) => linha(r.colaborador, r.momento, `${TIPOS[r.tipo]}: ${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}`, `<button class="ghost p-peq" type="button" data-reg="${r.id}">Ver detalhes</button><div class="rDet"></div>`)).join('') : '<p class="muted">Nada para conferir.</p>'}</section>`;
   el.querySelectorAll('[data-reg]').forEach((b) => { b.onclick = () => detalhe(b.nextElementSibling, sus.find((r) => String(r.id) === b.dataset.reg)); });
+}
+
+// ---------- Aba Antecipações e atrasos (relatório) ----------
+export function csvDesvios(regs) {
+  const l = [['Data', 'Colaborador', 'Condomínio', 'Marcação', 'Hora registrada', 'Hora prevista', 'Diferença (min)', 'Situação', 'Ciente em', 'Motivo informado', 'Aviso mostrado', 'Registro nº']];
+  regs.forEach((r) => l.push([dia(r.momento), r.colaborador, r.condominio, TIPOS[r.tipo], hora(r.momento), r.previsto, Math.abs(r.desvio), r.situacao === 'antecipado' ? 'Antecipado' : 'Atrasado', `${dia(r.ciente_em)} ${hora(r.ciente_em)}`, r.motivo, r.aviso, r.id]));
+  return '\ufeff' + l.map((x) => x.map(cel).join(';')).join('\r\n');
+}
+export async function abaDesvios(el, sb) {
+  const { data: colabs, error } = await sb.rpc('ponto_listar_colaboradores');
+  if (error) { el.innerHTML = erroHtml(error); return; }
+  const hoje = new Date();
+  el.innerHTML = `<section class="card"><div class="kicker">Relatório de antecipações e atrasos</div><p class="muted">Cada linha tem a hora real, a hora prevista, o aviso que a pessoa leu, o ciente e o motivo.</p>
+      <form class="conv-f rF"><label class="muted">De<input type="date" name="de" value="${diaISO(new Date(hoje - 29 * 864e5))}" required></label><label class="muted">Até<input type="date" name="ate" value="${diaISO(hoje)}" required></label>
+      <select name="colab" aria-label="Colaborador"><option value="">Todos os colaboradores</option>${colabs.map((c) => `<option value="${c.id}">${esc(c.nome)}${c.excluido_em ? ' (excluído)' : ''}</option>`).join('')}</select>
+      <button class="primary" type="submit">Consultar</button><button class="ghost dPdf" type="button">Abrir para PDF</button><button class="ghost dCsv" type="button">Baixar planilha</button></form></section><div class="dLista"></div>`;
+  const f = el.querySelector('.rF'), lista = el.querySelector('.dLista'); let ult = null;
+  const buscar = async () => {
+    lista.innerHTML = '<div class="card">Carregando…</div>'; ult = null;
+    const { data, error: er } = await sb.rpc('ponto_consultar', { p_de: f.elements.de.value, p_ate: f.elements.ate.value, p_colaborador: f.elements.colab.value || null });
+    if (er) { lista.innerHTML = erroHtml(er); return; }
+    if (!data.recorrencia) { lista.innerHTML = SEM_JORNADA; return; }
+    const regs = data.registros.filter((r) => r.situacao).reverse();
+    const res = new Map(); regs.forEach((r) => { const x = res.get(r.colaborador_id) || { nome: r.colaborador, a: 0, am: 0, t: 0, tm: 0 }; if (r.situacao === 'antecipado') { x.a++; x.am -= r.desvio; } else { x.t++; x.tm += r.desvio; } res.set(r.colaborador_id, x); });
+    ult = { regs, res: [...res.values()].sort((x, y) => y.a + y.t - x.a - x.t), rec: new Map(data.recorrencia.map((r) => [r.nome, r])), de: f.elements.de.value, ate: f.elements.ate.value };
+    lista.innerHTML = !regs.length ? '<div class="card">Nenhuma marcação fora do horário nesse período.</div>' : `<section class="card"><div class="kicker">Resumo por colaborador</div>${ult.res.map((x) => `<div class="aL"><b>${esc(x.nome)}</b><div>${x.a} antecipada${x.a === 1 ? '' : 's'} (${tempo(x.am)}) · ${x.t} atrasada${x.t === 1 ? '' : 's'} (${tempo(x.tm)})</div></div>`).join('')}</section>
+      <section class="card"><div class="kicker">Marcações fora do horário (${regs.length})</div>${regs.map((r) => `<details class="cItem"><summary><b>${esc(r.colaborador)}</b> <span class="muted">${dia(r.momento)}</span><div>${TIPOS[r.tipo]} às <b>${hora(r.momento)}</b>, previsto ${esc(r.previsto)} · <b class="tVerm">${desvioTxt(r)}</b></div></summary>${ciencia(r)}</details>`).join('')}</section>`;
+  };
+  f.onsubmit = (e) => { e.preventDefault(); buscar(); };
+  el.querySelector('.dCsv').onclick = () => { if (!ult) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csvDesvios(ult.regs)], { type: 'text/csv;charset=utf-8' })); a.download = `antecipacoes-e-atrasos_${ult.de}_a_${ult.ate}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  el.querySelector('.dPdf').onclick = () => { if (ult) relatorio(ult); };
+  await buscar();
+}
+// Usa o mesmo papel timbrado do comprovante de leitura.
+function relatorio(u) {
+  document.getElementById('compr')?.remove();
+  const el = document.createElement('div'), br = (d) => d.split('-').reverse().join('/'), tit = document.title, logo = document.querySelector('main .hero img')?.src; el.id = 'compr';
+  el.innerHTML = `<div class="cp-acoes"><button class="primary" type="button" data-imp>Imprimir ou salvar em PDF</button><button class="ghost" type="button" data-fecha>Fechar</button></div>
+    <article class="cp"><div class="cp-faixa"><b>ARATAN</b><span>GERENCIAMENTO E SUPERVISÃO • PONTO</span></div><div class="cp-corpo">${logo ? `<img src="${logo}" alt="ARATAN">` : ''}
+      <div class="kicker">${br(u.de)} a ${br(u.ate)}</div><h1>Antecipações e atrasos no ponto</h1><div class="rule"></div>
+      <h3>Resumo por colaborador</h3><table>${u.res.map((x) => { const r = u.rec.get(x.nome); return `<tr><th>${esc(x.nome)}</th><td>${x.a} antecipada${x.a === 1 ? '' : 's'} (${tempo(x.am)}) · ${x.t} atrasada${x.t === 1 ? '' : 's'} (${tempo(x.tm)})${r ? `<br>${r.fora} de ${r.dias} dias fora do horário${r.seguidos ? ` · ${seguidosTxt(r.seguidos)}` : ''}` : ''}</td></tr>`; }).join('')}</table>
+      <h3>Marcações</h3>${u.regs.map((r) => `<div class="cp-reg"><b>${esc(r.colaborador)}</b> · ${dia(r.momento)} · ${esc(r.condominio)}<br>${TIPOS[r.tipo]} às <b>${hora(r.momento)}</b>, previsto ${esc(r.previsto)} (${desvioTxt(r)}) · registro nº ${r.id}<div class="muted">Aviso mostrado: ${esc(r.aviso)}<br>Ciente em ${dia(r.ciente_em)} às ${hora(r.ciente_em)}. ${r.motivo ? `Motivo informado: ${esc(r.motivo)}` : 'Não informou motivo.'}</div></div>`).join('') || '<p>Nenhuma marcação fora do horário.</p>'}
+      <p class="muted">Horas reais do servidor, no horário de Brasília. O ciente confirma que a pessoa leu o aviso.</p><p class="cp-slogan">A excelência de ser bem cuidado, todos os dias.</p></div></article>`;
+  document.body.append(el); document.body.classList.add('com-compr');
+  const fechar = () => { el.remove(); document.body.classList.remove('com-compr'); window.removeEventListener('hashchange', fechar); };
+  window.addEventListener('hashchange', fechar);
+  el.querySelector('[data-fecha]').onclick = fechar;
+  el.querySelector('[data-imp]').onclick = () => { document.title = `Antecipacoes e atrasos ${u.de} a ${u.ate}`; window.print(); setTimeout(() => { document.title = tit; }, 1000); };
+}
+
+// ---------- Aba Regras do horário ----------
+const TEXTOS = { inicio_antecipado: ['Chegou antes', 'Entrada ou volta do almoço antes do horário'], inicio_atrasado: ['Chegou atrasado', 'Entrada ou volta do almoço depois do horário'], fim_antecipado: ['Saiu antes', 'Saída ou saída para o almoço antes do horário'], fim_atrasado: ['Saiu depois', 'Saída ou saída para o almoço depois do horário'] };
+export async function abaRegras(el, sb, salvo) {
+  const { data, error } = await sb.rpc('ponto_ler_regras');
+  if (error) { el.innerHTML = error.code === 'PGRST202' ? SEM_JORNADA : erroHtml(error); return; }
+  el.innerHTML = `<form class="card gForm dir-form"><div class="kicker">Tolerância e textos</div>
+    <label>Tolerância em cada marcação (minutos)<input type="number" name="tol" min="0" max="60" required value="${data.tolerancia}"></label>
+    <p class="muted">A CLT (art. 58, § 1º) desconsidera variações de até 5 minutos por marcação, no máximo 10 por dia. Acima disso, o tempo pode ser devido como hora extra mesmo com o ciente do colaborador. Antes de escrever que a empresa não paga, fale com o advogado ou contador.</p>
+    ${Object.entries(TEXTOS).map(([k, [t, d]]) => `<label>${t}<span class="muted">${d}</span><textarea name="${k}" rows="6" required minlength="20" maxlength="1500">${esc(data.textos[k])}</textarea></label>`).join('')}
+    <p class="muted">O app troca estes códigos na hora: {marcacao}, {hora}, {diferenca} e {previsto}. Mudar o texto não altera os cientes já dados.</p>
+    <button class="primary" type="submit">Salvar</button><div class="gMsg" role="status">${salvo ? '<div class="alert green" style="margin-top:0"><b>Salvo</b>Vale a partir da próxima marcação.</div>' : ''}</div></form>`;
+  const f = el.querySelector('.gForm');
+  f.onsubmit = async (e) => { e.preventDefault(); const { error: er } = await sb.rpc('ponto_salvar_regras', { p_tolerancia: Number(f.elements.tol.value), p_textos: Object.fromEntries(Object.keys(TEXTOS).map((k) => [k, f.elements[k].value])) }); if (er) { f.querySelector('.gMsg').innerHTML = `<div class="conv-erro">${esc(er.message)}</div>`; return; } abaRegras(el, sb, true); };
 }

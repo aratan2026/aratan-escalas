@@ -51,6 +51,7 @@ Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou
 - Quem decide é o banco (`pops/fonte/diretoria/supabase-ponto.sql`): login do colaborador, raio do condomínio, saltos impossíveis de localização. As tabelas não têm acesso direto; só a diretoria consulta.
 - Um site não detecta com certeza GPS falso; os sinais suspeitos aparecem na aba **Avisos do ponto**.
 - Tela do colaborador em `pops/fonte/ponto.js`; abas da diretoria em `pops/fonte/diretoria/ponto-admin.js` (`npm run build`, depois `build.py`).
+- Jornada por colaborador, tolerância e textos dos avisos (`ponto_regras`): fora do horário, o servidor só registra com o ciente e guarda o texto mostrado (`ponto_avisos`). A hora gravada é sempre a real. `ponto_dias` calcula a sequência de dias fora do horário.
 - Testes: `sh teste-ponto.sh`; `sh teste-ponto.sh --so-criar && node teste-ponto.cjs`; `node teste-navegador.cjs` (em `pops/fonte/diretoria/`).
 
 ## POP do dia: leitura diária obrigatória (`pops/#leitura`)
