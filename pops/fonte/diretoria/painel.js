@@ -17,7 +17,7 @@ const ABAS = {
   regras: ['⚙️ Regras do horário', 'Defina a tolerância em minutos e o texto dos avisos que o colaborador lê quando bate ponto fora do horário.'],
   leitura: ['📖 Leitura de POPs', 'Cada colaborador lê um POP por dia e dá o ciente. Veja quem leu, quem falta e abra os comprovantes.'],
   condominios: ['📍 Condomínios', 'Cadastre os condomínios e a localização. O ponto só é aceito dentro do raio definido aqui; quanto menor o raio, mais rígido.'],
-  documentos: ['📄 Convenções e regulamento', 'Envie a convenção e o regimento de cada condomínio. O PDF é lido uma vez e a equipe consulta os artigos sem custo.'],
+  documentos: ['📄 Convenções e regulamento', 'Envie a convenção e o regimento de cada condomínio. O PDF é lido uma vez e cada colaborador, ao entrar com o seu login, vê os artigos do condomínio em que está cadastrado.'],
   codigo: ['🔑 Código da equipe', 'O código que supervisores e gerentes digitam no Assistente de POPs para ver as regras do condomínio.'],
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -67,6 +67,12 @@ async function telaPainel(email) {
     <div id="dConteudo"></div>`;
   raiz.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; carregar(); }; });
   raiz.querySelector('#dSair').onclick = async () => { await sb.auth.signOut(); telaLogin(); };
+  // Com o login do colaborador ativo no banco (pops_minhas_regras), o código da equipe não é mais usado: some a aba.
+  sb.rpc('pops_minhas_regras', { p_token: '' }).then(({ error }) => {
+    if (error) return;
+    raiz.querySelector('[data-aba=codigo]')?.remove();
+    if (aba === 'codigo') { aba = 'condominios'; carregar(); }
+  });
   await carregar();
 }
 
