@@ -1,0 +1,130 @@
+// Convenções por condomínio no link do GitHub (sem servidor e sem IA):
+// a equipe informa o CÓDIGO DA EQUIPE uma vez; o app reconhece o condomínio pelo GPS
+// e mostra, junto do POP, os artigos da convenção, do regimento e do Regulamento ARATAN.
+// A chave abaixo é a chave PÚBLICA do Supabase (feita para ficar no navegador).
+// Os dados só saem pelas funções pops_condominios / pops_trechos, que conferem o código.
+const SB_URL = "__SB_URL__";
+const SB_KEY = "__SB_KEY__";
+const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimento interno do condomínio", regulamento: "Regulamento Interno da ARATAN" };
+const CONV = { codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
+
+async function convRpc(fn, args){
+  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; throw e; }
+  return j;
+}
+function distM(a, b, c, d){ const R = 6371000, t = x => x * Math.PI / 180; const h = Math.sin(t(c - a) / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(t(d - b) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+
+async function convEscolher(condo, dist){
+  CONV.condo = condo; CONV.dist = dist == null ? null : dist; CONV.trechos = null;
+  if (condo) { localStorage.setItem("ara_condo", condo.id); if (!localStorage.getItem("ara_emp") || localStorage.getItem("ara_emp_auto") === "1") { localStorage.setItem("ara_emp", condo.nome); localStorage.setItem("ara_emp_auto", "1"); } }
+  convPintar();
+  try { CONV.trechos = await convRpc("pops_trechos", { p_codigo: CONV.codigo, p_condominio: condo ? condo.id : null }); }
+  catch (e) { CONV.erro = "Não consegui carregar os documentos: " + e.message; }
+  convPintar();
+  if (window.__ultimoResultado && $("#out").innerHTML) render();
+}
+
+function convGps(){
+  if (!navigator.geolocation) { CONV.gps = "Este aparelho não informa a localização. Escolha o condomínio na lista."; return convPintar(); }
+  CONV.gps = "Procurando sua localização…"; convPintar();
+  navigator.geolocation.getCurrentPosition(p => {
+    const { latitude: la, longitude: lo, accuracy } = p.coords;
+    const cands = (CONV.condos || []).filter(c => c.latitude != null).map(c => ({ c, d: distM(la, lo, c.latitude, c.longitude) })).sort((a, b) => a.d - b.d);
+    const perto = cands.find(x => x.d <= (x.c.raio_m || 300) + Math.min(accuracy || 0, 200));
+    if (perto) { CONV.gps = ""; convEscolher(perto.c, perto.d); }
+    else { CONV.gps = cands.length ? "Você não está dentro de nenhum condomínio cadastrado (o mais perto é " + cands[0].c.nome + ", a " + (cands[0].d >= 1000 ? (cands[0].d / 1000).toFixed(1) + " km" : Math.round(cands[0].d) + " m") + "). Escolha na lista." : "Nenhum condomínio tem localização cadastrada ainda. Escolha na lista."; convPintar(); if (!CONV.trechos) convEscolher(null); }
+  }, () => { CONV.gps = "Localização não permitida. Escolha o condomínio na lista (ou permita a localização no navegador)."; convPintar(); if (!CONV.trechos) convEscolher(null); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+
+async function convIniciar(){
+  if (!CONV.codigo) return convPintar();
+  CONV.carregando = true; CONV.erro = ""; convPintar();
+  try { CONV.condos = await convRpc("pops_condominios", { p_codigo: CONV.codigo }); }
+  catch (e) {
+    CONV.carregando = false;
+    if (/inválido/i.test(e.message) || e.codigo === "28000") { CONV.erro = "Código da equipe inválido. Confira com a Gerência."; localStorage.removeItem("ara_codigo"); CONV.codigo = ""; }
+    else CONV.erro = "Sem conexão com a base de convenções agora. Os POPs continuam funcionando.";
+    return convPintar();
+  }
+  CONV.carregando = false; convPintar(); convGps();
+}
+
+function convPintar(){
+  const el = document.getElementById("conv"); if (!el) return;
+  if (!CONV.codigo) {
+    el.innerHTML = `<div class="conv"><div class="conv-t">📍 Regras do condomínio</div><div class="conv-s">Com o código da equipe, o app reconhece o condomínio pela sua localização e mostra os artigos da convenção, do regimento e do Regulamento ARATAN junto do POP.</div>
+      ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
+      <form class="conv-f" id="convForm"><input id="convCod" placeholder="Código da equipe" autocomplete="off" autocapitalize="characters"><button class="ghost" type="submit">Entrar</button></form></div>`;
+    document.getElementById("convForm").onsubmit = ev => { ev.preventDefault(); const v = document.getElementById("convCod").value.trim(); if (!v) return; CONV.codigo = v; localStorage.setItem("ara_codigo", v); convIniciar(); };
+    return;
+  }
+  const opts = (CONV.condos || []).map(c => `<option value="${c.id}" ${CONV.condo && CONV.condo.id === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
+  const docs = CONV.condo ? (CONV.condo.docs || []).map(t => TIPOS_DOC[t]).join(" e ") : "";
+  const status = CONV.carregando ? "Carregando condomínios…" : CONV.condo
+    ? `Você está no <b>${esc(CONV.condo.nome)}</b>${CONV.dist != null ? " (pelo GPS)" : ""}. ${docs ? "Uso: " + esc(docs) + " + Regulamento ARATAN." : "Este condomínio ainda não tem convenção enviada; uso o Regulamento ARATAN."}`
+    : "Escolha o condomínio onde você está.";
+  el.innerHTML = `<div class="conv ok"><div class="conv-t">📍 Condomínio</div><div class="conv-s">${status}</div>
+    ${CONV.gps ? `<div class="conv-s">${esc(CONV.gps)}</div>` : ""}${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
+    <div class="conv-f"><select id="convSel"><option value="">Escolher condomínio…</option>${opts}</select><button class="ghost" type="button" id="convGps">📍 Usar minha localização</button></div>
+    <button class="conv-sair" type="button" id="convSair">Trocar código da equipe</button></div>`;
+  document.getElementById("convSel").onchange = ev => { const c = (CONV.condos || []).find(x => x.id === ev.target.value); CONV.gps = ""; convEscolher(c || null); };
+  document.getElementById("convGps").onclick = convGps;
+  document.getElementById("convSair").onclick = () => { localStorage.removeItem("ara_codigo"); Object.assign(CONV, { codigo: "", condos: null, condo: null, trechos: null, gps: "", erro: "" }); convPintar(); };
+}
+
+// ---------- Busca dos artigos (mesma lógica do Registro) ----------
+const PARADAS = new Set("para pela pelo pelos pelas como mais muito muita esta este isso essa esse aqui onde quando porque entao tambem sobre entre depois antes ainda apenas cada outro outra outros outras qual quais seja sendo foram fazer feito feita tinha temos estao estava encontrei encontramos constatei verifiquei notei observei identifiquei preciso precisa perto proximo lado frente junto atras andar bloco torre hoje ontem agora favor pessoa pessoas alguem algum alguma nosso nossa dele dela deles delas isto aquilo tudo nada mesmo mesma sempre nunca grande pequeno pequena coisa".split(" "));
+const TEMAS = {
+  "POP-ARA-002": ["vistoria","inspec","fiscaliz","conservac","manutenc"],
+  "POP-ARA-003": ["conservac","manutenc","reparo","obras","partes comuns","areas comuns","danos","sindico","infiltra","estrutur"],
+  "POP-ARA-004": ["funcionari","empregad","prestador","empresa contratada","terceiriz","portaria","porteiro","zelador","limpeza"],
+  "POP-ARA-005": ["reclamac","sugest","livro de ocorrencia","condomin","morador","sindico","barulho","ruido","silencio","animais"],
+  "POP-ARA-006": ["emergenc","seguranc","incendio","sinistro","risco","evacua","gas","brigada"],
+  "POP-ARA-007": ["unidade autonoma","ingresso","acesso","entrada","chave","area tecnica","casa de maquinas","telhado","cobertura"],
+  "POP-ARA-008": ["camera","imagens","monitoramento","cftv","gravac","circuito"],
+  "POP-ARA-009": ["dados pessoais","sigilo","confidencial","informac","lgpd","privacidade"],
+  "POP-ARA-010": ["acidente","sinistro","seguro","danos","responsabilidade"],
+  "POP-ARA-011": ["equipamento","bens","patrimonio","uniforme","epi"],
+  "POP-ARA-012": ["substitu","ferias","ausencia","afastamento","continuidade"],
+  "POP-ARA-013": ["relatorio","prestacao de contas","informac","sindico"],
+  "POP-ARA-014": ["integrac","treinamento","capacitac","admissao"],
+  "POP-ARA-015": ["conduta","disciplin","penalidade","advertencia","multa","infrac","denuncia","assedio"],
+};
+function termosDoRelato(relato){
+  const v = new Set();
+  for (const w of norm(relato).split(/\s+/)) { if (w.length < 4 || /^\d+$/.test(w) || PARADAS.has(w)) continue; v.add(w.length > 7 ? w.slice(0, w.length - 2) : w); }
+  return [...v];
+}
+function buscarTrechos(trechos, relato, codigos, limite, fortes){
+  const doRelato = termosDoRelato(relato);
+  const temas = [...new Set(codigos.flatMap(c => TEMAS[c] || []))].filter(t => !doRelato.includes(t));
+  const res = [];
+  for (const t of trechos) {
+    const n = t._n || (t._n = norm(t.secao + " " + t.texto));
+    let score = 0; const termos = [];
+    for (const w of doRelato) if (has(n, w)) { score += fortes.some(f => w.startsWith(f) || f.startsWith(w)) ? 4 : 2; termos.push(w); }
+    for (const f of fortes) if (!doRelato.some(w => w.startsWith(f) || f.startsWith(w)) && has(n, f)) { score += 3; termos.push(f); }
+    let tm = 0; for (const w of temas) if (has(n, w)) { tm++; termos.push(w); }
+    score += Math.min(tm, 3);
+    if ((score >= 2 && termos.some(w => doRelato.includes(w) || fortes.includes(w))) || score >= 3) res.push({ trecho: t, score, termos });
+  }
+  res.sort((a, b) => b.score - a.score || a.trecho.texto.length - b.trecho.texto.length);
+  return res.slice(0, limite);
+}
+
+/** Cartão "O que dizem os documentos" para o resultado do POP. */
+function convHtml(r, orig){
+  if (!CONV.codigo || !CONV.trechos || !CONV.trechos.length) return "";
+  const codigos = [r.principal, ...(r.compl || [])].filter(Boolean);
+  const fortes = [...new Set(codigos.flatMap(c => (r.sc[c] && r.sc[c].fortes) || []))];
+  const blocos = ["convencao", "regimento", "regulamento"].map(tipo => {
+    const achados = buscarTrechos(CONV.trechos.filter(t => t.tipo === tipo), orig, codigos, 3, fortes);
+    if (!achados.length) return "";
+    return `<div class="doc-b"><div class="doc-t">${TIPOS_DOC[tipo]}</div>${achados.map(a => `<details class="art"><summary><b>${esc(a.trecho.referencia)}</b>${a.trecho.secao ? ` · <span>${esc(a.trecho.secao)}</span>` : ""}<div class="art-p">${esc(a.trecho.texto.slice(0, 220))}${a.trecho.texto.length > 220 ? "…" : ""}</div></summary><div class="art-t">${esc(a.trecho.texto)}</div></details>`).join("")}</div>`;
+  }).join("");
+  const onde = CONV.condo ? esc(CONV.condo.nome) : "Regulamento ARATAN";
+  return `<section class="card"><div class="kicker">O que dizem os documentos · ${onde}</div>${blocos || `<p class="muted">Não achei artigo que trate desse assunto nos documentos enviados. Siga o POP e, na dúvida, consulte a Gerência.</p>`}<p class="muted" style="margin-bottom:0">Artigos encontrados por palavras do relato. Toque para ler o texto completo.</p></section>`;
+}
+convIniciar();
