@@ -11,6 +11,7 @@ create extension if not exists pgcrypto with schema extensions;
 drop function if exists public.ponto_registrar(text, text, double precision, double precision, double precision, text, text, jsonb);
 drop function if exists public.ponto_registrar(text, text, double precision, double precision, double precision, text, jsonb);
 drop function if exists public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean);
+drop function if exists public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean, jsonb);
 drop function if exists public.ponto_foto(bigint);
 drop table if exists public.ponto_fotos;
 
@@ -67,7 +68,9 @@ create index if not exists ponto_recusas_momento_idx on public.ponto_recusas(mom
 -- ---------- Jornada prevista, avisos e ciente ----------
 alter table public.ponto_colaboradores add column if not exists j_entrada time, add column if not exists j_almoco_saida time,
   add column if not exists j_almoco_volta time, add column if not exists j_saida time,
-  add column if not exists excluido_em timestamptz;
+  add column if not exists excluido_em timestamptz,
+  -- Cargo só identifica a pessoa: não muda acesso nem regra do ponto.
+  add column if not exists cargo text not null default 'colaborador' check (cargo in ('colaborador','supervisor','gerente'));
 
 -- Retrato do momento do registro: se a jornada mudar depois, o que foi gravado não muda. "momento" é sempre a hora real.
 alter table public.ponto_registros add column if not exists previsto time, add column if not exists desvio_min int, add column if not exists situacao text;
@@ -332,11 +335,11 @@ create or replace function public.ponto_listar_colaboradores() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin
   perform public.ponto_exigir_diretoria();
-  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nome', nome, 'usuario', usuario, 'condominio_id', condominio_id, 'ativo', ativo, 'jornada', public.ponto_jornada_json(c), 'excluido_em', excluido_em) order by excluido_em is not null, ativo desc, nome) from public.ponto_colaboradores c), '[]'::jsonb);
+  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nome', nome, 'usuario', usuario, 'condominio_id', condominio_id, 'ativo', ativo, 'cargo', cargo, 'jornada', public.ponto_jornada_json(c), 'excluido_em', excluido_em) order by excluido_em is not null, ativo desc, nome) from public.ponto_colaboradores c), '[]'::jsonb);
 end $$;
 
--- Cria (p_id nulo) ou altera. Senha vazia na alteração mantém a atual. Jornada: nulo mantém, {} apaga, {entrada, almoco_saida, almoco_volta, saida} define.
-create or replace function public.ponto_salvar_colaborador(p_id uuid, p_nome text, p_usuario text, p_senha text, p_condominio uuid, p_ativo boolean, p_jornada jsonb default null) returns uuid
+-- Cria (p_id nulo) ou altera. Senha vazia na alteração mantém a atual. Cargo nulo mantém (ou 'colaborador', se for novo). Jornada: nulo mantém, {} apaga, {entrada, almoco_saida, almoco_volta, saida} define.
+create or replace function public.ponto_salvar_colaborador(p_id uuid, p_nome text, p_usuario text, p_senha text, p_condominio uuid, p_ativo boolean, p_jornada jsonb default null, p_cargo text default null) returns uuid
 language plpgsql security definer set search_path = public, extensions as $$
 declare v_id uuid; v_chave text := public.ponto_chave(p_usuario); v_senha text := coalesce(p_senha, ''); e time; a time; b time; f time;
 begin
@@ -347,6 +350,7 @@ begin
   if (p_id is null or v_senha <> '') and length(v_senha) < 6 then raise exception 'A senha precisa ter pelo menos 6 caracteres.'; end if;
   if not exists (select 1 from public.condominios where id = p_condominio) then raise exception 'Escolha o condomínio do colaborador.'; end if;
   if exists (select 1 from public.ponto_colaboradores where id = p_id and excluido_em is not null) then raise exception 'Este colaborador foi excluído. Cadastre de novo.'; end if;
+  if p_cargo is not null and p_cargo not in ('colaborador','supervisor','gerente') then raise exception 'Escolha o cargo: Colaborador, Supervisor ou Gerente.'; end if;
   if p_jornada is not null then
     e := nullif(p_jornada->>'entrada', '')::time; a := nullif(p_jornada->>'almoco_saida', '')::time; b := nullif(p_jornada->>'almoco_volta', '')::time; f := nullif(p_jornada->>'saida', '')::time;
     if (e is null) <> (f is null) or (e is null and (a is not null or b is not null)) then raise exception 'Na jornada, informe a entrada e a saída.'; end if;
@@ -366,6 +370,7 @@ begin
     if v_id is null then raise exception 'Colaborador não encontrado.'; end if;
     if v_senha <> '' or not coalesce(p_ativo, true) then delete from public.ponto_sessoes where colaborador_id = v_id; end if;
   end if;
+  if p_cargo is not null then update public.ponto_colaboradores set cargo = p_cargo where id = v_id; end if;
   if p_jornada is not null then update public.ponto_colaboradores set j_entrada = e, j_almoco_saida = a, j_almoco_volta = b, j_saida = f where id = v_id; end if;
   return v_id;
 end $$;
@@ -394,7 +399,7 @@ create or replace function public.ponto_ler_regras() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin
   perform public.ponto_exigir_diretoria();
-  return (select jsonb_build_object('tolerancia', tolerancia_min, 'textos', textos, 'atualizado_em', atualizado_em) from public.ponto_regras where id = 1);
+  return (select jsonb_build_object('tolerancia', tolerancia_min, 'textos', textos, 'atualizado_em', atualizado_em, 'cargos', true) from public.ponto_regras where id = 1);
 end $$;
 
 create or replace function public.ponto_salvar_regras(p_tolerancia int, p_textos jsonb) returns void
@@ -430,16 +435,16 @@ begin
   perform public.ponto_exigir_diretoria();
   return jsonb_build_object(
     'dias', coalesce((select jsonb_agg(jsonb_build_object('colaborador_id', d.colaborador_id, 'dia', d.dia, 'fora', d.fora, 'seguidos', d.seguidos)) from public.ponto_dias(p_colaborador) d where d.dia between p_de and p_ate), '[]'::jsonb),
-    'recorrencia', coalesce((select jsonb_agg(jsonb_build_object('colaborador_id', x.colaborador_id, 'nome', c.nome, 'seguidos', x.seguidos, 'fora', x.fora, 'dias', x.dias) order by x.seguidos desc, x.fora desc, c.nome)
+    'recorrencia', coalesce((select jsonb_agg(jsonb_build_object('colaborador_id', x.colaborador_id, 'nome', c.nome, 'cargo', c.cargo, 'seguidos', x.seguidos, 'fora', x.fora, 'dias', x.dias) order by x.seguidos desc, x.fora desc, c.nome)
       from (select d.colaborador_id, (array_agg(d.seguidos order by d.dia desc))[1] seguidos, count(*) filter (where d.fora and d.dia between p_de and p_ate) fora, count(*) filter (where d.dia between p_de and p_ate) dias
         from public.ponto_dias(p_colaborador) d group by 1) x join public.ponto_colaboradores c on c.id = x.colaborador_id where x.dias > 0 and c.excluido_em is null), '[]'::jsonb),
-    'registros', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'jornada', r.jornada, 'colaborador_id', r.colaborador_id, 'colaborador', c.nome, 'condominio', co.nome, 'tipo', r.tipo, 'momento', r.momento,
+    'registros', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'jornada', r.jornada, 'colaborador_id', r.colaborador_id, 'colaborador', c.nome, 'cargo', c.cargo, 'condominio', co.nome, 'tipo', r.tipo, 'momento', r.momento,
         'latitude', r.latitude, 'longitude', r.longitude, 'precisao', r.precisao_m, 'distancia', r.distancia_m, 'alertas', r.alertas,
         'previsto', to_char(r.previsto, 'HH24:MI'), 'desvio', r.desvio_min, 'situacao', r.situacao, 'aviso', a.texto, 'ciente_em', a.ciente_em, 'motivo', a.motivo) order by r.id)
       from public.ponto_registros r join public.ponto_registros j on j.id = r.jornada join public.ponto_colaboradores c on c.id = r.colaborador_id join public.condominios co on co.id = r.condominio_id
       left join public.ponto_avisos a on a.registro_id = r.id
       where j.momento >= v_de and j.momento < v_ate and (p_colaborador is null or r.colaborador_id = p_colaborador)), '[]'::jsonb),
-    'recusas', coalesce((select jsonb_agg(jsonb_build_object('colaborador', c.nome, 'condominio', co.nome, 'tipo', x.tipo, 'momento', x.momento, 'motivo', x.motivo, 'distancia', x.distancia_m, 'precisao', x.precisao_m) order by x.id desc)
+    'recusas', coalesce((select jsonb_agg(jsonb_build_object('colaborador', c.nome, 'cargo', c.cargo, 'condominio', co.nome, 'tipo', x.tipo, 'momento', x.momento, 'motivo', x.motivo, 'distancia', x.distancia_m, 'precisao', x.precisao_m) order by x.id desc)
       from public.ponto_recusas x join public.ponto_colaboradores c on c.id = x.colaborador_id join public.condominios co on co.id = x.condominio_id
       where x.momento >= v_de and x.momento < v_ate and (p_colaborador is null or x.colaborador_id = p_colaborador)), '[]'::jsonb));
 end $$;
@@ -449,9 +454,9 @@ revoke all on function public.ponto_chave(text), public.ponto_distancia(double p
   public.ponto_conferir_local(uuid, text, double precision, double precision, double precision), public.ponto_jornada_aberta(uuid), public.ponto_exigir_diretoria(),
   public.ponto_sinais_gps(uuid, double precision, double precision, double precision, jsonb),
   public.ponto_avisos_travar(), public.ponto_dias(uuid), public.ponto_desvio(uuid, text), public.ponto_avisar(uuid, text), public.ponto_jornada_json(public.ponto_colaboradores), public.ponto_ler_regras(), public.ponto_salvar_regras(int, jsonb), public.ponto_excluir_colaborador(uuid),
-  public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean, jsonb), public.ponto_consultar(date, date, uuid)
+  public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean, jsonb, text), public.ponto_consultar(date, date, uuid)
   from public, anon, authenticated;
-grant execute on function public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean, jsonb), public.ponto_consultar(date, date, uuid), public.ponto_ler_regras(), public.ponto_salvar_regras(int, jsonb), public.ponto_excluir_colaborador(uuid) to authenticated;
+grant execute on function public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean, jsonb, text), public.ponto_consultar(date, date, uuid), public.ponto_ler_regras(), public.ponto_salvar_regras(int, jsonb), public.ponto_excluir_colaborador(uuid) to authenticated;
 grant execute on function public.ponto_entrar(text, text), public.ponto_sair(text), public.ponto_situacao(text),
   public.ponto_checar(text, text, double precision, double precision, double precision),
   public.ponto_registrar(text, text, double precision, double precision, double precision, text, jsonb, jsonb) to anon, authenticated;
