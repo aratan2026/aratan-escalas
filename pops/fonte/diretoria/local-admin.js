@@ -47,11 +47,42 @@ export function lugarDoLink(t) {
   try { return decodeURIComponent(m[1].replace(/\+/g, ' ')).trim(); } catch { return ''; }
 }
 
-export async function buscarEndereco(q) {
+async function nominatim(q) {
   const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=0&limit=6&countrycodes=br&accept-language=pt-BR&q=' + encodeURIComponent(q);
   const r = await fetch(u, { headers: { Accept: 'application/json' } });
-  if (!r.ok) throw new Error('busca indisponível (' + r.status + ')');
-  return (await r.json()).map((x) => ({ nome: x.display_name, lat: Number(Number(x.lat).toFixed(6)), lng: Number(Number(x.lon).toFixed(6)) }));
+  if (!r.ok) throw new Error('nominatim ' + r.status);
+  return (await r.json()).map((x) => ({ nome: x.display_name, lat: Number(x.lat), lng: Number(x.lon), tipo: x.addresstype || x.type || '' }));
+}
+// Photon (Komoot): mesma base do OpenStreetMap, mas acha nomes de lugares (hotéis, prédios) com mais tolerância.
+async function photon(q) {
+  const u = 'https://photon.komoot.io/api/?limit=6&lat=-15.8&lon=-47.9&q=' + encodeURIComponent(q);
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('photon ' + r.status);
+  return ((await r.json()).features || []).filter((f) => !f.properties.countrycode || f.properties.countrycode === 'BR').map((f) => {
+    const p = f.properties;
+    const nome = [p.name, [p.street, p.housenumber].filter(Boolean).join(', '), p.district, p.city || p.county, p.state].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+    return { nome, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], tipo: p.osm_value || '' };
+  });
+}
+const arred = (a) => ({ ...a, lat: Number(a.lat.toFixed(6)), lng: Number(a.lng.toFixed(6)) });
+
+/** Busca o lugar em duas bases gratuitas; se não achar o nome, acha ao menos a rua/bairro/cidade (aproximado). */
+export async function buscarEndereco(q) {
+  const [a, b] = await Promise.allSettled([nominatim(q), photon(q)]);
+  if (a.status === 'rejected' && b.status === 'rejected') throw new Error('busca indisponível');
+  const todos = [...(a.value || []), ...(b.value || [])].map(arred);
+  const unicos = todos.filter((x, i) => todos.findIndex((y) => Math.abs(y.lat - x.lat) < 0.0005 && Math.abs(y.lng - x.lng) < 0.0005) === i);
+  if (unicos.length) return { achados: unicos.slice(0, 6), aproximado: '' };
+  // Nada com o texto todo: tira palavras do começo (o nome do lugar) até achar a rua/bairro/cidade.
+  const palavras = q.split(/[\s,]+/).filter(Boolean);
+  for (let i = 1; i < palavras.length && i <= 4; i++) {
+    const resto = palavras.slice(i).join(' ');
+    if (resto.length < 3) break;
+    const [c, d] = await Promise.allSettled([nominatim(resto), photon(resto)]);
+    const r = [...(c.value || []), ...(d.value || [])].map(arred);
+    if (r.length) return { achados: r.slice(0, 4), aproximado: resto };
+  }
+  return { achados: [], aproximado: '' };
 }
 
 export function cartaoLocal(condo) {
@@ -59,8 +90,8 @@ export function cartaoLocal(condo) {
   return `<section class="card"><div class="kicker">Condomínio</div><h3>${esc(condo.nome)}</h3><div class="dLocal" id="loc-${condo.id}">
       <div class="muted">${tem ? `📍 Localização cadastrada (${condo.latitude.toFixed(5)}, ${condo.longitude.toFixed(5)} · raio de ${condo.raio_m || 300} m)` : '⚠️ Sem localização: o app não reconhece este condomínio pelo GPS e ninguém consegue registrar ponto aqui.'}</div>
       <details${tem ? '' : ' open'}><summary class="dLink">${tem ? 'Alterar localização' : 'Cadastrar localização'}</summary>
-        <div class="lPasso">1. Busque pelo endereço ou nome do condomínio</div>
-        <form class="conv-f lBuscaF"><input class="lBusca" placeholder="Ex.: Rua das Flores, 120, Manaíra, João Pessoa" value="${esc(condo.endereco || '')}"><button class="ghost" type="submit">Buscar</button></form>
+        <div class="lPasso">1. Busque pelo nome do lugar ou pelo endereço</div>
+        <form class="conv-f lBuscaF"><input class="lBusca" placeholder="Nome do lugar ou endereço, com a cidade (ex.: Brumar Inn, Angra dos Reis)" value="${esc(condo.endereco || '')}"><button class="ghost" type="submit">Buscar</button></form>
         <div class="lRes"></div>
         <div class="lPasso">ou cole o link do Google Maps / as coordenadas</div>
         <div class="conv-f"><input class="lLink" placeholder="Link do Google Maps ou -7.1195, -34.8450"></div>
@@ -117,12 +148,21 @@ export function ligarLocal(raiz, sb, condo, aoSalvar) {
     q = q.trim(); if (q.length < 3) { dizer('Escreva o endereço ou o nome do condomínio.'); return; }
     res.innerHTML = '<div class="muted">Buscando…</div>';
     try {
-      const achados = await buscarEndereco(q);
-      if (!achados.length) { res.innerHTML = ''; dizer(`<span class="lAviso">Não encontrei "${esc(q)}".</span> Tente só rua, número e cidade (ex.: Av. Epitácio Pessoa, 1500, João Pessoa) ou o nome do bairro, e depois ajuste o ponto no mapa.`); return; }
+      const { achados, aproximado } = await buscarEndereco(q);
+      if (!achados.length) { res.innerHTML = ''; abrirMapa(); dizer(`<span class="lAviso">Não encontrei "${esc(q)}" nos mapas gratuitos.</span> Escreva a cidade junto (ex.: Brumar Inn, Angra dos Reis) ou a rua, e depois toque no ponto certo do mapa.`); return; }
+      if (aproximado) {
+        abrirMapa();
+        const a = achados[0];
+        mapa.setView([a.lat, a.lng], /^(city|town|municipality|administrative|county|state)$/.test(a.tipo) ? 14 : 16);
+        res.innerHTML = `<div class="muted">Mais perto que achei de "${esc(aproximado)}":</div>` + achados.map((x, i) => `<button type="button" data-i="${i}">🔎 ${esc(x.nome)}</button>`).join('');
+        res.querySelectorAll('button').forEach((b) => { b.onclick = () => { const x = achados[Number(b.dataset.i)]; mapa.setView([x.lat, x.lng], 16); dizer('Mapa levado para lá. <b>Toque no ponto exato do condomínio</b> e depois em Salvar localização.'); }; });
+        dizer(`<span class="lAviso">Os mapas gratuitos não têm o nome "${esc(q.replace(aproximado, '').trim() || q)}" cadastrado.</span> Levei o mapa para <b>${esc(a.nome)}</b>. Aproxime e <b>toque no ponto exato do condomínio</b>, depois em Salvar localização.`);
+        return;
+      }
       res.innerHTML = (origem ? `<div class="muted">${esc(origem)}</div>` : '') + achados.map((a, i) => `<button type="button" data-i="${i}">📍 ${esc(a.nome)}</button>`).join('');
-      res.querySelectorAll('button').forEach((b) => { b.onclick = () => { const a = achados[Number(b.dataset.i)]; res.innerHTML = ''; abrirMapa(); definir(a, 'Endereço encontrado.'); }; });
+      res.querySelectorAll('button').forEach((b) => { b.onclick = () => { const a = achados[Number(b.dataset.i)]; res.innerHTML = ''; abrirMapa(); definir(a, 'Lugar encontrado.'); }; });
       if (achados.length === 1) res.querySelector('button').click();
-      else dizer('Escolha o endereço certo na lista.');
+      else dizer('Escolha o lugar certo na lista.');
     } catch (e) { res.innerHTML = ''; dizer(`<span class="lAviso">A busca de endereço não respondeu agora (${esc(e.message)}).</span> Tente de novo em alguns segundos, cole as coordenadas ou toque no mapa.`); }
   };
   box.querySelector('.lBuscaF').onsubmit = (e) => { e.preventDefault(); buscar(box.querySelector('.lBusca').value); };

@@ -17,7 +17,9 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   const ctx = await b.newContext({ geolocation: { latitude: -7.1197, longitude: -34.8452 }, permissions: ['geolocation'], viewport: { width: 420, height: 900 }, deviceScaleFactor: 1 });
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ body: PNG, contentType: 'image/png' }));
-  await ctx.route('https://nominatim.openstreetmap.org/**', (r) => { const q = new URL(r.request().url()).searchParams.get('q'); log.busca.push(q); return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: /Inexistente/.test(q) ? [] : [{ display_name: 'Avenida Cabo Branco, 2000, João Pessoa, PB', lat: '-7.123456', lon: '-34.82' }, { display_name: 'Avenida Cabo Branco, Cabedelo, PB', lat: '-7.0', lon: '-34.8' }] }); });
+  const LUGARES = (q) => /Inexistente|^\d+$|Brumar|^Inn/i.test(q) ? [] : /^angra dos reis$/i.test(q) ? [{ display_name: 'Angra dos Reis, Rio de Janeiro', lat: '-23.0067', lon: '-44.3181', addresstype: 'city' }] : [{ display_name: 'Avenida Cabo Branco, 2000, João Pessoa, PB', lat: '-7.123456', lon: '-34.82' }, { display_name: 'Avenida Cabo Branco, Cabedelo, PB', lat: '-7.0', lon: '-34.8' }];
+  await ctx.route('https://nominatim.openstreetmap.org/**', (r) => { const q = new URL(r.request().url()).searchParams.get('q'); log.busca.push(q); return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: LUGARES(q) }); });
+  await ctx.route('https://photon.komoot.io/**', (r) => { const q = new URL(r.request().url()).searchParams.get('q'); log.busca.push('photon:' + q); return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { features: LUGARES(q).filter((x) => /Cabo Branco, 2000/.test(x.display_name)).map((x) => ({ properties: { name: 'Cabo Branco', city: 'João Pessoa', countrycode: 'BR' }, geometry: { coordinates: [Number(x.lon), Number(x.lat)] } })) } }); });
   await ctx.route('https://trnifuwkcrftwugjoprn.supabase.co/**', async (r) => {
     const u = new URL(r.request().url()); const p = u.pathname; const m = r.request().method();
     const body = r.request().postData() ? (() => { try { return JSON.parse(r.request().postData()); } catch { return null; } })() : null;
@@ -89,6 +91,8 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   chk('salva o ponto ajustado no mapa', log.update.some((x) => /c2/.test(x[0]) && Math.abs(x[1].latitude + 7.1234) < 0.01 && x[1].latitude !== -7.123456));
   await c2.locator('.lBusca').fill('Rua Inexistente 999'); await c2.locator('.lBuscaF button').click(); await pg.waitForTimeout(300);
   chk('endereço não encontrado: orienta', /Não encontrei/.test(await c2.locator('.lMsg').textContent()));
+  await c2.locator('.lBusca').fill('Brumar Inn Angra dos Reis'); await c2.locator('.lBuscaF button').click(); await pg.waitForTimeout(500);
+  chk('nome que os mapas gratuitos não têm: leva o mapa para a cidade', /não têm o nome/.test(await c2.locator('.lMsg').textContent()) && /Angra dos Reis/.test(await c2.locator('.lMsg').textContent()) && log.busca.some((q) => q.startsWith('photon:Brumar')));
   await pg.fill('#dNovoNome', 'https://maps.app.goo.gl/xyz'); await pg.click('#dNovo button[type=submit]');
   chk('link no campo Nome: avisa', /só o nome/.test(await pg.locator('#dNovoMsg').textContent()));
   await pg.fill('#dNovoNome', 'Residencial Teste'); await pg.fill('#dNovoEnd', '-7.3, -34.95'); await pg.click('#dNovo button[type=submit]'); await pg.waitForTimeout(500);
