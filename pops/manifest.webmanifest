@@ -1,7 +1,7 @@
 {
-  "name": "ARATAN · Qual POP aplicar?",
-  "short_name": "POPs",
-  "description": "Assistente que indica o POP adequado a partir do relato do supervisor",
+  "name": "ARATAN · POPs e Ponto",
+  "short_name": "ARATAN",
+  "description": "Assistente de POPs e ponto do colaborador com selfie e localização",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

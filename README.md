@@ -44,3 +44,11 @@ Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou
 - POPs: descreva a ocorrência e ele indica o POP e lê gravidade, abordagem e passos; "ler todos os passos", "copiar registro", "abrir escalas".
 - Núcleo em `jarvis/jarvis.js` (mesmo arquivo do aratan-registro), comandos das escalas em `jarvis-escala.js`, dos POPs em `pops/fonte/jarvis-pops.js` (embutido no `pops/index.html` pelo build).
 
+
+## Início e ponto do colaborador (`pops/#ponto`)
+- `pops/` abre na tela inicial, com **Assistente de POPs** (`#pops`) e **Ponto** (`#ponto`). Diretoria: `#diretoria`.
+- Quatro marcações: entrada, saída para o almoço, volta do almoço e saída. Cada uma grava selfie, localização e hora do servidor juntas.
+- Quem decide é o banco (`pops/fonte/diretoria/supabase-ponto.sql`): login do colaborador, raio do condomínio, saltos impossíveis de localização. As tabelas e selfies não têm acesso direto; só a diretoria consulta.
+- Um site não detecta com certeza GPS falso; os sinais suspeitos aparecem na aba **Avisos do ponto**.
+- Tela do colaborador em `pops/fonte/ponto.js`; abas da diretoria em `pops/fonte/diretoria/ponto-admin.js` (`npm run build`, depois `build.py`).
+- Testes: `sh teste-ponto.sh`; `sh teste-ponto.sh --so-criar && node teste-ponto.cjs`; `node teste-navegador.cjs` (em `pops/fonte/diretoria/`).

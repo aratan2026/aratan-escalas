@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="../assets/icon-192.png">
 <link rel="apple-touch-icon" href="../assets/icon-192.png">
-<title>Aratan · Qual POP aplicar?</title>
+<title>Aratan · POPs e Ponto</title>
 <meta name="claude:search" content="Assistente de procedimentos operacionais: o supervisor descreve em texto uma ocorrência em um condomínio e a página indica o POP adequado, com passo a passo, POPs complementares, local identificado e um registro pronto para copiar. Visual azul-marinho e dourado. Também chamado de triagem de ocorrências ou buscador de POP.">
 <style>
 @font-face{font-family:Lato;font-weight:400;src:url(data:font/woff2;base64,__LATO_R__) format("woff2")}
@@ -116,7 +116,26 @@ footer i{color:var(--gold);display:block;font-size:13px;margin-bottom:4px}
 .art{border-top:1px solid var(--line);padding:8px 0}.art summary{cursor:pointer;list-style:none}.art summary span{color:var(--grey);font-size:13px}
 .art-p{font-size:14px;color:var(--text);margin-top:2px}.art[open] .art-p{display:none}.art-t{white-space:pre-line;font-size:14px;margin-top:4px}
 .muted{color:var(--grey);font-size:13px}
-body.modo-dir main,body.modo-dir footer{display:none}
+.tela,body:not(.modo-pops) main,body:not(.modo-pops) footer,body:not(.modo-pops) .jv-fab,body:not(.modo-pops) .jv-painel{display:none!important}
+body.modo-inicio #inicio,body.modo-ponto #ponto,body.modo-dir #dir{display:block!important}
+#inicio,#ponto{max-width:560px;margin:0 auto;padding:18px 14px 40px}
+.opcao{display:flex;gap:14px;align-items:center;border:1.5px solid var(--line);border-radius:14px;padding:18px 16px;margin-top:12px;text-decoration:none;color:var(--text);background:#fff}
+.opcao:hover,.opcao:focus-visible{border-color:var(--gold);background:var(--goldl)}
+.op-i{font-size:32px;line-height:1}.opcao b{display:block;color:var(--navy);font-size:19px;font-weight:900}.opcao small{color:var(--grey);font-size:14px}
+.p-grande{width:100%;padding:18px;font-size:19px}.p-peq{padding:9px 12px;font-size:14px}
+.p-outros{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px}.p-outros .muted{width:100%}
+.p-cam{background:#000;border-radius:14px;overflow:hidden;display:flex;justify-content:center}.p-cam video,.p-cam img{width:100%;max-height:60vh;object-fit:contain;transform:scaleX(-1)}
+.p-cam .hidden{display:none}.p-ok{font-size:64px;text-align:center;line-height:1.2}
+.p-dia{border-top:1px solid var(--line);padding:8px 0;font-size:14px}.p-dia div{display:flex;flex-wrap:wrap;gap:4px 14px}
+.abas{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.abas button{background:#fff;color:var(--navy);border:1.5px solid var(--line);padding:10px 14px;font-size:14px}.abas button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.aba-exp{margin:12px 2px 0;color:var(--grey);font-size:14px}
+.dir-form select{border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;background:#fff;color:var(--text)}.dir-form .cAtivo{display:flex;align-items:center}
+.cItem .dir-form{margin-top:12px}.rF label{display:grid;flex:1}.rF input{min-width:130px!important}
+.rTop{display:flex;justify-content:space-between;gap:10px}.rSit{text-align:right;display:grid;gap:4px;justify-items:end;align-content:start}
+.rM{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.rM>*{padding:8px 4px;text-align:center;border-radius:10px;display:grid;gap:2px}.rM span{font-size:12px;font-weight:400}.rM b{font-size:18px}.rVazio{border:1.5px dashed var(--line);color:var(--grey)}
+.rFoto{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}.rFoto>div:last-child{flex:1;min-width:200px}.rImg img{width:220px;max-width:100%;border-radius:12px;display:block}
+.aL{border-top:1px solid var(--line);padding:10px 0;font-size:15px}.aL .p-peq{margin-top:6px}
+@media (max-width:560px){.rM{grid-template-columns:repeat(2,1fr)}}
 #dir{max-width:860px;margin:0 auto;padding:18px 14px 40px}
 #dir .card{margin-top:14px}#dir h3{color:var(--navy);margin:2px 0 6px}
 .alert.green{background:#E7F5EC;color:#1E6B3A;border-left:5px solid #2E9B57}
@@ -132,8 +151,14 @@ body.modo-dir main,body.modo-dir footer{display:none}
 </style>
 </head>
 <body>
-<header><div><div class="brand">ARATAN</div><div class="sub">Gerenciamento e Supervisão</div></div><div class="hdr-r"><div class="sub">Assistente de POPs</div><button class="hdr-btn" id="btnDir" type="button">🔒 Login da Diretoria</button></div></header>
-<section id="dir" class="hidden"></section>
+<header><div><div class="brand">ARATAN</div><div class="sub">Gerenciamento e Supervisão</div></div><div class="hdr-r"><div class="sub" id="subTela">Início</div><button class="hdr-btn" id="btnDir" type="button">🔒 Login da Diretoria</button></div></header>
+<section id="inicio" class="tela"><div class="hero">
+    <img src="data:image/jpeg;base64,__LOGO__" alt="Aratan"><div class="kicker">Bem-vindo</div><h1>O que você quer fazer?</h1><div class="rule"></div>
+    <a class="opcao" href="#pops"><span class="op-i">📋</span><span><b>Assistente de POPs</b><small>Descreva uma ocorrência e veja o procedimento certo. Para Gerência e Supervisão.</small></span></a>
+    <a class="opcao" href="#ponto"><span class="op-i">⏱️</span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída com selfie e localização no posto.</small></span></a>
+  </div></section>
+<section id="ponto" class="tela"></section>
+<section id="dir" class="tela"></section>
 <main>
   <section class="hero">
     <img src="data:image/jpeg;base64,__LOGO__" alt="Aratan">
@@ -396,6 +421,7 @@ if (typeof module !== "undefined") module.exports = {analisar, local, norm};
 </script>
 <script>
 __CONV__
+__PONTO__
 __DIR_LOADER__
 </script>
 <script>

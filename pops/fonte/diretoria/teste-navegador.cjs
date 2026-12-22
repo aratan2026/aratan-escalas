@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
-const RAIZ = '/home/user/aratan-escalas';
+const RAIZ = path.resolve(__dirname, '../../..'); fs.mkdirSync('/tmp/ghtest', { recursive: true });
 const srv = http.createServer((q, s) => { let f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(8765);
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (sub) => `${b64({ alg: 'HS256' })}.${b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.c2ln`;
@@ -33,12 +33,15 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
     if (p === '/rest/v1/documentos' && m === 'POST') { log.insert.push(['doc', body]); return r.fulfill({ status: 201, headers: H, json: { id: 'd1' } }); }
     if (p === '/rest/v1/trechos' && m === 'POST') { log.insert.push(['trechos', body.length]); return r.fulfill({ status: 201, headers: H, body: '' }); }
     if (p.startsWith('/storage/v1/object/documentos/')) { log.upload++; return r.fulfill({ headers: H, json: { Key: p } }); }
+    if (p.startsWith('/rest/v1/rpc/ponto_')) return r.fulfill({ headers: H, json: p.endsWith('consultar') ? { registros: [], recusas: [] } : [] });
     console.log('não simulado', m, p); return r.fulfill({ status: 404, headers: H, json: {} });
   });
   const pg = await ctx.newPage(); const erros = []; pg.on('pageerror', (e) => erros.push(e.message));
+  const pdf = await ctx.newPage(); await pdf.setContent([1,2,3,4,5].map((n) => `<p>Art. ${n}. ${'É dever do condômino conservar as partes comuns do edifício. '.repeat(8)}</p>`).join('')); await pdf.pdf({ path: '/tmp/ghtest/conv.pdf' }); await pdf.close();
   await pg.goto('http://localhost:8765/pops/');
-  chk('botão Login da Diretoria no topo', await pg.locator('header #btnDir').isVisible());
-  chk('pede código da equipe', await pg.locator('#convCod').isVisible());
+  chk('início mostra as duas opções', await pg.locator('.opcao').count() === 2 && !(await pg.locator('#relato').isVisible()));
+  await pg.click('.opcao[href="#pops"]');
+  await pg.waitForSelector('#convCod'); chk('pede código da equipe', await pg.locator('#convCod').isVisible());
   await pg.fill('#convCod', 'errado'); await pg.click('#convForm button');
   await pg.waitForSelector('.conv-erro'); chk('código errado avisa', /inválido/.test(await pg.locator('.conv-erro').textContent()));
   await pg.fill('#convCod', 'aratan-2027'); await pg.click('#convForm button');
@@ -58,27 +61,29 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   const txt2 = await pg.locator('#out').textContent();
   chk('troca manual de condomínio (sem convenção: só regulamento)', !/Art\. 12/.test(txt2) && /Art\. 210/.test(txt2));
   // Diretoria
-  await pg.click('#btnDir'); await pg.waitForSelector('#dLogin');
+  await pg.click('#btnDir'); await pg.waitForSelector('.opcao'); await pg.click('#btnDir'); await pg.waitForSelector('#dLogin');
   chk('abre tela de login da diretoria', true);
   await pg.fill('#dEmail', 'diretoria@aratan.com'); await pg.fill('#dSenha', 'x'); await pg.click('#dEntrar');
   await pg.waitForSelector('.dir-login .alert'); chk('senha errada avisa', /incorretos/.test(await pg.locator('.dir-login .alert').textContent()));
   await pg.fill('#dEmail', 'diretoria@aratan.com'); await pg.fill('#dSenha', 'senha123'); await pg.click('#dEntrar');
-  await pg.waitForSelector('#dCodigo'); chk('entra no painel', /Acesso Diretoria/.test(await pg.locator('#dir').textContent()));
+  await pg.waitForSelector('[data-aba]'); await pg.click('[data-aba=codigo]'); await pg.waitForSelector('#dCodigo'); chk('entra no painel', /Acesso Diretoria/.test(await pg.locator('#dir').textContent()));
   await pg.fill('#dCod', 'ARATAN-2027'); await pg.click('#dCodForm button'); await pg.waitForSelector('#dCodigo .alert.green');
   chk('define código da equipe', log.rpc.some((x) => x[0] === 'definir' && x[1] === 'ARATAN-2027'));
+  await pg.click('[data-aba=condominios]');
   const c2 = pg.locator('#loc-c2'); await c2.locator('summary').click();
   await c2.locator('.lLink').fill('https://www.google.com/maps/place/Mar+Azul/@-7.2001,-34.9002,17z');
   chk('lê coordenadas do link do Google Maps', /-7.2001, -34.9002/.test(await c2.locator('.lMsg').textContent()));
   await c2.locator('.lSalvar').click(); await pg.waitForTimeout(500);
   chk('salva localização', log.update.some((x) => x[1].latitude === -7.2001 && /c2/.test(x[0])));
-  await pg.setInputFiles('#doc-c1-convencao input[type=file]', '/home/user/aratan-registro/tests/fixtures/convencao-exemplo.pdf');
+  await pg.click('[data-aba=documentos]');
+  await pg.setInputFiles('#doc-c1-convencao input[type=file]', '/tmp/ghtest/conv.pdf');
   await pg.waitForSelector('#doc-c1-convencao .dOk', { timeout: 20000 });
   chk('lê o PDF e separa os artigos', /separei \d+ artigos/.test(await pg.locator('#doc-c1-convencao').textContent()));
   await pg.screenshot({ path: '/tmp/ghtest/2-diretoria.png', fullPage: true });
   await pg.click('#doc-c1-convencao .dOk'); await pg.waitForSelector('#doc-c1-convencao .alert.green', { timeout: 10000 });
   chk('envia PDF, documento e artigos', log.upload === 1 && log.insert.some((x) => x[0] === 'doc' && x[1].condominio_id === 'c1' && x[1].tipo === 'convencao') && log.insert.some((x) => x[0] === 'trechos' && x[1] > 0));
   await pg.click('#btnDir'); await pg.waitForTimeout(300);
-  chk('volta ao assistente', await pg.locator('#relato').isVisible());
+  chk('volta ao início', await pg.locator('.opcao').first().isVisible());
   chk('sem erros de JavaScript', erros.length === 0); if (erros.length) console.log(erros);
   console.log(`\n${ok} ok, ${falhas} falhas`);
   await b.close(); srv.close();
