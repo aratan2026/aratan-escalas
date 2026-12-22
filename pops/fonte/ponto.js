@@ -1,8 +1,8 @@
-// Ponto do colaborador: login próprio, confere a localização, tira a selfie na hora e registra.
+// Ponto do colaborador: login próprio, confere a localização no posto e registra.
 // Quem decide é o servidor (supabase-ponto.sql): área do condomínio, hora e vínculo com o posto.
 const PONTO_TIPOS = { entrada: "Entrada", almoco_saida: "Saída para o almoço", almoco_volta: "Volta do almoço", saida: "Saída" };
 const PONTO_ICONES = { entrada: "🟢", almoco_saida: "🍽️", almoco_volta: "↩️", saida: "🔴" };
-const PONTO = { token: localStorage.getItem("ara_ponto") || "", sit: null, stream: null, vez: 0 };
+const PONTO = { token: localStorage.getItem("ara_ponto") || "", sit: null, vez: 0 };
 const pontoEl = () => document.getElementById("ponto");
 const pontoHora = iso => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 const pontoDia = iso => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit" });
@@ -16,7 +16,7 @@ async function pontoRpc(fn, args){
     throw e;
   }
 }
-function pontoParar(){ PONTO.vez++; if (PONTO.stream) { PONTO.stream.getTracks().forEach(t => t.stop()); PONTO.stream = null; } }
+function pontoParar(){ PONTO.vez++; }
 function pontoSessaoCaiu(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); pontoLogin("Seu acesso expirou. Entre de novo."); }
 
 async function pontoAbrir(){
@@ -59,9 +59,9 @@ function pontoTela(){
       ${ult ? `<p class="lead">Último registro: <b>${PONTO_TIPOS[ult.tipo]}</b>, ${pontoDia(ult.momento)} às ${pontoHora(ult.momento)}.</p>` : `<p class="lead">Você ainda não tem registros.</p>`}
       ${botao(s.proximo)}
       <div class="p-outros"><span class="muted">Precisa registrar outra coisa?</span>${Object.keys(PONTO_TIPOS).filter(t => t !== s.proximo).map(botao).join("")}</div>
-      <p class="muted">Esteja no posto e uniformizado. O app confere sua localização, tira a selfie e registra a hora. Ligue a localização do celular e permita a câmera quando ele pedir.</p></section>
+      <p class="muted">Esteja no posto e uniformizado. O app confere sua localização e registra a hora. Ligue a localização do celular e permita quando ele pedir.</p></section>
     <section class="card"><div class="kicker">Meus últimos 15 dias</div>${grupos.length ? grupos.reverse().map(g => `<div class="p-dia"><b>${pontoDia(g.r[0].momento)}</b><div>${g.r.map(r => `<span>${PONTO_TIPOS[r.tipo]} <b>${pontoHora(r.momento)}</b></span>`).join("")}</div></div>`).join("") : `<p class="muted">Seus registros vão aparecer aqui.</p>`}</section>
-    <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua selfie, sua localização naquele momento e o horário, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência.</p></details></section>`;
+    <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento e o horário, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência.</p></details></section>`;
   pontoEl().querySelectorAll("[data-ponto]").forEach(b => b.onclick = () => pontoComecar(b.dataset.ponto));
   document.getElementById("pSair").onclick = () => { pontoRpc("ponto_sair", { p_token: PONTO.token }).catch(() => {}); PONTO.token = ""; localStorage.removeItem("ara_ponto"); pontoLogin(); };
 }
@@ -97,45 +97,24 @@ async function pontoComecar(tipo){
     if (vez !== PONTO.vez) return;
     if (r.erro === "sessao") return pontoSessaoCaiu();
     if (!r.ok) return pontoErro(r.mensagem, () => pontoComecar(tipo));
-    await pontoCamera(tipo, r, g.leituras);
+    pontoConfirmar(tipo, r, g.leituras);
   } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoComecar(tipo)); }
 }
 
-async function pontoCamera(tipo, local, leituras){
-  const vez = PONTO.vez;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("Este navegador não abre a câmera. Abra o link no Chrome.");
-  let st;
-  try { st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
-  catch (e) { throw new Error(e.name === "NotAllowedError" ? "A câmera está bloqueada. Toque no cadeado ao lado do endereço do site, em Permissões, e permita a Câmera." : "Não consegui abrir a câmera. Feche outros aplicativos que usam a câmera e tente de novo."); }
-  if (vez !== PONTO.vez) return st.getTracks().forEach(t => t.stop());
-  PONTO.stream = st;
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${PONTO_TIPOS[tipo]}</div><h1>Agora, a selfie</h1><p class="lead">✅ Você está no ${esc(local.condominio)}. Mostre o rosto e o uniforme, com o posto ao fundo.</p>
-    <div class="p-cam"><video id="pVid" autoplay playsinline muted></video><img id="pImg" class="hidden" alt="Sua selfie"></div>
-    <div class="row" id="pAcoes"><button class="primary p-grande" id="pFoto" type="button">📸 Tirar selfie</button><button class="ghost" id="pCancel" type="button">Cancelar</button></div></section>`;
-  const v = document.getElementById("pVid"), img = document.getElementById("pImg"), ac = document.getElementById("pAcoes"); v.srcObject = st;
-  const tirar = ac.innerHTML;
-  const ligar = () => {
-    document.getElementById("pCancel").onclick = pontoAbrir;
-    document.getElementById("pFoto").onclick = () => {
-      if (!v.videoWidth) return;
-      const k = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight)), cv = document.createElement("canvas");
-      cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k); cv.getContext("2d").drawImage(v, 0, 0, cv.width, cv.height);
-      let q = .65, url = cv.toDataURL("image/jpeg", q); while (url.length > 130000 && q > .25) { q -= .1; url = cv.toDataURL("image/jpeg", q); }
-      img.src = url; img.classList.remove("hidden"); v.classList.add("hidden");
-      ac.innerHTML = `<button class="primary p-grande" id="pOk" type="button">✅ Registrar ${PONTO_TIPOS[tipo].toLowerCase()}</button><button class="ghost" id="pOutra" type="button">Tirar outra</button>`;
-      document.getElementById("pOutra").onclick = () => { img.classList.add("hidden"); v.classList.remove("hidden"); ac.innerHTML = tirar; ligar(); };
-      document.getElementById("pOk").onclick = () => pontoEnviar(tipo, url.split(",")[1], leituras);
-    };
-  };
-  ligar();
+// Um toque de confirmação evita marcação errada, que não pode ser apagada.
+function pontoConfirmar(tipo, local, leituras){
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${PONTO_ICONES[tipo]} ${PONTO_TIPOS[tipo]}</div><h1>Confirma o registro?</h1><p class="lead">✅ Você está no ${esc(local.condominio)}. Sua localização e a hora vão ser registradas agora.</p>
+    <div class="row"><button class="primary p-grande" id="pOk" type="button">Registrar ${PONTO_TIPOS[tipo].toLowerCase()}</button><button class="ghost" id="pCancel" type="button">Cancelar</button></div></section>`;
+  document.getElementById("pOk").onclick = () => pontoEnviar(tipo, leituras);
+  document.getElementById("pCancel").onclick = pontoAbrir;
 }
 
-async function pontoEnviar(tipo, foto, leituras){
+async function pontoEnviar(tipo, leituras){
   pontoParar(); const vez = PONTO.vez;
   pontoEl().innerHTML = `<section class="hero"><div class="kicker">${PONTO_TIPOS[tipo]}</div><h1>Registrando…</h1><p class="lead">Não feche esta tela.</p></section>`;
   const enviar = async () => {
     const g = await pontoGps(2500);
-    return pontoRpc("ponto_registrar", { p_token: PONTO.token, p_tipo: tipo, p_lat: g.lat, p_lng: g.lng, p_precisao: g.prec, p_foto: foto, p_aparelho: pontoAparelho(), p_leituras: leituras.concat(g.leituras).slice(-60) });
+    return pontoRpc("ponto_registrar", { p_token: PONTO.token, p_tipo: tipo, p_lat: g.lat, p_lng: g.lng, p_precisao: g.prec, p_aparelho: pontoAparelho(), p_leituras: leituras.concat(g.leituras).slice(-60) });
   };
   try {
     const r = await enviar(); if (vez !== PONTO.vez) return;
@@ -143,5 +122,5 @@ async function pontoEnviar(tipo, foto, leituras){
     if (!r.ok) return pontoErro(r.mensagem, () => pontoComecar(tipo));
     pontoEl().innerHTML = `<section class="hero" role="status"><div class="p-ok">✅</div><h1 style="text-align:center">${r.repetido ? "Já estava registrado" : "Ponto registrado"}</h1><p class="lead" style="text-align:center"><b>${PONTO_TIPOS[r.tipo]}</b> · ${pontoDia(r.momento)} às <b>${pontoHora(r.momento)}</b><br>Registro nº ${r.id}</p><button class="primary p-grande" id="pFim" type="button">Concluir</button></section>`;
     document.getElementById("pFim").onclick = pontoAbrir;
-  } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoEnviar(tipo, foto, leituras)); }   // sem internet: reaproveita a selfie
+  } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoEnviar(tipo, leituras)); }
 }

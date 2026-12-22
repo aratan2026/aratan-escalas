@@ -1,7 +1,7 @@
 {
   "name": "ARATAN · POPs e Ponto",
   "short_name": "ARATAN",
-  "description": "Assistente de POPs e ponto do colaborador com selfie e localização",
+  "description": "Assistente de POPs e ponto do colaborador com localização",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

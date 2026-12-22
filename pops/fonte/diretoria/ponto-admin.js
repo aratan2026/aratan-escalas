@@ -68,7 +68,7 @@ export async function abaRegistros(el, sb) {
   const { data: colabs, error } = await sb.rpc('ponto_listar_colaboradores');
   if (error) { el.innerHTML = erroHtml(error); return; }
   const hoje = new Date();
-  el.innerHTML = `<section class="card"><div class="kicker">Registros de ponto</div><p class="muted">Cada bloco é uma jornada: entrada, almoço e saída. Toque em um horário para ver a selfie, a localização e o mapa.</p>
+  el.innerHTML = `<section class="card"><div class="kicker">Registros de ponto</div><p class="muted">Cada bloco é uma jornada: entrada, almoço e saída. Toque em um horário para ver a localização e o mapa.</p>
       <form class="conv-f rF"><label class="muted">De<input type="date" name="de" value="${diaISO(new Date(hoje - 6 * 864e5))}" required></label><label class="muted">Até<input type="date" name="ate" value="${diaISO(hoje)}" required></label>
       <select name="colab" aria-label="Colaborador"><option value="">Todos os colaboradores</option>${colabs.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select>
       <button class="primary" type="submit">Consultar</button><button class="ghost rCsv" type="button">Baixar planilha</button></form></section><div class="rLista"></div>`;
@@ -83,21 +83,15 @@ export async function abaRegistros(el, sb) {
       ${j.regs.length > Object.keys(TIPOS).filter((t) => j[t]).length ? `<div class="muted">Há marcações repetidas: ${j.regs.map((r) => `${TIPOS[r.tipo]} ${hora(r.momento)}`).join(', ')}.</div>` : ''}
       ${j.alertas.length ? `<div class="alert amber" style="margin-top:10px"><b>Conferir</b>${j.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}.</div>` : ''}<div class="rDet"></div></section>`; }).join('') : '<div class="card">Nenhum registro nesse período.</div>';
     const regs = new Map(data.registros.map((r) => [String(r.id), r]));
-    lista.querySelectorAll('[data-reg]').forEach((b) => { b.onclick = () => detalhe(b.closest('.rJ').querySelector('.rDet'), sb, regs.get(b.dataset.reg)); });
+    lista.querySelectorAll('[data-reg]').forEach((b) => { b.onclick = () => detalhe(b.closest('.rJ').querySelector('.rDet'), regs.get(b.dataset.reg)); });
   };
   f.onsubmit = (e) => { e.preventDefault(); buscar(); };
   el.querySelector('.rCsv').onclick = () => baixarCsv(js, f.elements.de.value, f.elements.ate.value);
   await buscar();
 }
-async function detalhe(el, sb, r) {
-  el.dataset.reg = r.id;
+function detalhe(el, r) {
   const mapa = `https://www.google.com/maps/search/?api=1&query=${r.latitude},${r.longitude}`;
-  el.innerHTML = `<div class="rFoto"><div class="rImg muted">Carregando a selfie…</div><div><b>${TIPOS[r.tipo]} · ${dia(r.momento)} às ${hora(r.momento)}</b><div class="muted">Registro nº ${r.id}<br>A ${dist(r.distancia)} do ponto central do condomínio (margem do GPS: ${dist(r.precisao)})</div><a class="dLink" href="${mapa}" target="_blank" rel="noopener">📍 Ver no mapa</a>${r.alertas.length ? `<div class="conv-erro">${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}</div>` : ''}</div></div>`;
-  const { data, error } = await sb.rpc('ponto_foto', { p_registro: r.id });
-  if (el.dataset.reg !== String(r.id)) return;
-  const alvo = el.querySelector('.rImg');
-  if (error || !data) { alvo.textContent = 'Não consegui carregar a selfie.'; return; }
-  alvo.innerHTML = `<img src="data:image/jpeg;base64,${data}" alt="Selfie de ${esc(r.colaborador)}">`;
+  el.innerHTML = `<div class="rLocal"><b>${TIPOS[r.tipo]} · ${dia(r.momento)} às ${hora(r.momento)}</b><div class="muted">Registro nº ${r.id}<br>A ${dist(r.distancia)} do ponto central do condomínio (margem do GPS: ${dist(r.precisao)})</div><a class="dLink" href="${mapa}" target="_blank" rel="noopener">📍 Ver no mapa</a>${r.alertas.length ? `<div class="conv-erro">${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}</div>` : ''}</div>`;
 }
 export function csv(js) {
   const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
@@ -120,7 +114,7 @@ export async function abaAvisos(el, sb) {
   const linha = (nome, quando, txt, extra = '') => `<div class="aL"><div><b>${esc(nome)}</b> <span class="muted">${dia(quando)} às ${hora(quando)}</span><div>${txt}</div></div>${extra}</div>`;
   el.innerHTML = `<section class="card"><div class="kicker">Tentativas barradas · últimos 30 dias</div><p class="muted">O app não deixou registrar. Guardamos só a distância, não o lugar onde a pessoa estava.</p>
       ${data.recusas.length ? data.recusas.map((x) => linha(x.colaborador, x.momento, `${esc(TIPOS[x.tipo] || '')}: ${(MOT[x.motivo] || (() => esc(x.motivo)))(x)}`)).join('') : '<p class="muted">Nenhuma tentativa barrada.</p>'}</section>
-    <section class="card"><div class="kicker">Registros para conferir · últimos 30 dias</div><p class="muted">O ponto foi registrado, mas algum sinal da localização ou do celular chamou atenção. Não é prova de fraude: confira a selfie e o fundo da foto.</p>
-      ${sus.length ? sus.map((r) => linha(r.colaborador, r.momento, `${TIPOS[r.tipo]}: ${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}`, `<button class="ghost p-peq" type="button" data-reg="${r.id}">Ver selfie</button><div class="rDet"></div>`)).join('') : '<p class="muted">Nada para conferir.</p>'}</section>`;
-  el.querySelectorAll('[data-reg]').forEach((b) => { b.onclick = () => detalhe(b.nextElementSibling, sb, sus.find((r) => String(r.id) === b.dataset.reg)); });
+    <section class="card"><div class="kicker">Registros para conferir · últimos 30 dias</div><p class="muted">O ponto foi registrado, mas algum sinal da localização ou do celular chamou atenção. Não é prova de fraude: veja o mapa e converse com o colaborador ou com a supervisão do posto.</p>
+      ${sus.length ? sus.map((r) => linha(r.colaborador, r.momento, `${TIPOS[r.tipo]}: ${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}`, `<button class="ghost p-peq" type="button" data-reg="${r.id}">Ver detalhes</button><div class="rDet"></div>`)).join('') : '<p class="muted">Nada para conferir.</p>'}</section>`;
+  el.querySelectorAll('[data-reg]').forEach((b) => { b.onclick = () => detalhe(b.nextElementSibling, sus.find((r) => String(r.id) === b.dataset.reg)); });
 }

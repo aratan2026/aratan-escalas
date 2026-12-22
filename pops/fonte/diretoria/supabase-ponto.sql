@@ -1,11 +1,16 @@
 -- ============================================================
--- ARATAN · Ponto com selfie e localização · projeto Supabase "Aratan Pops"
+-- ARATAN · Ponto com localização · projeto Supabase "Aratan Pops"
 -- Rode no Supabase: SQL Editor > New query > cole tudo > Run.
 -- Pode rodar de novo sem perder dados. Precisa do supabase-pops.sql já rodado.
 -- O colaborador nunca lê nem grava as tabelas direto: só pelas funções abaixo, que
 -- conferem a senha, o posto, a distância e usam a hora do servidor (não a do celular).
 -- ============================================================
 create extension if not exists pgcrypto with schema extensions;
+
+-- ---------- Versão antiga (com selfie): remove o que não é mais usado ----------
+drop function if exists public.ponto_registrar(text, text, double precision, double precision, double precision, text, text, jsonb);
+drop function if exists public.ponto_foto(bigint);
+drop table if exists public.ponto_fotos;
 
 -- ---------- Tabelas ----------
 create table if not exists public.ponto_colaboradores (
@@ -44,12 +49,6 @@ create table if not exists public.ponto_registros (
 create index if not exists ponto_registros_colab_idx on public.ponto_registros(colaborador_id, id desc);
 create index if not exists ponto_registros_momento_idx on public.ponto_registros(momento);
 
-create table if not exists public.ponto_fotos (
-  registro_id bigint primary key references public.ponto_registros(id),
-  foto bytea not null,
-  foto_hash text not null unique               -- impede reenviar a mesma foto
-);
-
 -- Tentativas barradas: guarda só a distância, não o lugar onde a pessoa estava.
 create table if not exists public.ponto_recusas (
   id bigint generated always as identity primary key,
@@ -67,9 +66,8 @@ create index if not exists ponto_recusas_momento_idx on public.ponto_recusas(mom
 alter table public.ponto_colaboradores enable row level security;
 alter table public.ponto_sessoes       enable row level security;
 alter table public.ponto_registros     enable row level security;
-alter table public.ponto_fotos         enable row level security;
 alter table public.ponto_recusas       enable row level security;
-revoke all on public.ponto_colaboradores, public.ponto_sessoes, public.ponto_registros, public.ponto_fotos, public.ponto_recusas from public, anon, authenticated;
+revoke all on public.ponto_colaboradores, public.ponto_sessoes, public.ponto_registros, public.ponto_recusas from public, anon, authenticated;
 
 -- ---------- Funções internas ----------
 create or replace function public.ponto_chave(p text) returns text
@@ -181,7 +179,7 @@ begin
       from public.ponto_registros r where r.colaborador_id = v_id and r.momento > now() - interval '15 days'), '[]'::jsonb));
 end $$;
 
--- Antes da selfie: confere se está no posto.
+-- Antes de confirmar: confere se está no posto.
 create or replace function public.ponto_checar(p_token text, p_tipo text, p_lat double precision, p_lng double precision, p_precisao double precision) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v_id uuid := public.ponto_sessao(p_token);
@@ -191,8 +189,7 @@ begin
   return public.ponto_conferir_local(v_id, p_tipo, p_lat, p_lng, p_precisao);
 end $$;
 
--- Selfie + localização + hora do servidor, tudo gravado junto (ou nada).
--- Sinais de localização simulada. Não provam fraude: servem para a diretoria conferir a selfie.
+-- Sinais de localização simulada. Não provam fraude: servem para a diretoria conferir.
 create or replace function public.ponto_sinais_gps(p_colab uuid, p_lat double precision, p_lng double precision, p_precisao double precision, p_leituras jsonb) returns text[]
 language plpgsql stable security definer set search_path = public as $$
 declare a text[] := '{}'; n int; dif int; com_alt int;
@@ -207,9 +204,9 @@ begin
   return a;
 end $$;
 
-create or replace function public.ponto_registrar(p_token text, p_tipo text, p_lat double precision, p_lng double precision, p_precisao double precision, p_foto text, p_aparelho text, p_leituras jsonb default null) returns jsonb
-language plpgsql security definer set search_path = public, extensions as $$
-declare v_id uuid := public.ponto_sessao(p_token); v_loc jsonb; v_foto bytea; v_hash text; v_ant record; v_jornada bigint; v_reg bigint; v_al text[] := '{}'; v_ap text := left(coalesce(p_aparelho, ''), 60);
+create or replace function public.ponto_registrar(p_token text, p_tipo text, p_lat double precision, p_lng double precision, p_precisao double precision, p_aparelho text, p_leituras jsonb default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid := public.ponto_sessao(p_token); v_loc jsonb; v_ant record; v_jornada bigint; v_reg bigint; v_al text[] := '{}'; v_ap text := left(coalesce(p_aparelho, ''), 60);
 begin
   if v_id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
   if coalesce(p_tipo, '') not in ('entrada','almoco_saida','almoco_volta','saida') then raise exception 'Marcação inválida.'; end if;
@@ -220,17 +217,6 @@ begin
   end if;
   v_loc := public.ponto_conferir_local(v_id, p_tipo, p_lat, p_lng, p_precisao);
   if not (v_loc->>'ok')::boolean then return v_loc; end if;
-  if p_foto is null or length(p_foto) not between 2000 and 280000 then
-    return jsonb_build_object('ok', false, 'erro', 'foto', 'mensagem', 'A selfie não chegou direito. Tire outra.');
-  end if;
-  v_foto := decode(p_foto, 'base64');
-  if substring(v_foto from 1 for 3) <> '\xffd8ff'::bytea then
-    return jsonb_build_object('ok', false, 'erro', 'foto', 'mensagem', 'A selfie não chegou direito. Tire outra.');
-  end if;
-  v_hash := encode(digest(v_foto, 'sha256'), 'hex');
-  if exists (select 1 from public.ponto_fotos where foto_hash = v_hash) then
-    return jsonb_build_object('ok', false, 'erro', 'foto', 'mensagem', 'Esta foto já foi usada. Tire uma selfie nova.');
-  end if;
   v_al := public.ponto_sinais_gps(v_id, p_lat, p_lng, p_precisao, p_leituras);
   if v_ant.aparelho <> v_ap then v_al := v_al || 'aparelho_diferente'::text; end if;
   if p_tipo <> 'entrada' then v_jornada := public.ponto_jornada_aberta(v_id); end if;
@@ -238,7 +224,6 @@ begin
   values (coalesce(v_jornada, 0), v_id, (v_loc->>'condominio_id')::uuid, p_tipo, p_lat, p_lng, round(p_precisao), (v_loc->>'distancia')::int, v_ap, v_al)
   returning id into v_reg;
   if v_jornada is null then update public.ponto_registros set jornada = id where id = v_reg; end if;
-  insert into public.ponto_fotos values (v_reg, v_foto, v_hash);
   return jsonb_build_object('ok', true, 'id', v_reg, 'tipo', p_tipo, 'momento', now(), 'condominio', v_loc->>'condominio');
 end $$;
 
@@ -295,23 +280,16 @@ begin
       where x.momento >= v_de and x.momento < v_ate and (p_colaborador is null or x.colaborador_id = p_colaborador)), '[]'::jsonb));
 end $$;
 
-create or replace function public.ponto_foto(p_registro bigint) returns text
-language plpgsql stable security definer set search_path = public as $$
-begin
-  perform public.ponto_exigir_diretoria();
-  return (select replace(encode(foto, 'base64'), E'\n', '') from public.ponto_fotos where registro_id = p_registro);
-end $$;
-
 -- ---------- Quem pode chamar o quê ----------
 revoke all on function public.ponto_chave(text), public.ponto_distancia(double precision, double precision, double precision, double precision), public.ponto_sessao(text),
   public.ponto_conferir_local(uuid, text, double precision, double precision, double precision), public.ponto_jornada_aberta(uuid), public.ponto_exigir_diretoria(),
   public.ponto_sinais_gps(uuid, double precision, double precision, double precision, jsonb),
-  public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean), public.ponto_consultar(date, date, uuid), public.ponto_foto(bigint)
+  public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean), public.ponto_consultar(date, date, uuid)
   from public, anon, authenticated;
-grant execute on function public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean), public.ponto_consultar(date, date, uuid), public.ponto_foto(bigint) to authenticated;
+grant execute on function public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean), public.ponto_consultar(date, date, uuid) to authenticated;
 grant execute on function public.ponto_entrar(text, text), public.ponto_sair(text), public.ponto_situacao(text),
   public.ponto_checar(text, text, double precision, double precision, double precision),
-  public.ponto_registrar(text, text, double precision, double precision, double precision, text, text, jsonb) to anon, authenticated;
+  public.ponto_registrar(text, text, double precision, double precision, double precision, text, jsonb) to anon, authenticated;
 
 notify pgrst, 'reload schema';
 select 'Pronto! O banco do ponto está criado.' as resultado;

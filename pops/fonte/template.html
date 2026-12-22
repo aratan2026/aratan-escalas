@@ -124,8 +124,7 @@ body.modo-inicio #inicio,body.modo-ponto #ponto,body.modo-dir #dir{display:block
 .op-i{font-size:32px;line-height:1}.opcao b{display:block;color:var(--navy);font-size:19px;font-weight:900}.opcao small{color:var(--grey);font-size:14px}
 .p-grande{width:100%;padding:18px;font-size:19px}.p-peq{padding:9px 12px;font-size:14px}
 .p-outros{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px}.p-outros .muted{width:100%}
-.p-cam{background:#000;border-radius:14px;overflow:hidden;display:flex;justify-content:center}.p-cam video,.p-cam img{width:100%;max-height:60vh;object-fit:contain;transform:scaleX(-1)}
-.p-cam .hidden{display:none}.p-ok{font-size:64px;text-align:center;line-height:1.2}
+.p-ok{font-size:64px;text-align:center;line-height:1.2}
 .p-dia{border-top:1px solid var(--line);padding:8px 0;font-size:14px}.p-dia div{display:flex;flex-wrap:wrap;gap:4px 14px}
 .abas{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.abas button{background:#fff;color:var(--navy);border:1.5px solid var(--line);padding:10px 14px;font-size:14px}.abas button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
 .aba-exp{margin:12px 2px 0;color:var(--grey);font-size:14px}
@@ -133,7 +132,7 @@ body.modo-inicio #inicio,body.modo-ponto #ponto,body.modo-dir #dir{display:block
 .cItem .dir-form{margin-top:12px}.rF label{display:grid;flex:1}.rF input{min-width:130px!important}
 .rTop{display:flex;justify-content:space-between;gap:10px}.rSit{text-align:right;display:grid;gap:4px;justify-items:end;align-content:start}
 .rM{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.rM>*{padding:8px 4px;text-align:center;border-radius:10px;display:grid;gap:2px}.rM span{font-size:12px;font-weight:400}.rM b{font-size:18px}.rVazio{border:1.5px dashed var(--line);color:var(--grey)}
-.rFoto{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}.rFoto>div:last-child{flex:1;min-width:200px}.rImg img{width:220px;max-width:100%;border-radius:12px;display:block}
+.rLocal{margin-top:12px}
 .aL{border-top:1px solid var(--line);padding:10px 0;font-size:15px}.aL .p-peq{margin-top:6px}
 @media (max-width:560px){.rM{grid-template-columns:repeat(2,1fr)}}
 #dir{max-width:860px;margin:0 auto;padding:18px 14px 40px}
@@ -155,7 +154,7 @@ body.modo-inicio #inicio,body.modo-ponto #ponto,body.modo-dir #dir{display:block
 <section id="inicio" class="tela"><div class="hero">
     <img src="data:image/jpeg;base64,__LOGO__" alt="Aratan"><div class="kicker">Bem-vindo</div><h1>O que você quer fazer?</h1><div class="rule"></div>
     <a class="opcao" href="#pops"><span class="op-i">📋</span><span><b>Assistente de POPs</b><small>Descreva uma ocorrência e veja o procedimento certo. Para Gerência e Supervisão.</small></span></a>
-    <a class="opcao" href="#ponto"><span class="op-i">⏱️</span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída com selfie e localização no posto.</small></span></a>
+    <a class="opcao" href="#ponto"><span class="op-i">⏱️</span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída no posto, com a sua localização.</small></span></a>
   </div></section>
 <section id="ponto" class="tela"></section>
 <section id="dir" class="tela"></section>

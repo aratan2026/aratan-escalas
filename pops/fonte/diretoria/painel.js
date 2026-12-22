@@ -7,7 +7,7 @@ import { abaColaboradores, abaRegistros, abaAvisos } from './ponto-admin.js';
 
 let sb, raiz, opts, aba = 'registros';
 const ABAS = {
-  registros: ['⏱️ Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com a selfie e a localização.'],
+  registros: ['⏱️ Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com a localização de cada registro.'],
   colaboradores: ['👷 Colaboradores', 'Cadastre quem registra ponto: nome, usuário, senha e o condomínio onde trabalha.'],
   avisos: ['⚠️ Avisos do ponto', 'Tentativas de registrar fora do posto e registros que merecem conferência, como sinais de GPS falso.'],
   condominios: ['📍 Condomínios', 'Cadastre os condomínios e a localização. O ponto só é aceito dentro do raio definido aqui; quanto menor o raio, mais rígido.'],
