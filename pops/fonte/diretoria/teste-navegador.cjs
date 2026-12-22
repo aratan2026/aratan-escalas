@@ -10,11 +10,14 @@ const TRECHOS = [
   { tipo: 'convencao', referencia: 'Art. 30 (pág. 9)', secao: 'CAPÍTULO VI – DOS ANIMAIS', texto: 'Art. 30. É permitida a permanência de animais domésticos de pequeno porte.' },
   { tipo: 'regulamento', referencia: 'Art. 210 (pág. 60)', secao: 'TÍTULO IV – DA MANUTENÇÃO', texto: 'Art. 210. O supervisor registrará toda patologia estrutural, como rachadura ou infiltração, com fotos e localização.' },
 ];
-const log = { rpc: [], insert: [], upload: 0, update: [] };
+const log = { busca: [],  rpc: [], insert: [], upload: 0, update: [] };
 let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ ') + n); c ? ok++ : falhas++; };
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ geolocation: { latitude: -7.1197, longitude: -34.8452 }, permissions: ['geolocation'], viewport: { width: 420, height: 900 }, deviceScaleFactor: 1 });
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ body: PNG, contentType: 'image/png' }));
+  await ctx.route('https://nominatim.openstreetmap.org/**', (r) => { const q = new URL(r.request().url()).searchParams.get('q'); log.busca.push(q); return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: /Inexistente/.test(q) ? [] : [{ display_name: 'Avenida Cabo Branco, 2000, João Pessoa, PB', lat: '-7.123456', lon: '-34.82' }, { display_name: 'Avenida Cabo Branco, Cabedelo, PB', lat: '-7.0', lon: '-34.8' }] }); });
   await ctx.route('https://trnifuwkcrftwugjoprn.supabase.co/**', async (r) => {
     const u = new URL(r.request().url()); const p = u.pathname; const m = r.request().method();
     const body = r.request().postData() ? (() => { try { return JSON.parse(r.request().postData()); } catch { return null; } })() : null;
@@ -27,6 +30,7 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
     if (p === '/rest/v1/rpc/pops_codigo_definido') return r.fulfill({ headers: H, json: null });
     if (p === '/rest/v1/rpc/pops_definir_codigo') { log.rpc.push(['definir', body.p_codigo]); return r.fulfill({ status: 204, headers: H, body: '' }); }
     if (p === '/rest/v1/condominios' && m === 'GET') return r.fulfill({ headers: H, json: CONDOS.map(({ docs, ...c }) => ({ ...c, ativo: true, latitude: c.id === 'c2' ? null : c.latitude, longitude: c.id === 'c2' ? null : c.longitude })) });
+    if (p === '/rest/v1/condominios' && m === 'POST') { log.insert.push(['condo', body]); return r.fulfill({ status: 201, headers: H, json: { id: 'c3' } }); }
     if (p === '/rest/v1/condominios' && m === 'PATCH') { log.update.push([u.search, body]); return r.fulfill({ status: 204, headers: H, body: '' }); }
     if (p === '/rest/v1/documentos' && m === 'GET') return r.fulfill({ headers: H, json: [] });
     if (p === '/rest/v1/documentos' && m === 'DELETE') return r.fulfill({ status: 204, headers: H, body: '' });
@@ -70,11 +74,34 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   await pg.fill('#dCod', 'ARATAN-2027'); await pg.click('#dCodForm button'); await pg.waitForSelector('#dCodigo .alert.green');
   chk('define código da equipe', log.rpc.some((x) => x[0] === 'definir' && x[1] === 'ARATAN-2027'));
   await pg.click('[data-aba=condominios]');
-  const c2 = pg.locator('#loc-c2'); await c2.locator('summary').click();
-  await c2.locator('.lLink').fill('https://www.google.com/maps/place/Mar+Azul/@-7.2001,-34.9002,17z');
-  chk('lê coordenadas do link do Google Maps', /-7.2001, -34.9002/.test(await c2.locator('.lMsg').textContent()));
+  const c2 = pg.locator('#loc-c2');
+  await c2.locator('.lMapa.leaflet-container').waitFor(); chk('condomínio sem localização já abre o editor com mapa', await c2.locator('.lMapa.leaflet-container').isVisible());
+  await c2.locator('.lLink').fill('https://maps.app.goo.gl/AbCdEf123');
+  chk('link curto sozinho: explica e não inventa coordenadas', /link curto/.test(await c2.locator('.lMsg').textContent()));
+  await c2.locator('.lLink').fill('Edifício Mar Azul\nAv. Cabo Branco, 2000, João Pessoa - PB\nhttps://maps.app.goo.gl/AbCdEf123');
+  await c2.locator('.lRes button').first().waitFor();
+  chk('link curto com nome/endereço: busca o endereço sozinho', log.busca.some((q) => /Cabo Branco/.test(q)));
+  await c2.locator('.lRes button').first().click();
+  chk('escolher endereço marca o ponto', /-7\.123456, -34\.82/.test(await c2.locator('.lMsg').textContent()));
+  await c2.locator('.lMapa').scrollIntoViewIfNeeded(); const caixa = await c2.locator('.lMapa').boundingBox(); await pg.mouse.click(caixa.x + caixa.width / 2 + 40, caixa.y + caixa.height / 2);
+  await c2.locator('xpath=ancestor::section[1]').screenshot({ path: '/tmp/ghtest/4-mapa.png' }); chk('tocar no mapa ajusta o ponto', /marcado no mapa/.test(await c2.locator('.lMsg').textContent()));
   await c2.locator('.lSalvar').click(); await pg.waitForTimeout(500);
-  chk('salva localização', log.update.some((x) => x[1].latitude === -7.2001 && /c2/.test(x[0])));
+  chk('salva o ponto ajustado no mapa', log.update.some((x) => /c2/.test(x[0]) && Math.abs(x[1].latitude + 7.1234) < 0.01 && x[1].latitude !== -7.123456));
+  await c2.locator('.lBusca').fill('Rua Inexistente 999'); await c2.locator('.lBuscaF button').click(); await pg.waitForTimeout(300);
+  chk('endereço não encontrado: orienta', /Não encontrei/.test(await c2.locator('.lMsg').textContent()));
+  await pg.fill('#dNovoNome', 'https://maps.app.goo.gl/xyz'); await pg.click('#dNovo button[type=submit]');
+  chk('link no campo Nome: avisa', /só o nome/.test(await pg.locator('#dNovoMsg').textContent()));
+  await pg.fill('#dNovoNome', 'Residencial Teste'); await pg.fill('#dNovoEnd', '-7.3, -34.95'); await pg.click('#dNovo button[type=submit]'); await pg.waitForTimeout(500);
+  chk('cadastra condomínio novo (com coordenadas no endereço)', log.insert.some((x) => x[0] === 'condo' && x[1].nome === 'Residencial Teste' && x[1].latitude === -7.3));
+  await pg.click('[data-aba=condominios]'); await pg.waitForSelector('#loc-c1');
+  const c1 = pg.locator('#loc-c1'); await c1.locator('summary').click();
+  await c1.locator('.lLink').fill('https://www.google.com/maps/place/Mar+Azul/@-7.2001,-34.9002,17z');
+  chk('lê coordenadas do link longo do Google Maps', /-7.2001, -34.9002/.test(await c1.locator('.lMsg').textContent()));
+  await pg.screenshot({ path: '/tmp/ghtest/3-local.png', fullPage: false });
+  await c1.locator('.lSalvar').click(); await pg.waitForTimeout(500);
+  log.update.push(['c2-dummy', {}]);
+  await c2.locator('.lSalvar').click(); await pg.waitForTimeout(500);
+  chk('salva localização do link', log.update.some((x) => x[1].latitude === -7.2001 && /c1/.test(x[0])));
   await pg.click('[data-aba=documentos]');
   await pg.setInputFiles('#doc-c1-convencao input[type=file]', '/tmp/ghtest/conv.pdf');
   await pg.waitForSelector('#doc-c1-convencao .dOk', { timeout: 20000 });

@@ -5,8 +5,10 @@ import { createClient } from '@supabase/supabase-js';
 import { lerPdf, dividirEmTrechos, pareceEscaneado, TIPOS_DOC } from './docs-lib.js';
 import { abaColaboradores, abaRegistros, abaAvisos, abaDesvios, abaRegras } from './ponto-admin.js';
 import { abaLeitura } from './leitura-admin.js';
+import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
+export { coordenadasDe };
 
-let sb, raiz, opts, aba = 'registros';
+let sb, raiz, opts, aba = 'registros', novoCondo = null;
 const ABAS = {
   registros: ['⏱️ Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
   desvios: ['📊 Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
@@ -22,14 +24,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const dataBR = (iso) => new Date(iso).toLocaleDateString('pt-BR');
 const SEM_TABELAS = 'O banco ainda não tem as tabelas das convenções. Rode o arquivo supabase-pops.sql no Supabase (SQL Editor) uma vez.';
 
-export function coordenadasDe(texto) {
-  const t = decodeURIComponent(String(texto || ''));
-  const m = t.match(/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) || t.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/)
-    || t.match(/[?&](?:q|ll|query)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) || t.match(/^\s*(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)\s*$/);
-  if (!m) return null;
-  const lat = Number(m[1]), lng = Number(m[2]);
-  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
-}
 
 export function montar(el, o) {
   raiz = el; opts = o;
@@ -103,18 +97,26 @@ async function carregar() {
   alvo.innerHTML = (semTabelas ? `<div class="alert red"><b>Falta um passo no Supabase</b>${SEM_TABELAS}</div>` : '')
     + (minha === 'codigo' ? cartaoCodigo(k.data) : '')
     + (minha === 'documentos' ? [null, ...condos].map((x) => cartaoDocs(x, docs)).join('') : '')
-    + (minha === 'condominios' ? condos.map(cartaoLocal).join('') + `<section class="card"><div class="kicker">Novo condomínio</div><form id="dNovo" class="conv-f"><input id="dNovoNome" placeholder="Nome do condomínio" required><button class="ghost" type="submit">Cadastrar</button></form></section>` : '');
+    + (minha === 'condominios' ? condos.map(cartaoLocal).join('') + `<section class="card"><div class="kicker">Novo condomínio</div><form id="dNovo" class="dir-form" style="max-width:none"><label>Nome do condomínio<input id="dNovoNome" placeholder="Ex.: Residencial Jardins" required></label><label>Endereço (opcional, ajuda a achar no mapa)<input id="dNovoEnd" placeholder="Ex.: Rua das Flores, 120, Manaíra, João Pessoa"></label><div><button class="primary" type="submit">Cadastrar condomínio</button></div><div id="dNovoMsg"></div></form><p class="muted" style="margin-bottom:0">Depois de cadastrar, marque a localização: não precisa estar no condomínio.</p></section>` : '');
   if (minha === 'codigo') return ligarCodigo();
   if (minha === 'documentos') {
     [null, ...condos].forEach((x) => (x ? ['convencao', 'regimento'] : ['regulamento']).forEach((t) => ligarEnvio(x, t, docs)));
     return;
   }
-  condos.forEach((x) => ligarLocal(x));
+  condos.forEach((x) => ligarLocal(alvo, sb, x, carregar));
+  if (novoCondo) { const el = alvo.querySelector(`#loc-${novoCondo}`); novoCondo = null; if (el) { el.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); const q = el.querySelector('.lBusca'); if (q.value) el.querySelector('.lBuscaF').requestSubmit(); } }
   alvo.querySelector('#dNovo').onsubmit = async (e) => {
     e.preventDefault();
+    const m = alvo.querySelector('#dNovoMsg');
     const nome = alvo.querySelector('#dNovoNome').value.trim(); if (!nome) return;
-    const { error } = await sb.from('condominios').insert({ nome });
-    if (error) return alert('Não consegui cadastrar: ' + error.message);
+    if (/https?:\/\/|www\./i.test(nome)) { m.innerHTML = '<div class="conv-erro">No campo Nome vai só o nome do condomínio. O link ou o endereço vão no campo de baixo, ou na localização depois de cadastrar.</div>'; return; }
+    const end = alvo.querySelector('#dNovoEnd').value.trim();
+    const linha = { nome };
+    const c = coordenadasDe(end);
+    if (c) Object.assign(linha, { latitude: c.lat, longitude: c.lng }); else if (end && !/https?:\/\//i.test(end)) linha.endereco = end;
+    const { data, error } = await sb.from('condominios').insert(linha).select('id').single();
+    if (error) { m.innerHTML = `<div class="conv-erro">Não consegui cadastrar: ${esc(error.message)}</div>`; return; }
+    novoCondo = data.id;
     carregar();
   };
 }
@@ -137,16 +139,6 @@ function ligarCodigo() {
   };
 }
 
-function cartaoLocal(condo) {
-  return `<section class="card"><div class="kicker">Condomínio</div><h3>${esc(condo.nome)}</h3>${`<div class="dLocal" id="loc-${condo.id}">
-      <div class="muted">${condo.latitude != null ? `📍 Localização cadastrada (${condo.latitude.toFixed(5)}, ${condo.longitude.toFixed(5)} · raio de ${condo.raio_m || 300} m)` : '⚠️ Sem localização: o app não reconhece este condomínio pelo GPS e ninguém consegue registrar ponto aqui.'}</div>
-      <details><summary class="dLink">${condo.latitude != null ? 'Alterar localização' : 'Cadastrar localização'}</summary>
-        <div class="conv-f"><input class="lLink" placeholder="Cole o link do Google Maps ou as coordenadas (ex.: -7.1195, -34.8450)"></div>
-        <div class="conv-f"><button class="ghost lGps" type="button">📍 Estou no condomínio: usar minha localização</button>
-        <label class="muted" style="display:flex;align-items:center;gap:6px">Raio <input class="lRaio" type="number" min="50" max="3000" step="50" value="${condo.raio_m || 300}" style="width:90px;min-width:0"> m</label>
-        <button class="primary lSalvar" type="button">Salvar localização</button></div><div class="lMsg muted"></div></details></div>`}</section>`;
-}
-
 function cartaoDocs(condo, docs) {
   const id = condo ? condo.id : 'aratan';
   const tipos = condo ? ['convencao', 'regimento'] : ['regulamento'];
@@ -155,33 +147,6 @@ function cartaoDocs(condo, docs) {
     ${tipos.map((t) => { const a = docs.find((d) => d.tipo === t && (condo ? d.condominio_id === condo.id : d.condominio_id == null));
       return `<div class="doc-linha" id="doc-${id}-${t}"><div><b>${TIPOS_DOC[t]}</b><div class="muted">${a ? `${esc(a.nome_arquivo)} · ${a.total_trechos} artigos · enviado em ${dataBR(a.enviado_em)}` : 'Ainda não enviado'}</div></div>
         <label class="ghost btnlink dEnviar">${a ? 'Substituir PDF' : 'Enviar PDF'}<input type="file" accept="application/pdf,.pdf" hidden></label><div class="dEstado"></div></div>`; }).join('')}</section>`;
-}
-
-function ligarLocal(condo) {
-  const box = raiz.querySelector(`#loc-${condo.id}`); if (!box) return;
-  const msg = box.querySelector('.lMsg'); let coord = null;
-  box.querySelector('.lLink').oninput = (e) => {
-    coord = coordenadasDe(e.target.value);
-    msg.textContent = !e.target.value ? '' : coord ? `Coordenadas: ${coord.lat}, ${coord.lng}` : 'Não achei as coordenadas nesse link. No Google Maps, toque e segure no condomínio e copie os números que aparecem (ex.: -7.1195, -34.8450).';
-  };
-  box.querySelector('.lGps').onclick = () => {
-    if (!navigator.geolocation) { msg.textContent = 'Este aparelho não informa a localização.'; return; }
-    msg.textContent = 'Buscando sua localização…';
-    navigator.geolocation.getCurrentPosition((p) => {
-      coord = { lat: Number(p.coords.latitude.toFixed(6)), lng: Number(p.coords.longitude.toFixed(6)) };
-      box.querySelector('.lLink').value = `${coord.lat}, ${coord.lng}`;
-      msg.textContent = `Localização capturada (precisão de ${Math.round(p.coords.accuracy)} m). Toque em Salvar.`;
-    }, () => { msg.textContent = 'Não consegui a localização. Permita o acesso no navegador ou cole o link do Google Maps.'; }, { enableHighAccuracy: true, timeout: 15000 });
-  };
-  box.querySelector('.lSalvar').onclick = async () => {
-    const raio = Math.max(50, Math.min(3000, Number(box.querySelector('.lRaio').value) || 300));
-    const upd = { raio_m: raio };
-    if (coord) Object.assign(upd, { latitude: coord.lat, longitude: coord.lng });
-    else if (condo.latitude == null) { msg.textContent = 'Cole o link do Google Maps ou use sua localização antes de salvar.'; return; }
-    const { error } = await sb.from('condominios').update(upd).eq('id', condo.id);
-    if (error) { msg.textContent = 'Erro ao salvar: ' + error.message; return; }
-    carregar();
-  };
 }
 
 function ligarEnvio(condo, tipo, docs) {
