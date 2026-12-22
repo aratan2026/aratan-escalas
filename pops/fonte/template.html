@@ -103,11 +103,37 @@ summary{cursor:pointer;font-weight:700;color:var(--navy)}
 footer{text-align:center;color:var(--grey);font-size:12px;padding:10px 14px 30px}
 footer i{color:var(--gold);display:block;font-size:13px;margin-bottom:4px}
 .hidden{display:none}
+.hdr-r{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.hdr-btn{background:transparent;color:#fff;border:1.5px solid var(--gold);border-radius:999px;padding:6px 12px;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;cursor:pointer;white-space:nowrap}
+.hdr-btn:hover{background:var(--gold);color:var(--navy)}
+.conv{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 12px;background:#FAFBFC}
+.conv.ok{border-color:var(--gold);background:var(--goldl)}
+.conv-t{font-weight:900;color:var(--navy);font-size:14px}.conv-s{font-size:14px;margin-top:2px}
+.conv-erro{color:var(--red);font-weight:700;font-size:14px;margin-top:6px}
+.conv-f{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.conv-f input,.conv-f select{flex:1;min-width:180px;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;background:#fff;color:var(--text)}
+.conv-sair{background:none;border:0;color:var(--grey);font:inherit;font-size:12px;text-decoration:underline;padding:6px 0 0;cursor:pointer}
+.doc-b{margin-top:10px}.doc-t{font-weight:900;color:var(--navy);margin-bottom:4px}
+.art{border-top:1px solid var(--line);padding:8px 0}.art summary{cursor:pointer;list-style:none}.art summary span{color:var(--grey);font-size:13px}
+.art-p{font-size:14px;color:var(--text);margin-top:2px}.art[open] .art-p{display:none}.art-t{white-space:pre-line;font-size:14px;margin-top:4px}
+.muted{color:var(--grey);font-size:13px}
+body.modo-dir main,body.modo-dir footer{display:none}
+#dir{max-width:860px;margin:0 auto;padding:18px 14px 40px}
+#dir .card{margin-top:14px}#dir h3{color:var(--navy);margin:2px 0 6px}
+.alert.green{background:#E7F5EC;color:#1E6B3A;border-left:5px solid #2E9B57}
+
+.dir-form{display:grid;gap:10px;max-width:420px}.dir-form label{display:grid;gap:4px;font-weight:700;font-size:14px;color:var(--navy)}
+.dir-form input{border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit}
+.dir-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.dir-user{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--grey)}
+.dir-user .ghost{padding:6px 12px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
+.doc-linha{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding:10px 0;margin-top:8px}.doc-linha .dEstado{grid-column:1/-1}
+.dEnviar{cursor:pointer;padding:9px 14px;font-size:14px}
+.dLink{cursor:pointer;color:var(--navy);font-weight:700;font-size:14px;margin-top:6px}
 @media (max-width:560px){h1{font-size:21px}.fields{grid-template-columns:1fr}.list-all{columns:1}.hero,.card{padding:16px}}
 </style>
 </head>
 <body>
-<header><div><div class="brand">ARATAN</div><div class="sub">Gerenciamento e Supervisão</div></div><div class="sub">Assistente de POPs</div></header>
+<header><div><div class="brand">ARATAN</div><div class="sub">Gerenciamento e Supervisão</div></div><div class="hdr-r"><div class="sub">Assistente de POPs</div><button class="hdr-btn" id="btnDir" type="button">🔒 Login da Diretoria</button></div></header>
+<section id="dir" class="hidden"></section>
 <main>
   <section class="hero">
     <img src="data:image/jpeg;base64,__LOGO__" alt="Aratan">
@@ -115,6 +141,7 @@ footer i{color:var(--gold);display:block;font-size:13px;margin-bottom:4px}
     <h1>Descreva o que você encontrou. Eu indico o POP.</h1>
     <div class="rule"></div>
     <p class="lead">Escreva como falaria com a Gerência: o que viu, onde (bloco, andar, referência) e se há risco.</p>
+    <div id="conv"></div>
     <textarea id="relato" placeholder="Ex.: Bloco 4, terceiro andar, encontrei uma rachadura próximo da coluna, perto do elevador."></textarea>
     <div class="row">
       <button class="primary" id="btn">Identificar o POP</button>
@@ -163,13 +190,13 @@ const has = (n, term) => (" " + n + " ").includes(" " + term);
 function pontuar(n){
   const res = {};
   for (const [code, grupos] of Object.entries(REGRAS)){
-    let score = 0; const hits = [];
+    let score = 0; const hits = []; const fortes = [];
     for (const [peso, termos] of grupos){
       for (const t of termos){
-        if (has(n, t) && !hits.some(h => h.includes(t.trim()))){ score += peso; hits.push(t.trim()); }
+        if (has(n, t) && !hits.some(h => h.includes(t.trim()))){ score += peso; hits.push(t.trim()); if (peso >= 2) fortes.push(t.trim()); }
       }
     }
-    res[code] = {score, hits};
+    res[code] = {score, hits, fortes};
   }
   return res;
 }
@@ -324,6 +351,7 @@ function render(){
     h += `<section class="card pop-main" id="pop"><span class="tag gold">POP indicado</span>${blocoPOP(p, r.sc[p.code].hits)}</section>`;
     if (r.compl.length) h += `<div class="card"><div class="kicker">Aplicar também</div><div class="mini">${r.compl.map(c => mini(c, r.extra[c] || ("Relacionado: " + r.sc[c].hits.join(", ")))).join("")}</div></div>`;
   }
+  if (r.principal && typeof convHtml === "function") h += convHtml(r, orig);
   h += `<div class="card"><div class="kicker">Registro pronto para enviar</div><h3 style="margin-top:4px">Copie e envie à Gerência ou ao grupo da operação</h3>
     <div class="fields"><div><label>Empreendimento</label><input id="emp" value="${esc(localStorage.getItem("ara_emp")||"")}" placeholder="Ex.: Residencial Jardins"></div>
     <div><label>Seu nome</label><input id="nome" value="${esc(localStorage.getItem("ara_nome")||"")}" placeholder="Ex.: João (Supervisor)"></div></div>
@@ -332,7 +360,7 @@ function render(){
   $("#out").innerHTML = h;
   const upd = () => { const t = registro(orig, r); $("#reg").textContent = t; $("#wpp").href = "https://wa.me/?text=" + encodeURIComponent(t); };
   upd();
-  for (const id of ["emp","nome"]) $("#"+id).addEventListener("input", e => { localStorage.setItem("ara_"+id, e.target.value); upd(); });
+  for (const id of ["emp","nome"]) $("#"+id).addEventListener("input", e => { localStorage.setItem("ara_"+id, e.target.value); if (id === "emp") localStorage.setItem("ara_emp_auto", "0"); upd(); });
   $("#copiar").onclick = async () => { try { await navigator.clipboard.writeText($("#reg").textContent); $("#copiar").textContent = "Copiado ✓"; } catch(e){ const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($("#reg")); s.removeAllRanges(); s.addRange(rg); $("#copiar").textContent = "Selecionado: use Ctrl+C"; } setTimeout(() => $("#copiar").textContent = "Copiar registro", 2500); };
   $("#out").firstElementChild.scrollIntoView({behavior:"smooth", block:"start"});
   window.__ultimoResultado = r;
@@ -365,6 +393,10 @@ if (SR){
 try { const q = new URLSearchParams(location.search).get("q") || new URLSearchParams(location.search).get("relato"); if (q){ $("#relato").value = q; render(); } } catch(e){}
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 if (typeof module !== "undefined") module.exports = {analisar, local, norm};
+</script>
+<script>
+__CONV__
+__DIR_LOADER__
 </script>
 <script>
 __JARVIS__

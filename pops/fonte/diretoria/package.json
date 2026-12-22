@@ -1,0 +1,10 @@
+{
+  "name": "aratan-pops-diretoria",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild painel.js --bundle --format=esm --minify --target=es2020 --outfile=../../diretoria.js && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs ../../pdf.worker.min.mjs"
+  },
+  "dependencies": { "@supabase/supabase-js": "^2.49.0", "pdfjs-dist": "^4.10.38" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}
