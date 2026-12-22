@@ -1,26 +1,27 @@
-// Telas do link: início (#), assistente de POPs (#pops), ponto (#ponto) e diretoria (#diretoria).
+// Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ponto (#ponto) e diretoria (#diretoria).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
-  const TITULOS = { inicio: "Início", pops: "Assistente de POPs", ponto: "Ponto", dir: "Acesso Diretoria" };
+  const TITULOS = { inicio: "Início", pops: "Assistente de POPs", leitura: "POP do dia", ponto: "Ponto", dir: "Acesso Diretoria" };
   let painel = null, atual = "";
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=__DIR_VER__"); painel.montar(box, { url: SB_URL, key: SB_KEY, voltar: () => { location.hash = ""; } }); }
+    try { painel = await import("./diretoria.js?v=__DIR_VER__"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {
     const h = location.hash.slice(1), q = new URLSearchParams(location.search);
-    const tela = h === "ponto" ? "ponto" : h === "diretoria" ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
+    const tela = h === "ponto" ? "ponto" : h === "leitura" ? "leitura" : h === "diretoria" ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
     if (tela === atual) return;
-    if (atual === "ponto") pontoParar();
+    if (atual === "ponto" || atual === "leitura") { pontoParar(); leituraParar(); }
     atual = tela;
-    document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + tela);
+    document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + (tela === "leitura" ? "ponto" : tela));
+    PONTO.destino = tela === "leitura" ? "leitura" : "ponto"; // as duas telas usam o mesmo login e a mesma área
     sub.textContent = TITULOS[tela]; btn.textContent = tela === "inicio" ? "🔒 Login da Diretoria" : "← Início";
     window.scrollTo(0, 0);
-    if (tela === "pops") convIniciar(); else if (tela === "ponto") pontoAbrir(); else if (tela === "dir") abrirDir();
+    if (tela === "pops") convIniciar(); else if (tela === "ponto" || tela === "leitura") pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
   };
   btn.onclick = () => { location.hash = atual === "inicio" ? "diretoria" : ""; if (atual !== "inicio" && !location.hash) rota(); };
   window.addEventListener("hashchange", rota);

@@ -2,7 +2,7 @@
 // Quem decide é o servidor (supabase-ponto.sql): área do condomínio, hora e vínculo com o posto.
 const PONTO_TIPOS = { entrada: "Entrada", almoco_saida: "Saída para o almoço", almoco_volta: "Volta do almoço", saida: "Saída" };
 const PONTO_ICONES = { entrada: "🟢", almoco_saida: "🍽️", almoco_volta: "↩️", saida: "🔴" };
-const PONTO = { token: localStorage.getItem("ara_ponto") || "", sit: null, vez: 0 };
+const PONTO = { token: localStorage.getItem("ara_ponto") || "", sit: null, vez: 0, destino: "ponto" };
 const pontoEl = () => document.getElementById("ponto");
 const pontoHora = iso => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 const pontoDia = iso => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit" });
@@ -20,6 +20,7 @@ function pontoParar(){ PONTO.vez++; }
 function pontoSessaoCaiu(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); pontoLogin("Seu acesso expirou. Entre de novo."); }
 
 async function pontoAbrir(){
+  if (PONTO.destino === "leitura") return leituraAbrir();
   pontoParar();
   if (!PONTO.token) return pontoLogin();
   pontoEl().innerHTML = `<section class="hero">Carregando seu ponto…</section>`;
@@ -33,12 +34,13 @@ async function pontoAbrir(){
 }
 
 function pontoLogin(msg){
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">Ponto do colaborador</div><h1>Entre para registrar seu ponto</h1><div class="rule"></div>
+  const ler = PONTO.destino === "leitura"; leituraParar();
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
     ${msg ? `<div class="alert amber" style="margin:0 0 12px">${esc(msg)}</div>` : ""}
     <form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
       <button class="primary" id="pEntrar" type="submit">Entrar</button></form>
-    <p class="muted">O usuário e a senha são criados pela diretoria. Esqueceu? Peça uma senha nova à Gerência.</p></section>`;
+    <p class="muted">${ler ? "É o mesmo usuário e senha do ponto. " : ""}O usuário e a senha são criados pela diretoria. Esqueceu? Peça uma senha nova à Gerência.</p></section>`;
   document.getElementById("pLogin").onsubmit = async ev => {
     ev.preventDefault();
     const b = document.getElementById("pEntrar"), u = document.getElementById("pUsu").value.trim(); b.disabled = true; b.textContent = "Entrando…";
@@ -55,13 +57,14 @@ function pontoTela(){
   const s = PONTO.sit, regs = s.registros, ult = regs[regs.length - 1];
   const botao = t => `<button type="button" class="${t === s.proximo ? "primary p-grande" : "ghost p-peq"}" data-ponto="${t}">${PONTO_ICONES[t]} ${t === s.proximo ? "Registrar: " : ""}${PONTO_TIPOS[t]}</button>`;
   const grupos = []; regs.forEach(r => { let g = grupos.find(x => x.j === r.jornada); if (!g) grupos.push(g = { j: r.jornada, r: [] }); g.r.push(r); });
-  pontoEl().innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Ponto · ${esc(s.condominio)}</div><h1>Olá, ${esc(s.nome.split(" ")[0])}</h1></div><button class="ghost p-peq" id="pSair" type="button">Sair</button></div><div class="rule"></div>
+  pontoEl().innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Ponto · ${esc(s.condominio)}</div><h1>Olá, ${esc(s.nome.split(" ")[0])}</h1></div><button class="ghost p-peq" id="pSair" type="button">Sair</button></div><div class="rule"></div><div id="pLeitura"></div>
       ${ult ? `<p class="lead">Último registro: <b>${PONTO_TIPOS[ult.tipo]}</b>, ${pontoDia(ult.momento)} às ${pontoHora(ult.momento)}.</p>` : `<p class="lead">Você ainda não tem registros.</p>`}
       ${botao(s.proximo)}
       <div class="p-outros"><span class="muted">Precisa registrar outra coisa?</span>${Object.keys(PONTO_TIPOS).filter(t => t !== s.proximo).map(botao).join("")}</div>
       <p class="muted">Esteja no posto e uniformizado. O app confere sua localização e registra a hora. Ligue a localização do celular e permita quando ele pedir.</p></section>
     <section class="card"><div class="kicker">Meus últimos 15 dias</div>${grupos.length ? grupos.reverse().map(g => `<div class="p-dia"><b>${pontoDia(g.r[0].momento)}</b><div>${g.r.map(r => `<span>${PONTO_TIPOS[r.tipo]} <b>${pontoHora(r.momento)}</b></span>`).join("")}</div></div>`).join("") : `<p class="muted">Seus registros vão aparecer aqui.</p>`}</section>
     <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento e o horário, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência.</p></details></section>`;
+  leituraAviso(document.getElementById("pLeitura"));
   pontoEl().querySelectorAll("[data-ponto]").forEach(b => b.onclick = () => pontoComecar(b.dataset.ponto));
   document.getElementById("pSair").onclick = () => { pontoRpc("ponto_sair", { p_token: PONTO.token }).catch(() => {}); PONTO.token = ""; localStorage.removeItem("ara_ponto"); pontoLogin(); };
 }
@@ -120,7 +123,7 @@ async function pontoEnviar(tipo, leituras){
     const r = await enviar(); if (vez !== PONTO.vez) return;
     if (r.erro === "sessao") return pontoSessaoCaiu();
     if (!r.ok) return pontoErro(r.mensagem, () => pontoComecar(tipo));
-    pontoEl().innerHTML = `<section class="hero" role="status"><div class="p-ok">✅</div><h1 style="text-align:center">${r.repetido ? "Já estava registrado" : "Ponto registrado"}</h1><p class="lead" style="text-align:center"><b>${PONTO_TIPOS[r.tipo]}</b> · ${pontoDia(r.momento)} às <b>${pontoHora(r.momento)}</b><br>Registro nº ${r.id}</p><button class="primary p-grande" id="pFim" type="button">Concluir</button></section>`;
-    document.getElementById("pFim").onclick = pontoAbrir;
+    pontoEl().innerHTML = `<section class="hero" role="status"><div class="p-ok">✅</div><h1 style="text-align:center">${r.repetido ? "Já estava registrado" : "Ponto registrado"}</h1><p class="lead" style="text-align:center"><b>${PONTO_TIPOS[r.tipo]}</b> · ${pontoDia(r.momento)} às <b>${pontoHora(r.momento)}</b><br>Registro nº ${r.id}</p><div id="pLeitura"></div><button class="primary p-grande" id="pFim" type="button">Concluir</button></section>`;
+    document.getElementById("pFim").onclick = pontoAbrir; leituraAviso(document.getElementById("pLeitura"));
   } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoEnviar(tipo, leituras)); }
 }

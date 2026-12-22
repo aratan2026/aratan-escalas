@@ -135,6 +135,19 @@ body.modo-inicio #inicio,body.modo-ponto #ponto,body.modo-dir #dir{display:block
 .rLocal{margin-top:12px}
 .aL{border-top:1px solid var(--line);padding:10px 0;font-size:15px}.aL .p-peq{margin-top:6px}
 @media (max-width:560px){.rM{grid-template-columns:repeat(2,1fr)}}
+.l-barra{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 12px}.l-barra i{display:block;height:100%;background:var(--gold)}
+.l-check{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;font-weight:700;color:var(--navy)}.l-check input{width:24px;height:24px;flex:none;margin:0}
+button:disabled{opacity:.5;cursor:not-allowed}
+.opcao.l-pend{border-color:#D99A00;background:var(--amberl)}.opcao.l-pend small{color:var(--amber);font-weight:700}
+a.primary{color:#fff;text-align:center}
+#compr{position:fixed;inset:0;overflow:auto;background:var(--light);z-index:50;padding:12px}.com-compr{overflow:hidden}
+.cp-acoes{display:flex;gap:8px;max-width:800px;margin:0 auto 10px;position:sticky;top:0}
+.cp{max-width:800px;margin:0 auto;background:#fff}.cp-faixa{background:var(--navy);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 18px;font-size:11px;letter-spacing:.06em;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cp-faixa b{font-size:16px}
+.cp-corpo{padding:18px}.cp-corpo>img{height:48px;margin-bottom:8px}.cp table{width:100%;border-collapse:collapse;font-size:14px}.cp th{text-align:left;color:var(--navy);width:32%;vertical-align:top}.cp th,.cp td{padding:6px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.cp blockquote{margin:16px 0;padding:12px 14px;border-left:4px solid var(--gold);background:var(--goldl);-webkit-print-color-adjust:exact;print-color-adjust:exact}.cp-cod{overflow-wrap:anywhere}
+.cp-ass{display:flex;gap:24px;margin:56px 0 10px}.cp-ass span{flex:1;border-top:1px solid var(--text);padding-top:4px;font-size:12px;text-align:center}.cp-slogan{color:var(--gold);font-style:italic;text-align:center;margin-top:24px}
+@media print{@page{size:A4;margin:12mm 12mm 16mm;@bottom-right{content:counter(page);font:10px Lato,sans-serif;color:#6F7B88}}
+body.com-compr{overflow:visible;background:#fff}body.com-compr>*:not(#compr){display:none!important}#compr{position:static;overflow:visible;padding:0;background:#fff}.cp-acoes{display:none}.cp{max-width:none}.cp-corpo{padding:14px 0 0}.cp-anexo{break-before:page}.cp li,.cp tr{break-inside:avoid}.cp h3{break-after:avoid}ol.steps li:before{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 #dir{max-width:860px;margin:0 auto;padding:18px 14px 40px}
 #dir .card{margin-top:14px}#dir h3{color:var(--navy);margin:2px 0 6px}
 .alert.green{background:#E7F5EC;color:#1E6B3A;border-left:5px solid #2E9B57}
@@ -154,6 +167,7 @@ body.modo-inicio #inicio,body.modo-ponto #ponto,body.modo-dir #dir{display:block
 <section id="inicio" class="tela"><div class="hero">
     <img src="data:image/jpeg;base64,__LOGO__" alt="Aratan"><div class="kicker">Bem-vindo</div><h1>O que você quer fazer?</h1><div class="rule"></div>
     <a class="opcao" href="#pops"><span class="op-i">📋</span><span><b>Assistente de POPs</b><small>Descreva uma ocorrência e veja o procedimento certo. Para Gerência e Supervisão.</small></span></a>
+    <a class="opcao" href="#leitura" id="opLeitura"><span class="op-i">📖</span><span><b>POP do dia</b><small>Leitura obrigatória: um procedimento por dia, com o seu ciente.</small></span></a>
     <a class="opcao" href="#ponto"><span class="op-i">⏱️</span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída no posto, com a sua localização.</small></span></a>
   </div></section>
 <section id="ponto" class="tela"></section>
