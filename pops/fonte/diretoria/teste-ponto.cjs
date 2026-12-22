@@ -55,6 +55,12 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
   await pg.waitForSelector('text=Sem internet', { timeout: 9000 }); offline = false; await pg.click('#pDeNovo'); await pg.waitForSelector('#pFim', { timeout: 9000 }); chk('sem internet avisa e registra na nova tentativa', sql('select count(*) from ponto_registros') === '2'); await pg.click('#pFim');
   for (const t of ['almoco_volta', 'saida']) { await pg.waitForSelector(`[data-ponto=${t}].p-grande`); await marcar(t); await pg.waitForSelector('#pFim', { timeout: 9000 }); await pg.click('#pFim'); }
   await pg.waitForSelector('[data-ponto=entrada].p-grande'); chk('quatro marcações na mesma jornada', sql('select count(*), count(distinct jornada) from ponto_registros') === '4|1'); await foto('p7-historico');
+  { const troca = async (a, n, n2 = n) => { await pg.fill('#pAtual', a); await pg.fill('#pNova', n); await pg.fill('#pNova2', n2); await pg.click('#pSalvar'); };
+    await pg.click('#pSenha'); await troca('segredo1', 'minhanova1', 'outra9999'); chk('senhas novas diferentes: avisa', /estão diferentes/.test(await pg.locator('#pSenMsg').textContent())); await foto('q9-senha');
+    await ctx.route('**/rpc/ponto_trocar_senha', (r) => r.fulfill({ status: 404, headers: H, json: { code: 'PGRST202', message: 'x' } })); await troca('segredo1', 'minhanova1'); await pg.waitForSelector('text=ainda está sendo ativada'); chk('banco sem a troca de senha: avisa', true); await ctx.unroute('**/rpc/ponto_trocar_senha');
+    await troca('errada', 'minhanova1'); await pg.waitForSelector('text=A senha atual não confere'); chk('senha atual errada: avisa', true);
+    await troca('segredo1', 'minhanova1'); await pg.waitForSelector('text=Senha trocada'); await pg.click('#pFim'); await pg.waitForSelector('#pSair'); chk('troca a senha e continua dentro', true);
+    await pg.click('#pSair'); await pg.fill('#pSen', 'segredo1'); await pg.click('#pEntrar'); await pg.waitForSelector('text=Usuário ou senha incorretos'); await pg.fill('#pSen', 'minhanova1'); await pg.click('#pEntrar'); await pg.waitForSelector('#pSair'); chk('só a senha nova entra', true); }
   // Jornada cadastrada pela diretoria: entrada daqui a 10 minutos
   const hm = (min) => new Date(Date.now() + min * 6e4).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
   sql("update ponto_registros set momento = momento - interval '3 days'");

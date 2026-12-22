@@ -51,6 +51,16 @@ update public.ponto_registros set momento = now() - interval '12 hours' where id
 set role anon; select 'N1 noite: jornada segue aberta', public.ponto_situacao(x)->>'proximo'='almoco_saida' from v where k='t';
 reset role; update public.ponto_registros set momento = now() - interval '21 hours' where id = (select max(id) from public.ponto_registros);
 set role anon; select 'N2 esqueceu a saída: volta a entrada', public.ponto_situacao(x)->>'proximo'='entrada' from v where k='t';
+-- troca da própria senha
+insert into v select 't2', public.ponto_entrar('roberto silva','abc123')->>'token';
+select 'P1 senha atual errada, curta, igual e token falso', public.ponto_trocar_senha(x,'errada','nova123')->>'mensagem' like '%atual não confere%', public.ponto_trocar_senha(x,'abc123','abc')->>'mensagem' like '%pelo menos 6%', public.ponto_trocar_senha(x,'abc123','abc123')->>'mensagem' like '%diferente%', public.ponto_trocar_senha('abc','abc123','nova123')->>'erro'='sessao', public.ponto_trocar_senha(null,null,null)->>'erro'='sessao' from v where k='t';
+select 'P2 troca', (public.ponto_trocar_senha(x,'abc123','nova123')->>'ok')::bool from v where k='t';
+select 'P3 este aparelho segue, o outro cai', (select (public.ponto_situacao(x)->>'ok')::bool from v where k='t'), (select public.ponto_situacao(x)->>'erro'='sessao' from v where k='t2');
+select 'P4 só a nova entra', (public.ponto_entrar('roberto silva','nova123')->>'ok')::bool, not (public.ponto_entrar('roberto silva','abc123')->>'ok')::bool, (public.ponto_entrar('roberto silva','nova123')->>'ok')::bool;
+select count(public.ponto_trocar_senha(x,'x'||g,'outra123')) from v, generate_series(1,8) g where k='t';
+select 'P5 bloqueia após 8 erros, mesmo com a senha certa', public.ponto_trocar_senha(x,'nova123','outra123')->>'mensagem' like 'Muitas%' from v where k='t';
+reset role; update public.ponto_colaboradores set bloqueado_ate = null; set role anon;
+select 'P6 passado o bloqueio, troca de novo', (public.ponto_trocar_senha(x,'nova123','abc123')->>'ok')::bool from v where k='t';
 -- bloqueio
 select count(public.ponto_entrar('ana','x'||g)) from generate_series(1,8) g;
 select 'B1 bloqueia após 8 erros', public.ponto_entrar('ana','abc123')->>'mensagem' like 'Muitas%';

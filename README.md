@@ -53,6 +53,7 @@ Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou
 - Tela do colaborador em `pops/fonte/ponto.js`; abas da diretoria em `pops/fonte/diretoria/ponto-admin.js` (`npm run build`, depois `build.py`).
 - Jornada por colaborador, tolerância e textos dos avisos (`ponto_regras`): fora do horário, o servidor só registra com o ciente e guarda o texto mostrado (`ponto_avisos`). A hora gravada é sempre a real. `ponto_dias` calcula a sequência de dias fora do horário.
 - Frase do dia abaixo do "Olá, fulano": lista em `pops/fonte/frases.js`, uma por dia, diferente para cada colaborador (`numero`), sem repetir até passar por todas. Frase com autor só entra com a fonte conferida. Teste: `node pops/fonte/testar-frases.js`.
+- O colaborador troca a própria senha na tela do ponto (`ponto_trocar_senha`): pede a atual e encerra os outros aparelhos.
 - Cargo (Colaborador, Supervisor ou Gerente) só identifica a pessoa; não muda acesso nem regra do ponto.
 - Testes: `sh teste-ponto.sh`; `sh teste-ponto.sh --so-criar && node teste-ponto.cjs`; `node teste-navegador.cjs` (em `pops/fonte/diretoria/`).
 
