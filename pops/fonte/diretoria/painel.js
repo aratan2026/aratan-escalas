@@ -3,8 +3,17 @@
 // Gera pops/diretoria.js com: npm run build (nesta pasta).
 import { createClient } from '@supabase/supabase-js';
 import { lerPdf, dividirEmTrechos, pareceEscaneado, TIPOS_DOC } from './docs-lib.js';
+import { abaColaboradores, abaRegistros, abaAvisos } from './ponto-admin.js';
 
-let sb, raiz, opts;
+let sb, raiz, opts, aba = 'registros';
+const ABAS = {
+  registros: ['⏱️ Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com a selfie e a localização.'],
+  colaboradores: ['👷 Colaboradores', 'Cadastre quem registra ponto: nome, usuário, senha e o condomínio onde trabalha.'],
+  avisos: ['⚠️ Avisos do ponto', 'Tentativas de registrar fora do posto e registros que merecem conferência, como sinais de GPS falso.'],
+  condominios: ['📍 Condomínios', 'Cadastre os condomínios e a localização. O ponto só é aceito dentro do raio definido aqui; quanto menor o raio, mais rígido.'],
+  documentos: ['📄 Convenções e regulamento', 'Envie a convenção e o regimento de cada condomínio. O PDF é lido uma vez e a equipe consulta os artigos sem custo.'],
+  codigo: ['🔑 Código da equipe', 'O código que supervisores e gerentes digitam no Assistente de POPs para ver as regras do condomínio.'],
+};
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dataBR = (iso) => new Date(iso).toLocaleDateString('pt-BR');
 const SEM_TABELAS = 'O banco ainda não tem as tabelas das convenções. Rode o arquivo supabase-pops.sql no Supabase (SQL Editor) uma vez.';
@@ -40,7 +49,7 @@ function telaLogin(msg = '') {
     <form id="dLogin" class="dir-form">
       <label>E-mail<input id="dEmail" type="email" autocomplete="username" required></label>
       <label>Senha<input id="dSenha" type="password" autocomplete="current-password" required></label>
-      <div class="row"><button class="primary" type="submit" id="dEntrar">Entrar</button><button class="ghost" type="button" id="dVoltar">Voltar ao assistente</button></div>
+      <div class="row"><button class="primary" type="submit" id="dEntrar">Entrar</button><button class="ghost" type="button" id="dVoltar">Voltar ao início</button></div>
     </form></section>`;
   raiz.querySelector('#dVoltar').onclick = opts.voltar;
   raiz.querySelector('#dLogin').onsubmit = async (e) => {
@@ -55,32 +64,45 @@ function telaLogin(msg = '') {
 async function telaPainel(email) {
   raiz.innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Gerência e Supervisão</div><h1>Acesso Diretoria</h1></div>
     <div class="dir-user"><span>${esc(email)}</span><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
-    <p class="lead">Aqui a diretoria cadastra a localização de cada condomínio e envia a convenção e o regimento. O PDF é lido uma vez, aqui mesmo, e os artigos ficam salvos: a equipe consulta sem custo.</p></section>
-    <div id="dConteudo"><div class="card">Carregando…</div></div>`;
+    <p class="lead" style="margin-bottom:0">Escolha uma aba. Cada uma cuida de um assunto.</p></section>
+    <div class="abas" role="tablist">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</div><p class="aba-exp" id="dExp"></p>
+    <div id="dConteudo"></div>`;
+  raiz.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; carregar(); }; });
   raiz.querySelector('#dSair').onclick = async () => { await sb.auth.signOut(); telaLogin(); };
   await carregar();
 }
 
 async function carregar() {
-  const alvo = raiz.querySelector('#dConteudo');
+  const minha = aba;
+  raiz.querySelectorAll('[data-aba]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === minha)));
+  raiz.querySelector('#dExp').textContent = ABAS[minha][1];
+  // Cada aba desenha no próprio elemento: uma resposta atrasada não sobrescreve a aba atual.
+  const alvo = document.createElement('div'); alvo.innerHTML = '<div class="card">Carregando…</div>';
+  raiz.querySelector('#dConteudo').replaceChildren(alvo);
+  if (minha === 'registros') return abaRegistros(alvo, sb);
+  if (minha === 'avisos') return abaAvisos(alvo, sb);
   const [c, d, k] = await Promise.all([
     sb.from('condominios').select('id, nome, endereco, ativo, latitude, longitude, raio_m').order('nome'),
     sb.from('documentos').select('*'),
     sb.rpc('pops_codigo_definido'),
   ]);
+  if (!alvo.isConnected) return;
   if (c.error && /latitude/.test(c.error.message)) { alvo.innerHTML = `<div class="alert red"><b>Falta um passo no Supabase</b>${SEM_TABELAS}</div>`; return; }
   if (c.error) { alvo.innerHTML = `<div class="alert red"><b>Erro ao carregar</b>${esc(c.error.message)}</div>`; return; }
   const semTabelas = !!d.error || !!k.error;
   const docs = d.data || [];
   const condos = (c.data || []).filter((x) => x.ativo);
+  if (minha === 'colaboradores') return abaColaboradores(alvo, sb, condos);
   alvo.innerHTML = (semTabelas ? `<div class="alert red"><b>Falta um passo no Supabase</b>${SEM_TABELAS}</div>` : '')
-    + cartaoCodigo(k.data)
-    + cartaoDocs(null, docs)
-    + condos.map((x) => cartaoDocs(x, docs)).join('')
-    + `<section class="card"><div class="kicker">Novo condomínio</div><form id="dNovo" class="conv-f"><input id="dNovoNome" placeholder="Nome do condomínio" required><button class="ghost" type="submit">Cadastrar</button></form></section>`;
-  ligarCodigo();
+    + (minha === 'codigo' ? cartaoCodigo(k.data) : '')
+    + (minha === 'documentos' ? [null, ...condos].map((x) => cartaoDocs(x, docs)).join('') : '')
+    + (minha === 'condominios' ? condos.map(cartaoLocal).join('') + `<section class="card"><div class="kicker">Novo condomínio</div><form id="dNovo" class="conv-f"><input id="dNovoNome" placeholder="Nome do condomínio" required><button class="ghost" type="submit">Cadastrar</button></form></section>` : '');
+  if (minha === 'codigo') return ligarCodigo();
+  if (minha === 'documentos') {
+    [null, ...condos].forEach((x) => (x ? ['convencao', 'regimento'] : ['regulamento']).forEach((t) => ligarEnvio(x, t, docs)));
+    return;
+  }
   condos.forEach((x) => ligarLocal(x));
-  [null, ...condos].forEach((x) => (x ? ['convencao', 'regimento'] : ['regulamento']).forEach((t) => ligarEnvio(x, t, docs)));
   alvo.querySelector('#dNovo').onsubmit = async (e) => {
     e.preventDefault();
     const nome = alvo.querySelector('#dNovoNome').value.trim(); if (!nome) return;
@@ -108,16 +130,20 @@ function ligarCodigo() {
   };
 }
 
-function cartaoDocs(condo, docs) {
-  const id = condo ? condo.id : 'aratan';
-  const tipos = condo ? ['convencao', 'regimento'] : ['regulamento'];
-  const local = condo ? `<div class="dLocal" id="loc-${id}">
-      <div class="muted">${condo.latitude != null ? `📍 Localização cadastrada (${condo.latitude.toFixed(5)}, ${condo.longitude.toFixed(5)} · raio de ${condo.raio_m || 300} m)` : '⚠️ Sem localização: o app não reconhece este condomínio pelo GPS.'}</div>
+function cartaoLocal(condo) {
+  return `<section class="card"><div class="kicker">Condomínio</div><h3>${esc(condo.nome)}</h3>${`<div class="dLocal" id="loc-${condo.id}">
+      <div class="muted">${condo.latitude != null ? `📍 Localização cadastrada (${condo.latitude.toFixed(5)}, ${condo.longitude.toFixed(5)} · raio de ${condo.raio_m || 300} m)` : '⚠️ Sem localização: o app não reconhece este condomínio pelo GPS e ninguém consegue registrar ponto aqui.'}</div>
       <details><summary class="dLink">${condo.latitude != null ? 'Alterar localização' : 'Cadastrar localização'}</summary>
         <div class="conv-f"><input class="lLink" placeholder="Cole o link do Google Maps ou as coordenadas (ex.: -7.1195, -34.8450)"></div>
         <div class="conv-f"><button class="ghost lGps" type="button">📍 Estou no condomínio: usar minha localização</button>
         <label class="muted" style="display:flex;align-items:center;gap:6px">Raio <input class="lRaio" type="number" min="50" max="3000" step="50" value="${condo.raio_m || 300}" style="width:90px;min-width:0"> m</label>
-        <button class="primary lSalvar" type="button">Salvar localização</button></div><div class="lMsg muted"></div></details></div>` : '<div class="muted">Vale para todos os condomínios. Aparece junto do POP nas consultas.</div>';
+        <button class="primary lSalvar" type="button">Salvar localização</button></div><div class="lMsg muted"></div></details></div>`}</section>`;
+}
+
+function cartaoDocs(condo, docs) {
+  const id = condo ? condo.id : 'aratan';
+  const tipos = condo ? ['convencao', 'regimento'] : ['regulamento'];
+  const local = condo ? '' : '<div class="muted">Vale para todos os condomínios. Aparece junto do POP nas consultas.</div>';
   return `<section class="card"><div class="kicker">${condo ? 'Condomínio' : 'ARATAN'}</div><h3>${esc(condo ? condo.nome : 'Regulamento Interno da ARATAN')}</h3>${local}
     ${tipos.map((t) => { const a = docs.find((d) => d.tipo === t && (condo ? d.condominio_id === condo.id : d.condominio_id == null));
       return `<div class="doc-linha" id="doc-${id}-${t}"><div><b>${TIPOS_DOC[t]}</b><div class="muted">${a ? `${esc(a.nome_arquivo)} · ${a.total_trechos} artigos · enviado em ${dataBR(a.enviado_em)}` : 'Ainda não enviado'}</div></div>

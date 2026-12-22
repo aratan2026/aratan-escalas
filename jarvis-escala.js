@@ -63,12 +63,12 @@
     if (cmd && cmd.tipo === 'sair') return { fala: 'Para sair, volte ao início e toque em Sair.' };
     if (cmd && cmd.tipo === 'navegar') {
       if (cmd.destino.id === 'escala') return { fala: 'Você já está no Gerador de Escalas. Diga "ajuda" para ouvir os comandos.' };
-      if (cmd.destino.id === 'pops') return { fala: 'Abrindo o Assistente de POPs.', depois: function () { location.href = ROTA_POPS; } };
+      if (cmd.destino.id === 'pops') return { fala: 'Abrindo o Assistente de POPs.', depois: function () { location.href = ROTA_POPS + '#pops'; } };
       if (ROTA_INICIO) return { fala: 'Voltando para a tela inicial.', depois: function () { location.href = cmd.destino.id === 'inicio' ? ROTA_INICIO : cmd.destino.rota; } };
       return { fala: 'Aqui eu só abro os POPs. Diga "abrir POPs".' };
     }
     if (cmd && cmd.tipo === 'ocorrencia') {
-      return { fala: 'Vou abrir o Assistente de POPs com essa ocorrência.', depois: function () { location.href = ROTA_POPS + '?relato=' + encodeURIComponent(cmd.relato); } };
+      return { fala: 'Vou abrir o Assistente de POPs com essa ocorrência.', depois: function () { location.href = ROTA_POPS + '?relato=' + encodeURIComponent(cmd.relato) + '#pops'; } };
     }
 
     // Tipo de escala

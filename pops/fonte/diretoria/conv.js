@@ -127,4 +127,3 @@ function convHtml(r, orig){
   const onde = CONV.condo ? esc(CONV.condo.nome) : "Regulamento ARATAN";
   return `<section class="card"><div class="kicker">O que dizem os documentos · ${onde}</div>${blocos || `<p class="muted">Não achei artigo que trate desse assunto nos documentos enviados. Siga o POP e, na dúvida, consulte a Gerência.</p>`}<p class="muted" style="margin-bottom:0">Artigos encontrados por palavras do relato. Toque para ler o texto completo.</p></section>`;
 }
-convIniciar();
