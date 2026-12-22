@@ -73,7 +73,8 @@ alter table public.ponto_colaboradores add column if not exists j_entrada time, 
   add column if not exists cargo text not null default 'colaborador' check (cargo in ('colaborador','supervisor','gerente'));
 
 -- Retrato do momento do registro: se a jornada mudar depois, o que foi gravado não muda. "momento" é sempre a hora real.
-alter table public.ponto_registros add column if not exists previsto time, add column if not exists desvio_min int, add column if not exists situacao text;
+alter table public.ponto_registros add column if not exists previsto time, add column if not exists desvio_min int, add column if not exists situacao text,
+  add column if not exists cargo text;   -- vazio nos registros feitos antes de existir o cargo
 
 create table if not exists public.ponto_regras (
   id int primary key default 1 check (id = 1),
@@ -318,8 +319,8 @@ begin
   v_al := public.ponto_sinais_gps(v_id, p_lat, p_lng, p_precisao, p_leituras);
   if v_ant.aparelho <> v_ap then v_al := v_al || 'aparelho_diferente'::text; end if;
   if p_tipo <> 'entrada' then v_jornada := public.ponto_jornada_aberta(v_id); end if;
-  insert into public.ponto_registros (jornada, colaborador_id, condominio_id, tipo, latitude, longitude, precisao_m, distancia_m, aparelho, alertas, previsto, desvio_min, situacao)
-  values (coalesce(v_jornada, 0), v_id, (v_loc->>'condominio_id')::uuid, p_tipo, p_lat, p_lng, round(p_precisao), (v_loc->>'distancia')::int, v_ap, v_al, (v_dv->>'previsto')::time, (v_dv->>'minutos')::int, v_dv->>'situacao')
+  insert into public.ponto_registros (jornada, colaborador_id, condominio_id, tipo, latitude, longitude, precisao_m, distancia_m, aparelho, alertas, previsto, desvio_min, situacao, cargo)
+  values (coalesce(v_jornada, 0), v_id, (v_loc->>'condominio_id')::uuid, p_tipo, p_lat, p_lng, round(p_precisao), (v_loc->>'distancia')::int, v_ap, v_al, (v_dv->>'previsto')::time, (v_dv->>'minutos')::int, v_dv->>'situacao', (select cargo from public.ponto_colaboradores where id = v_id))
   returning id into v_reg;
   if v_jornada is null then update public.ponto_registros set jornada = id where id = v_reg; end if;
   if v_aviso is not null then update public.ponto_avisos set registro_id = v_reg, ciente_em = now(), motivo = left(trim(coalesce(p_ciente->>'motivo', '')), 300) where id = v_aviso; end if;
@@ -438,13 +439,13 @@ begin
     'recorrencia', coalesce((select jsonb_agg(jsonb_build_object('colaborador_id', x.colaborador_id, 'nome', c.nome, 'cargo', c.cargo, 'seguidos', x.seguidos, 'fora', x.fora, 'dias', x.dias) order by x.seguidos desc, x.fora desc, c.nome)
       from (select d.colaborador_id, (array_agg(d.seguidos order by d.dia desc))[1] seguidos, count(*) filter (where d.fora and d.dia between p_de and p_ate) fora, count(*) filter (where d.dia between p_de and p_ate) dias
         from public.ponto_dias(p_colaborador) d group by 1) x join public.ponto_colaboradores c on c.id = x.colaborador_id where x.dias > 0 and c.excluido_em is null), '[]'::jsonb),
-    'registros', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'jornada', r.jornada, 'colaborador_id', r.colaborador_id, 'colaborador', c.nome, 'cargo', c.cargo, 'condominio', co.nome, 'tipo', r.tipo, 'momento', r.momento,
+    'registros', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'jornada', r.jornada, 'colaborador_id', r.colaborador_id, 'colaborador', c.nome, 'cargo', r.cargo, 'condominio', co.nome, 'tipo', r.tipo, 'momento', r.momento,
         'latitude', r.latitude, 'longitude', r.longitude, 'precisao', r.precisao_m, 'distancia', r.distancia_m, 'alertas', r.alertas,
         'previsto', to_char(r.previsto, 'HH24:MI'), 'desvio', r.desvio_min, 'situacao', r.situacao, 'aviso', a.texto, 'ciente_em', a.ciente_em, 'motivo', a.motivo) order by r.id)
       from public.ponto_registros r join public.ponto_registros j on j.id = r.jornada join public.ponto_colaboradores c on c.id = r.colaborador_id join public.condominios co on co.id = r.condominio_id
       left join public.ponto_avisos a on a.registro_id = r.id
       where j.momento >= v_de and j.momento < v_ate and (p_colaborador is null or r.colaborador_id = p_colaborador)), '[]'::jsonb),
-    'recusas', coalesce((select jsonb_agg(jsonb_build_object('colaborador', c.nome, 'cargo', c.cargo, 'condominio', co.nome, 'tipo', x.tipo, 'momento', x.momento, 'motivo', x.motivo, 'distancia', x.distancia_m, 'precisao', x.precisao_m) order by x.id desc)
+    'recusas', coalesce((select jsonb_agg(jsonb_build_object('colaborador', c.nome, 'condominio', co.nome, 'tipo', x.tipo, 'momento', x.momento, 'motivo', x.motivo, 'distancia', x.distancia_m, 'precisao', x.precisao_m) order by x.id desc)
       from public.ponto_recusas x join public.ponto_colaboradores c on c.id = x.colaborador_id join public.condominios co on co.id = x.condominio_id
       where x.momento >= v_de and x.momento < v_ate and (p_colaborador is null or x.colaborador_id = p_colaborador)), '[]'::jsonb));
 end $$;
