@@ -52,3 +52,12 @@ Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou
 - Um site não detecta com certeza GPS falso; os sinais suspeitos aparecem na aba **Avisos do ponto**.
 - Tela do colaborador em `pops/fonte/ponto.js`; abas da diretoria em `pops/fonte/diretoria/ponto-admin.js` (`npm run build`, depois `build.py`).
 - Testes: `sh teste-ponto.sh`; `sh teste-ponto.sh --so-criar && node teste-ponto.cjs`; `node teste-navegador.cjs` (em `pops/fonte/diretoria/`).
+
+## POP do dia: leitura diária obrigatória (`pops/#leitura`)
+- Cada colaborador lê um POP por dia, com o mesmo login do ponto, e dá o ciente. O servidor escolhe o POP e não repete até a pessoa ler todos; depois começa outro ciclo.
+- Ordem: no primeiro ciclo, segurança primeiro (`ORDEM` em `leitura-admin.js`); depois, texto novo ou alterado e os lidos há mais tempo.
+- O lembrete aparece no início e no ponto, mas nunca impede de bater o ponto nem de consultar um POP numa ocorrência.
+- O ciente libera depois de rolar até o fim e de um tempo mínimo conferido no servidor. Fica gravado com a versão exata do texto e não pode ser alterado nem apagado pelo app.
+- Mudou `pops.json`? Gere e publique; a diretoria libera a versão nova na aba **Leitura de POPs**.
+- Banco em `pops/fonte/diretoria/supabase-leitura.sql` (depois do `supabase-ponto.sql`); telas em `pops/fonte/leitura.js` e `pops/fonte/diretoria/leitura-admin.js`.
+- Testes: `sh teste-ponto.sh --so-criar && node teste-leitura.cjs`; SQL em `teste-leitura.sql`.

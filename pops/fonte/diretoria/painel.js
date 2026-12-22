@@ -4,12 +4,14 @@
 import { createClient } from '@supabase/supabase-js';
 import { lerPdf, dividirEmTrechos, pareceEscaneado, TIPOS_DOC } from './docs-lib.js';
 import { abaColaboradores, abaRegistros, abaAvisos } from './ponto-admin.js';
+import { abaLeitura } from './leitura-admin.js';
 
 let sb, raiz, opts, aba = 'registros';
 const ABAS = {
   registros: ['⏱️ Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com a localização de cada registro.'],
-  colaboradores: ['👷 Colaboradores', 'Cadastre quem registra ponto: nome, usuário, senha e o condomínio onde trabalha.'],
+  colaboradores: ['👷 Colaboradores', 'Cadastre a equipe: nome, usuário, senha e o condomínio onde trabalha. O mesmo login serve para o ponto e para a leitura de POPs.'],
   avisos: ['⚠️ Avisos do ponto', 'Tentativas de registrar fora do posto e registros que merecem conferência, como sinais de GPS falso.'],
+  leitura: ['📖 Leitura de POPs', 'Cada colaborador lê um POP por dia e dá o ciente. Veja quem leu, quem falta e abra os comprovantes.'],
   condominios: ['📍 Condomínios', 'Cadastre os condomínios e a localização. O ponto só é aceito dentro do raio definido aqui; quanto menor o raio, mais rígido.'],
   documentos: ['📄 Convenções e regulamento', 'Envie a convenção e o regimento de cada condomínio. O PDF é lido uma vez e a equipe consulta os artigos sem custo.'],
   codigo: ['🔑 Código da equipe', 'O código que supervisores e gerentes digitam no Assistente de POPs para ver as regras do condomínio.'],
@@ -81,6 +83,7 @@ async function carregar() {
   raiz.querySelector('#dConteudo').replaceChildren(alvo);
   if (minha === 'registros') return abaRegistros(alvo, sb);
   if (minha === 'avisos') return abaAvisos(alvo, sb);
+  if (minha === 'leitura') return abaLeitura(alvo, sb, opts);
   const [c, d, k] = await Promise.all([
     sb.from('condominios').select('id, nome, endereco, ativo, latitude, longitude, raio_m').order('nome'),
     sb.from('documentos').select('*'),
