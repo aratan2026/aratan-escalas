@@ -41,7 +41,7 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
   // Colaborador
   await pg.goto('http://localhost:8766/pops/'); await pg.click('.opcao[href="#ponto"]');
   await pg.fill('#pUsu', 'roberto'); await pg.fill('#pSen', 'errada'); await pg.click('#pEntrar'); await pg.waitForSelector('#ponto .alert'); chk('senha errada avisa', /incorretos/.test(await pg.locator('#ponto').textContent()));
-  await pg.fill('#pSen', 'segredo1'); await pg.click('#pEntrar'); await pg.waitForSelector('[data-ponto=entrada].p-grande'); chk('entra e sugere Entrada', true); chk('frase do dia abaixo do Olá', await pg.evaluate(() => document.querySelector('.p-frase blockquote').textContent === fraseDoDia(Date.now()).texto)); await foto('p3-ponto');
+  await pg.fill('#pSen', 'segredo1'); await pg.click('#pEntrar'); await pg.waitForSelector('[data-ponto=entrada].p-grande'); chk('entra e sugere Entrada', true); chk('frase do dia abaixo do Olá', await pg.evaluate(() => document.querySelector('.p-frase blockquote').textContent === fraseDoDia(Date.now(), PONTO.sit.numero).texto && PONTO.sit.numero > 0)); await foto('p3-ponto');
   await pg.click('[data-ponto=entrada]'); await pg.waitForSelector('#pDeNovo', { timeout: 9000 }); chk('fora do condomínio: bloqueia', /fora da área/.test(await pg.locator('#ponto').textContent()) && sql('select count(*) from ponto_registros') === '0'); await foto('p4-fora');
   await ctx.setGeolocation({ latitude: -7.11961, longitude: -34.845123, accuracy: 15 });
   await pg.click('#pDeNovo'); await pg.waitForSelector('text=não está confiável', { timeout: 9000 }); chk('GPS falso que "teleporta" é bloqueado', true);
