@@ -125,3 +125,5 @@ select 'C1 cargo gravado; sem informar fica colaborador', pg_temp.cargo('Gê')='
 select 'C2 alterar sem mandar cargo mantém', public.ponto_salvar_colaborador(x::uuid,'Gê','gerente1','','10000000-0000-0000-0000-000000000001',true) is not null and pg_temp.cargo('Gê')='gerente' from v where k='ger';
 \echo '--- C3 deve dar erro de cargo'
 select public.ponto_salvar_colaborador(null,'Xis','xis9','abc123','10000000-0000-0000-0000-000000000001',true,null,'diretor');
+reset role;
+select 'C4 cada colaborador tem um número só seu', count(*)=count(distinct numero) and min(numero)>0 from public.ponto_colaboradores;

@@ -1,4 +1,4 @@
-// Frase do dia, abaixo do "Olá, fulano". Uma por dia (horário de Brasília), igual para toda a equipe, sem repetir até passar por todas.
+// Frase do dia, abaixo do "Olá, fulano". Uma por dia (horário de Brasília), diferente para cada colaborador, sem repetir até passar por todas.
 // Com autor: só frases com a fonte conferida (obra ou discurso ao lado). As demais foram escritas para a ARATAN.
 const FRASES = [
   // Motivação
@@ -144,10 +144,13 @@ const FRASES = [
   ["As pessoas existem umas para as outras.", "Marco Aurélio"],                                                                         // Meditações, VIII.59
   ["Caminhante, não há caminho: o caminho se faz ao andar.", "Antonio Machado"],                                                        // Provérbios e cantares, XXIX
 ];
-// O início faz a lista estrear em 22/12/2026 com "Você é importante para a ARATAN". O salto alterna os temas de um dia para o outro. Ele não pode ter divisor comum com o total de frases (o teste confere).
-const FRASES_SALTO = 47, FRASES_INICIO = 60;
-function fraseDoDia(quando){
+// O salto alterna os temas de um dia para o outro. A distância separa os colaboradores: no mesmo dia cada um recebe uma frase,
+// e a que um lê hoje só chega ao próximo semanas depois. Nenhum dos dois pode ter divisor comum com o total de frases (o teste confere).
+const FRASES_SALTO = 47, FRASES_DISTANCIA = 52, FRASES_INICIO = 60;
+// Número da pessoa: vem do banco e nunca se repete. Em banco sem a coluna "numero", sai do nome (raramente dois nomes podem coincidir).
+const fraseNumero = s => s.numero || [...s.nome].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 1000003, 7);
+function fraseDoDia(quando, numero){
   const dia = Math.round(Date.parse(new Date(quando).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) + "T00:00:00Z") / 864e5);
-  const f = FRASES[(dia * FRASES_SALTO + FRASES_INICIO) % FRASES.length];
+  const f = FRASES[((dia + (numero || 0) * FRASES_DISTANCIA) * FRASES_SALTO + FRASES_INICIO) % FRASES.length];
   return Array.isArray(f) ? { texto: f[0], autor: f[1] } : { texto: f, autor: "" };
 }
