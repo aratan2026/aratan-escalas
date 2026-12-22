@@ -69,10 +69,10 @@ function pontoLembrete(){
 }
 
 function pontoTela(){
-  const s = PONTO.sit, regs = s.registros, ult = regs[regs.length - 1];
+  const s = PONTO.sit, frase = fraseDoDia(s.agora), regs = s.registros, ult = regs[regs.length - 1];
   const botao = t => `<button type="button" class="${t === s.proximo ? "primary p-grande" : "ghost p-peq"}" data-ponto="${t}">${PONTO_ICONES[t]} ${t === s.proximo ? "Registrar: " : ""}${PONTO_TIPOS[t]}</button>`;
   const grupos = []; regs.forEach(r => { let g = grupos.find(x => x.j === r.jornada); if (!g) grupos.push(g = { j: r.jornada, r: [] }); g.r.push(r); });
-  pontoEl().innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Ponto · ${esc(s.condominio)}</div><h1>Olá, ${esc(s.nome.split(" ")[0])}</h1></div><button class="ghost p-peq" id="pSair" type="button">Sair</button></div><div class="rule"></div><div id="pLeitura"></div>
+  pontoEl().innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Ponto · ${esc(s.condominio)}</div><h1>Olá, ${esc(s.nome.split(" ")[0])}</h1></div><button class="ghost p-peq" id="pSair" type="button">Sair</button></div><div class="rule"></div><figure class="p-frase"><blockquote>${esc(frase.texto)}</blockquote>${frase.autor ? `<figcaption>${esc(frase.autor)}</figcaption>` : ""}</figure><div id="pLeitura"></div>
       ${ult ? `<p class="lead">Último registro: <b>${PONTO_TIPOS[ult.tipo]}</b>, ${pontoDia(ult.momento)} às ${pontoHora(ult.momento)}.</p>` : `<p class="lead">Você ainda não tem registros.</p>`}
       ${s.jornada ? `<p class="muted">Sua jornada: ${["entrada", "almoco_saida", "almoco_volta", "saida"].filter(t => s.jornada[t]).map(t => `${PONTO_TIPOS[t].toLowerCase()} <b>${s.jornada[t]}</b>`).join(" · ")}</p>` : ""}
       <div id="pLembrete"></div>${botao(s.proximo)}

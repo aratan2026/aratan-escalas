@@ -119,3 +119,9 @@ select 'X4 usuário livre de novo', public.ponto_salvar_colaborador(null,'Bia No
 select 'X5 histórico continua', count(*)=2 from jsonb_array_elements(public.ponto_consultar(current_date-1,current_date+1)->'registros') r where r->>'colaborador'='Bia';
 \echo '--- esperado ERRO: excluído não pode ser alterado'
 select public.ponto_salvar_colaborador(x::uuid,'Bia','bia2','','10000000-0000-0000-0000-000000000001',true) from v where k='bia';
+insert into v select 'ger', public.ponto_salvar_colaborador(null,'Gê','gerente1','abc123','10000000-0000-0000-0000-000000000001',true,null,'gerente');
+create function pg_temp.cargo(p text) returns text language sql as $$ select e->>'cargo' from jsonb_array_elements(public.ponto_listar_colaboradores()) e where e->>'nome'=p $$;
+select 'C1 cargo gravado; sem informar fica colaborador', pg_temp.cargo('Gê')='gerente', pg_temp.cargo('Ana')='colaborador';
+select 'C2 alterar sem mandar cargo mantém', public.ponto_salvar_colaborador(x::uuid,'Gê','gerente1','','10000000-0000-0000-0000-000000000001',true) is not null and pg_temp.cargo('Gê')='gerente' from v where k='ger';
+\echo '--- C3 deve dar erro de cargo'
+select public.ponto_salvar_colaborador(null,'Xis','xis9','abc123','10000000-0000-0000-0000-000000000001',true,null,'diretor');
