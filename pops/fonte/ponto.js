@@ -109,10 +109,12 @@ function pontoLogin(msg){
   const ler = PONTO.destino !== "ponto", rk = PONTO.destino === "ranking"; leituraParar();
   pontoEl().innerHTML = `<section class="hero"><div class="kicker">${rk ? "Ranking" : ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${rk ? "Entre para ver o ranking" : ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
     ${msg ? `<div class="alert amber" style="margin:0 0 12px">${esc(msg)}</div>` : ""}
-    <form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
+    ${bioBotao("ponto")}<form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
-      <button class="primary" id="pEntrar" type="submit">Entrar</button></form>
+      <button class="${bioLocal("ponto") ? "ghost" : "primary"}" id="pEntrar" type="submit">Entrar</button></form>
     <p class="muted">${ler ? "É o mesmo usuário e senha do ponto. " : ""}O usuário e a senha são criados pela diretoria. Depois de entrar no ponto, você pode trocar a senha. Esqueceu? Peça uma nova à Gerência.</p></section>`;
+  const entrou = token => { PONTO.token = token; localStorage.setItem("ara_ponto", token); };
+  bioLigarBotao(pontoEl(), "ponto", r => { localStorage.setItem("ara_ponto_usu", bioLocal("ponto").usuario); entrou(r.token); pontoAbrir(); });
   document.getElementById("pLogin").onsubmit = async ev => {
     ev.preventDefault();
     const b = document.getElementById("pEntrar"), u = document.getElementById("pUsu").value.trim(); b.disabled = true; b.textContent = "Entrando…";
@@ -120,7 +122,9 @@ function pontoLogin(msg){
     try {
       const r = await pontoRpc("ponto_entrar", { p_usuario: u, p_senha: document.getElementById("pSen").value });
       if (!r.ok) return pontoLogin(r.mensagem);
-      PONTO.token = r.token; localStorage.setItem("ara_ponto", r.token); pontoAbrir();
+      entrou(r.token);
+      if (!bioTem("ponto", u)) pontoAtualizar().catch(() => {});   // o convite pode ficar aberto: o ponto já fica pronto para funcionar sem internet
+      pontoBio(u);
     } catch (e) { pontoLogin(e.message); }
   };
 }
@@ -160,13 +164,19 @@ function pontoTela(){
       <div class="p-outros"><span class="muted">Precisa registrar outra coisa?</span>${Object.keys(PONTO_TIPOS).filter(t => t !== s.proximo).map(botao).join("")}</div>
       <p class="muted">Esteja no posto e uniformizado. O app confere sua localização e registra a hora. Ligue a localização do celular e permita quando ele pedir.</p></section>
     <section class="card"><div class="kicker">Meus últimos 15 dias</div>${grupos.length ? grupos.reverse().map(g => `<div class="p-dia"><b>${pontoDia(g.r[0].momento)}</b><div>${g.r.map(r => `<span>${PONTO_TIPOS[r.tipo]} <b>${pontoHora(r.momento)}</b></span>`).join("")}</div></div>`).join("") : `<p class="muted">Seus registros vão aparecer aqui.</p>`}</section>
-    <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">${ic("chave")}Trocar minha senha</button></section>
+    <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">${ic("chave")}Trocar minha senha</button><button class="ghost" id="pBio" type="button" style="width:100%;margin-top:10px" hidden></button></section>
     <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento, o horário e, se for o caso, o aviso de horário com o seu ciente, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência. Se o celular estiver sem internet, o registro fica guardado nele e é enviado depois, com essa informação.</p></details></section>`;
   const vez = PONTO.vez, rel = setInterval(() => vez === PONTO.vez && document.getElementById("pLembrete") ? pontoLembrete() : clearInterval(rel), 15000); pontoLembrete(); relogioTique(); localConferir(true);
   leituraAviso(document.getElementById("pLeitura"));
   pontoEl().querySelectorAll("[data-ponto]").forEach(b => b.onclick = () => pontoComecar(b.dataset.ponto));
   document.getElementById("pSenha").onclick = pontoSenha;
+  bioAjuste(document.getElementById("pBio"), "ponto", () => PONTO.token, localStorage.getItem("ara_ponto_usu"), () => pontoBio("", true));
   document.getElementById("pSair").onclick = () => { pontoSair(); };
+}
+// Convite da biometria. Se a pessoa mudar de tela no meio, ele não atrapalha a tela nova.
+function pontoBio(usuario, forcar){
+  pontoParar(); const vez = PONTO.vez;
+  bioConvidar(pontoEl(), "ponto", PONTO.token, usuario, () => { if (vez === PONTO.vez) pontoAbrir(); }, forcar);
 }
 function pontoSair(certeza){
   if (navigator.onLine === false && !certeza) {
@@ -201,8 +211,9 @@ function pontoSenha(){
       if (vez !== PONTO.vez) return;
       if (r.erro === "sessao") return pontoSessaoCaiu();
       if (r.ok) {
-        pontoEl().innerHTML = `<section class="hero"><div class="alert green" role="status" style="margin:0"><b>Senha trocada</b>Use a senha nova a partir de agora. Se você estava com o app aberto em outro celular, ele vai pedir a senha nova.</div><div class="row"><button class="primary" id="pFim" type="button">Voltar ao ponto</button></div></section>`;
-        el("pFim").onclick = pontoAbrir; return;
+        const bio = bioTem("ponto", localStorage.getItem("ara_ponto_usu")); if (bio) bioEsquecer("ponto");   // senha nova desliga a biometria no servidor
+        pontoEl().innerHTML = `<section class="hero"><div class="alert green" role="status" style="margin:0"><b>Senha trocada</b>Use a senha nova a partir de agora. Se você estava com o app aberto em outro celular, ele vai pedir a senha nova.${bio ? " Por segurança, ative a biometria de novo no próximo passo." : ""}</div><div class="row"><button class="primary" id="pFim" type="button">${bio ? "Continuar" : "Voltar ao ponto"}</button></div></section>`;
+        el("pFim").onclick = bio ? () => pontoBio("", true) : pontoAbrir; return;
       }
       msg(r.mensagem);
     } catch (e) { if (vez !== PONTO.vez) return; msg(e.codigo === "PGRST202" ? "A troca de senha ainda está sendo ativada. Sua senha continua a mesma. Tente mais tarde." : e instanceof TypeError ? "Sem internet. Verifique a conexão e tente de novo." : e.message); }

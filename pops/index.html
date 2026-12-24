@@ -293,6 +293,14 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 .abas .ic{margin:0;font-size:17px;color:var(--gold)}
 .cEd{border-radius:12px}
 
+/* Entrada com a biometria */
+[hidden]{display:none!important}
+.bio{max-width:420px;margin:14px 0}.bio>.muted{text-align:center;margin:8px 0 0}.bio .ic,.bio-convite .primary .ic{color:var(--gold)}
+.bio-ou{display:flex;align-items:center;gap:12px;color:var(--grey);font-size:14px;margin-top:14px}.bio-ou:before,.bio-ou:after{content:"";flex:1;height:1px;background:var(--line)}
+.dir-top+.rule+.lead{margin-top:12px}
+.bio-convite h1,.bio-convite .lead{text-align:center}.bio-convite .ghost{width:100%;margin-top:10px}
+.bio-icone{width:84px;height:84px;margin:4px auto 16px;border-radius:26px;background:var(--navy);color:var(--gold);display:grid;place-items:center;font-size:42px}.bio-icone .ic{margin:0}
+
 /* Convite para instalar */
 .folha{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;max-width:480px;margin:auto;background:#fff;border-radius:26px;padding:20px;box-shadow:0 0 0 1px rgba(14,37,69,.08),0 24px 60px -12px rgba(14,37,69,.6);animation:sobe .35s cubic-bezier(.2,.9,.3,1)}
 @keyframes sobe{from{transform:translateY(40px);opacity:0}}
@@ -314,6 +322,7 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 <symbol id="i-pops" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="M12 11h4" /> <path d="M12 16h4" /> <path d="M8 11h.01" /> <path d="M8 16h.01" /></symbol>
 <symbol id="i-livro" viewBox="0 0 24 24"><path d="M12 7v14" /> <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></symbol>
 <symbol id="i-relogio" viewBox="0 0 24 24"><path d="M12 6v6l4 2" /> <circle cx="12" cy="12" r="10" /></symbol>
+<symbol id="i-digital" viewBox="0 0 24 24"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" /> <path d="M14 13.12c0 2.38 0 6.38-1 8.88" /> <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" /> <path d="M2 12a10 10 0 0 1 18-6" /> <path d="M2 16h.01" /> <path d="M21.8 16c.2-2 .131-5.354 0-6" /> <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" /> <path d="M8.65 22c.21-.66.45-1.32.57-2" /> <path d="M9 6.8a6 6 0 0 1 9 5.2v2" /></symbol>
 <symbol id="i-cadeado" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
 <symbol id="i-casa" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
 <symbol id="i-seta" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
@@ -864,7 +873,11 @@ function convPintarLogin(el){
   }
   el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do seu condomínio</div><div class="conv-s">Entre com o seu usuário e senha (os mesmos do ponto) para ver, junto do POP, os artigos da convenção e do regimento do seu condomínio e do Regulamento ARATAN. O POP aparece mesmo sem entrar.</div>
     ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
-    <form class="conv-f" id="convLogin"><input id="convUsu" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"><input id="convSen" type="password" placeholder="Senha" autocomplete="current-password"><button class="ghost" type="submit" id="convEntrar">Entrar</button></form></div>`;
+    ${bioBotao("ponto")}<form class="conv-f" id="convLogin"><input id="convUsu" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"><input id="convSen" type="password" placeholder="Senha" autocomplete="current-password"><button class="ghost" type="submit" id="convEntrar">Entrar</button></form></div>`;
+  bioLigarBotao(el, "ponto", r => {
+    localStorage.setItem("ara_ponto_usu", bioLocal("ponto").usuario); PONTO.token = r.token; localStorage.setItem("ara_ponto", r.token);
+    pontoAtualizar().catch(() => {}); return convIniciar();
+  });
   document.getElementById("convLogin").onsubmit = async ev => {
     ev.preventDefault();
     const u = document.getElementById("convUsu").value.trim(), s = document.getElementById("convSen").value;
@@ -1198,6 +1211,126 @@ async function filaEnviarAgora(){
 }
 // A página e o service worker podem tentar juntos: um espera o outro.
 const filaEnviar = () => navigator.locks ? navigator.locks.request(FILA_TAG, filaEnviarAgora) : filaEnviarAgora();
+// Entrada com a biometria do celular (WebAuthn), para o colaborador ("ponto") e a diretoria ("diretoria").
+// A primeira entrada é sempre com usuário e senha; depois a pessoa pode ativar. Sem biometria, nada muda na tela.
+// A digital e o rosto não saem do aparelho: quem confere a assinatura dele é a função "biometria" (diretoria/biometria/index.ts).
+const BIO_KEY = a => "ara_bio_" + a, BIO_NAO = a => "ara_bio_nao_" + a;
+const bioB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const bioBytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const bioChave = u => String(u || "").normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");   // como ponto_chave
+const bioIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let bioPronto = null;   // desafio buscado antes do toque: o iPhone recusa a biometria se houver muita espera depois dele
+
+// O que este aparelho tem ativado: { id, usuario, nome }.
+function bioLocal(area){ try { const b = JSON.parse(localStorage.getItem(BIO_KEY(area))); return b && b.id && window.PublicKeyCredential ? b : null; } catch (e) { return null; } }
+function bioEsquecer(area){ localStorage.removeItem(BIO_KEY(area)); }
+function bioTem(area, usuario){ const b = bioLocal(area); return !!b && (!usuario || bioChave(b.usuario) === bioChave(usuario)); }
+async function bioPode(){
+  try { return !!window.PublicKeyCredential && (bioIos || await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }   // no iPhone, fora do Safari, a resposta vem errada
+  catch (e) { return false; }
+}
+
+async function bioChamar(dados){
+  const corte = new AbortController(), t = setTimeout(() => corte.abort(), 15000);
+  try {
+    const r = await fetch(SB_URL + "/functions/v1/biometria", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados), signal: corte.signal });
+    if (!r.ok) throw new Error();
+    return await r.json();
+  } catch (e) { throw new Error("Não consegui conectar para usar a biometria. Verifique a internet e tente de novo."); }
+  finally { clearTimeout(t); }
+}
+function bioPreparar(chave, dados){
+  if (!bioPronto || bioPronto.chave !== chave || Date.now() - bioPronto.em > 4 * 6e4) {
+    const p = bioPronto = { chave, em: Date.now(), r: bioChamar(dados) };
+    p.r.catch(() => { if (bioPronto === p) bioPronto = null; });
+  }
+  return bioPronto.r;
+}
+function bioFalha(e, texto){ return new Error(["NotAllowedError", "AbortError", "InvalidStateError", "SecurityError", "NotSupportedError", "UnknownError", "ConstraintError", "NotReadableError"].includes(e.name) ? texto : e.message); }
+
+async function bioAtivar(area, acesso){
+  const o = await bioPreparar("ativar:" + area + acesso, { acao: "ativar", area, acesso }); bioPronto = null;
+  if (!o.ok) throw new Error("Seu acesso expirou. Entre de novo com a senha para ativar a biometria.");
+  let c;
+  try {
+    c = await navigator.credentials.create({ publicKey: { challenge: bioBytes(o.desafio), rp: { id: location.hostname, name: "ARATAN" }, user: { id: bioBytes(o.pessoa.id), name: o.pessoa.usuario, displayName: o.pessoa.nome },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], timeout: 60000, attestation: "none",
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged", requireResidentKey: false } } });
+  } catch (e) { throw bioFalha(e, "A biometria não foi ativada. Você pode tentar de novo ou continuar usando a senha."); }
+  const r = await bioChamar({ acao: "salvar", area, acesso, aparelho: bioIos ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "Computador",
+    resposta: { id: c.id, rawId: bioB64(c.rawId), type: c.type, clientExtensionResults: {}, response: { clientDataJSON: bioB64(c.response.clientDataJSON), attestationObject: bioB64(c.response.attestationObject) } } });
+  if (!r.ok) throw new Error("Não consegui ativar a biometria. Tente de novo ou continue usando a senha.");
+  localStorage.setItem(BIO_KEY(area), JSON.stringify({ id: c.id, usuario: r.usuario, nome: r.nome })); localStorage.removeItem(BIO_NAO(area));
+}
+
+// Devolve a resposta do servidor: { token } para o colaborador, { codigo } para a diretoria.
+async function bioEntrar(area){
+  const b = bioLocal(area), o = await bioPreparar("entrar:" + area, { acao: "desafio", area }); bioPronto = null;
+  let c;
+  try { c = await navigator.credentials.get({ publicKey: { challenge: bioBytes(o.desafio), rpId: location.hostname, userVerification: "required", timeout: 60000, allowCredentials: [{ type: "public-key", id: bioBytes(b.id), transports: ["internal"] }] } }); }
+  catch (e) { throw bioFalha(e, "Não consegui ler sua biometria. Tente de novo ou entre com a senha."); }
+  const r = await bioChamar({ acao: "entrar", area, resposta: { id: c.id, rawId: bioB64(c.rawId), type: c.type, clientExtensionResults: {}, response: { clientDataJSON: bioB64(c.response.clientDataJSON), authenticatorData: bioB64(c.response.authenticatorData), signature: bioB64(c.response.signature) } } });
+  if (r.ok) return r;
+  if (r.erro === "revogada") { bioEsquecer(area); throw Object.assign(new Error("A biometria deste celular foi desligada, porque a senha ou o cadastro mudou. Entre com a senha e ative de novo."), { revogada: true }); }
+  throw new Error("Não consegui confirmar sua biometria. Tente de novo ou entre com a senha.");
+}
+// Desliga neste aparelho. Se faltar internet, o aparelho esquece do mesmo jeito. "acesso" é uma função: o da diretoria se renova.
+async function bioDesligar(area, acesso){ const b = bioLocal(area); bioEsquecer(area); localStorage.setItem(BIO_NAO(area), Date.now()); if (b) try { await bioChamar({ acao: "desligar", area, acesso: await acesso(), id: b.id }); } catch (e) {} }
+
+// Botão da tela de login. Vazio quando a biometria não está ativada neste aparelho.
+function bioBotao(area){
+  const b = bioLocal(area); if (!b) return "";
+  return `<div class="bio"><button class="primary p-grande" id="bioEntrar" type="button">${ic("digital")}Entrar com a biometria</button><p class="muted">Como <b>${esc(b.nome)}</b></p><div id="bioMsg" role="alert"></div><div class="bio-ou"><span>ou use a senha</span></div></div>`;
+}
+function bioLigarBotao(raiz, area, entrou){
+  const bt = raiz.querySelector("#bioEntrar"); if (!bt) return;
+  if (navigator.onLine !== false) bioPreparar("entrar:" + area, { acao: "desafio", area }).catch(() => {});
+  bt.onclick = async () => {
+    const h = bt.innerHTML, msg = raiz.querySelector("#bioMsg"); bt.disabled = true; bt.textContent = "Confirmando…"; msg.innerHTML = "";
+    try { const r = await bioEntrar(area); if (bt.isConnected) await entrou(r); }
+    catch (e) {
+      if (!bt.isConnected) return;
+      const aviso = `<div class="alert amber" style="margin:10px 0 0">${esc(e.message)}</div>`;
+      if (e.revogada) { raiz.querySelector(".bio").innerHTML = aviso; return; }
+      bt.disabled = false; bt.innerHTML = h; msg.innerHTML = aviso;
+      bioPreparar("entrar:" + area, { acao: "desafio", area }).catch(() => {});
+    }
+  };
+}
+
+// Convite logo depois de entrar com a senha. "Agora não" silencia por 30 dias; o botão para ativar continua no app.
+async function bioConvidar(raiz, area, acesso, usuario, seguir, forcar){
+  if (!forcar && (bioTem(area, usuario) || Date.now() - (+localStorage.getItem(BIO_NAO(area)) || 0) < 30 * 864e5)) return seguir();
+  if (!(await bioPode())) return seguir();
+  const outra = bioLocal(area);
+  bioPreparar("ativar:" + area + acesso, { acao: "ativar", area, acesso }).catch(() => {});
+  raiz.innerHTML = `<section class="hero bio-convite"><div class="bio-icone">${ic("digital")}</div><h1>Entrar com a biometria</h1><p class="lead">Nas próximas vezes, use a digital ou o rosto, do mesmo jeito que você desbloqueia o celular. Não precisa digitar a senha.</p>
+    ${outra && !bioTem(area, usuario) ? `<div class="alert amber" style="margin:0 0 12px">Hoje a biometria deste celular entra como <strong>${esc(outra.nome)}</strong>. Se você ativar, ela passa a entrar com o seu acesso.</div>` : ""}
+    <div id="bioMsg" role="alert"></div>
+    <button class="primary p-grande" id="bioSim" type="button">${ic("digital")}Ativar a biometria</button><button class="ghost" id="bioNao" type="button">Agora não</button>
+    <p class="muted">Ative só no seu próprio celular: quem desbloqueia o aparelho consegue entrar. Sua digital e seu rosto ficam no celular e não são enviados à ARATAN. A senha continua valendo.</p></section>`;
+  window.scrollTo(0, 0);
+  const sim = raiz.querySelector("#bioSim"), msg = raiz.querySelector("#bioMsg");
+  raiz.querySelector("#bioNao").onclick = () => { localStorage.setItem(BIO_NAO(area), Date.now()); seguir(); };
+  sim.onclick = async () => {
+    const h = sim.innerHTML; sim.disabled = true; sim.textContent = "Ativando…"; msg.innerHTML = "";
+    try {
+      await bioAtivar(area, acesso); if (!sim.isConnected) return;
+      raiz.innerHTML = `<section class="hero" role="status">${pontoFeito}<h1 style="text-align:center">Biometria ativada</h1><p class="lead" style="text-align:center">Na próxima vez, toque em <b>Entrar com a biometria</b>.</p><button class="primary p-grande" id="bioFim" type="button">Continuar</button></section>`;
+      raiz.querySelector("#bioFim").onclick = seguir;
+    } catch (e) {
+      if (!sim.isConnected) return;
+      sim.disabled = false; sim.innerHTML = h; msg.innerHTML = `<div class="alert amber" style="margin:0 0 12px">${esc(e.message)}</div>`;
+      bioPreparar("ativar:" + area + acesso, { acao: "ativar", area, acesso }).catch(() => {});
+    }
+  };
+}
+// Botão de ligar e desligar dentro do app. Só aparece onde o aparelho tem biometria.
+async function bioAjuste(bt, area, acesso, usuario, abrir){
+  const ligada = bioTem(area, usuario); if (!ligada && !(await bioPode())) return;
+  bt.innerHTML = ic("digital") + (ligada ? "Desativar a biometria" : "Ativar a biometria"); bt.hidden = false;
+  bt.onclick = () => { if (!ligada) return abrir(); bioDesligar(area, acesso); bioAjuste(bt, area, acesso, usuario, abrir); };
+}
 // Localização ligada? Confere ao abrir o ponto e pede para ligar. A leitura daqui só serve para saber se funciona: não é guardada nem enviada.
 // O site não liga a localização sozinho: ele faz o pedido, e o celular mostra a janela dele. Se a pessoa já bloqueou, o celular não deixa pedir de novo, e a tela mostra o caminho.
 const localEstado = async () => { try { return (await navigator.permissions.query({ name: "geolocation" })).state; } catch (e) { return "prompt"; } };
@@ -1349,10 +1482,12 @@ function pontoLogin(msg){
   const ler = PONTO.destino !== "ponto", rk = PONTO.destino === "ranking"; leituraParar();
   pontoEl().innerHTML = `<section class="hero"><div class="kicker">${rk ? "Ranking" : ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${rk ? "Entre para ver o ranking" : ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
     ${msg ? `<div class="alert amber" style="margin:0 0 12px">${esc(msg)}</div>` : ""}
-    <form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
+    ${bioBotao("ponto")}<form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
-      <button class="primary" id="pEntrar" type="submit">Entrar</button></form>
+      <button class="${bioLocal("ponto") ? "ghost" : "primary"}" id="pEntrar" type="submit">Entrar</button></form>
     <p class="muted">${ler ? "É o mesmo usuário e senha do ponto. " : ""}O usuário e a senha são criados pela diretoria. Depois de entrar no ponto, você pode trocar a senha. Esqueceu? Peça uma nova à Gerência.</p></section>`;
+  const entrou = token => { PONTO.token = token; localStorage.setItem("ara_ponto", token); };
+  bioLigarBotao(pontoEl(), "ponto", r => { localStorage.setItem("ara_ponto_usu", bioLocal("ponto").usuario); entrou(r.token); pontoAbrir(); });
   document.getElementById("pLogin").onsubmit = async ev => {
     ev.preventDefault();
     const b = document.getElementById("pEntrar"), u = document.getElementById("pUsu").value.trim(); b.disabled = true; b.textContent = "Entrando…";
@@ -1360,7 +1495,9 @@ function pontoLogin(msg){
     try {
       const r = await pontoRpc("ponto_entrar", { p_usuario: u, p_senha: document.getElementById("pSen").value });
       if (!r.ok) return pontoLogin(r.mensagem);
-      PONTO.token = r.token; localStorage.setItem("ara_ponto", r.token); pontoAbrir();
+      entrou(r.token);
+      if (!bioTem("ponto", u)) pontoAtualizar().catch(() => {});   // o convite pode ficar aberto: o ponto já fica pronto para funcionar sem internet
+      pontoBio(u);
     } catch (e) { pontoLogin(e.message); }
   };
 }
@@ -1400,13 +1537,19 @@ function pontoTela(){
       <div class="p-outros"><span class="muted">Precisa registrar outra coisa?</span>${Object.keys(PONTO_TIPOS).filter(t => t !== s.proximo).map(botao).join("")}</div>
       <p class="muted">Esteja no posto e uniformizado. O app confere sua localização e registra a hora. Ligue a localização do celular e permita quando ele pedir.</p></section>
     <section class="card"><div class="kicker">Meus últimos 15 dias</div>${grupos.length ? grupos.reverse().map(g => `<div class="p-dia"><b>${pontoDia(g.r[0].momento)}</b><div>${g.r.map(r => `<span>${PONTO_TIPOS[r.tipo]} <b>${pontoHora(r.momento)}</b></span>`).join("")}</div></div>`).join("") : `<p class="muted">Seus registros vão aparecer aqui.</p>`}</section>
-    <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">${ic("chave")}Trocar minha senha</button></section>
+    <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">${ic("chave")}Trocar minha senha</button><button class="ghost" id="pBio" type="button" style="width:100%;margin-top:10px" hidden></button></section>
     <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento, o horário e, se for o caso, o aviso de horário com o seu ciente, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência. Se o celular estiver sem internet, o registro fica guardado nele e é enviado depois, com essa informação.</p></details></section>`;
   const vez = PONTO.vez, rel = setInterval(() => vez === PONTO.vez && document.getElementById("pLembrete") ? pontoLembrete() : clearInterval(rel), 15000); pontoLembrete(); relogioTique(); localConferir(true);
   leituraAviso(document.getElementById("pLeitura"));
   pontoEl().querySelectorAll("[data-ponto]").forEach(b => b.onclick = () => pontoComecar(b.dataset.ponto));
   document.getElementById("pSenha").onclick = pontoSenha;
+  bioAjuste(document.getElementById("pBio"), "ponto", () => PONTO.token, localStorage.getItem("ara_ponto_usu"), () => pontoBio("", true));
   document.getElementById("pSair").onclick = () => { pontoSair(); };
+}
+// Convite da biometria. Se a pessoa mudar de tela no meio, ele não atrapalha a tela nova.
+function pontoBio(usuario, forcar){
+  pontoParar(); const vez = PONTO.vez;
+  bioConvidar(pontoEl(), "ponto", PONTO.token, usuario, () => { if (vez === PONTO.vez) pontoAbrir(); }, forcar);
 }
 function pontoSair(certeza){
   if (navigator.onLine === false && !certeza) {
@@ -1441,8 +1584,9 @@ function pontoSenha(){
       if (vez !== PONTO.vez) return;
       if (r.erro === "sessao") return pontoSessaoCaiu();
       if (r.ok) {
-        pontoEl().innerHTML = `<section class="hero"><div class="alert green" role="status" style="margin:0"><b>Senha trocada</b>Use a senha nova a partir de agora. Se você estava com o app aberto em outro celular, ele vai pedir a senha nova.</div><div class="row"><button class="primary" id="pFim" type="button">Voltar ao ponto</button></div></section>`;
-        el("pFim").onclick = pontoAbrir; return;
+        const bio = bioTem("ponto", localStorage.getItem("ara_ponto_usu")); if (bio) bioEsquecer("ponto");   // senha nova desliga a biometria no servidor
+        pontoEl().innerHTML = `<section class="hero"><div class="alert green" role="status" style="margin:0"><b>Senha trocada</b>Use a senha nova a partir de agora. Se você estava com o app aberto em outro celular, ele vai pedir a senha nova.${bio ? " Por segurança, ative a biometria de novo no próximo passo." : ""}</div><div class="row"><button class="primary" id="pFim" type="button">${bio ? "Continuar" : "Voltar ao ponto"}</button></div></section>`;
+        el("pFim").onclick = bio ? () => pontoBio("", true) : pontoAbrir; return;
       }
       msg(r.mensagem);
     } catch (e) { if (vez !== PONTO.vez) return; msg(e.codigo === "PGRST202" ? "A troca de senha ainda está sendo ativada. Sua senha continua a mesma. Tente mais tarde." : e instanceof TypeError ? "Sem internet. Verifique a conexão e tente de novo." : e.message); }
@@ -1900,7 +2044,7 @@ function rankingTela(r, modo){
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=5b779911e4"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
+    try { painel = await import("./diretoria.js?v=a060d07363"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {

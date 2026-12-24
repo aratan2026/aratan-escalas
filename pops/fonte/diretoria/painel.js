@@ -1,5 +1,6 @@
 // Acesso Diretoria no link do GitHub: login (e-mail e senha da diretoria no Supabase),
 // código da equipe, localização dos condomínios e envio de convenções/regimentos.
+// bio*: funções de ../biometria.js, que já estão na página (entrada com a biometria).
 // Gera pops/diretoria.js com: npm run build (nesta pasta).
 import { createClient } from '@supabase/supabase-js';
 import { lerPdf, dividirEmTrechos, pareceEscaneado, TIPOS_DOC } from './docs-lib.js';
@@ -35,12 +36,14 @@ export function montar(el, o) {
   iniciar();
 }
 
-async function iniciar() {
+async function iniciar(comSenha) {
   const { data } = await sb.auth.getSession();
   if (!data.session) return telaLogin();
   const { data: adm, error } = await sb.rpc('is_admin');
   if (error || adm !== true) { await sb.auth.signOut(); return telaLogin('Este acesso é só da diretoria. Entre com um e-mail cadastrado como diretoria.'); }
-  telaPainel(data.session.user.email);
+  const { email } = data.session.user;
+  if (comSenha) return bioConvidar(raiz, 'diretoria', data.session.access_token, email, () => telaPainel(email));
+  telaPainel(email);
 }
 
 function telaLogin(msg = '') {
@@ -48,30 +51,38 @@ function telaLogin(msg = '') {
     <div class="kicker">Gerência e Supervisão</div><h1>Acesso Diretoria</h1><div class="rule"></div>
     <p class="lead">Entre com o e-mail e a senha da diretoria.</p>
     ${msg ? `<div class="alert red" style="margin:0 0 12px"><b>Não entrou</b>${esc(msg)}</div>` : ''}
-    <form id="dLogin" class="dir-form">
+    ${bioBotao('diretoria')}<form id="dLogin" class="dir-form">
       <label>E-mail<input id="dEmail" type="email" autocomplete="username" required></label>
       <label>Senha<input id="dSenha" type="password" autocomplete="current-password" required></label>
-      <div class="row"><button class="primary" type="submit" id="dEntrar">Entrar</button><button class="ghost" type="button" id="dVoltar">Voltar ao início</button></div>
+      <div class="row"><button class="${bioLocal('diretoria') ? 'ghost' : 'primary'}" type="submit" id="dEntrar">Entrar</button><button class="ghost" type="button" id="dVoltar">Voltar ao início</button></div>
     </form></section>`;
   raiz.querySelector('#dVoltar').onclick = opts.voltar;
+  bioLigarBotao(raiz, 'diretoria', async (r) => {
+    const { error } = await sb.auth.verifyOtp({ token_hash: r.codigo, type: 'email' });
+    if (error) throw new Error('Não consegui concluir a entrada. Tente de novo ou entre com a senha.');
+    return iniciar();
+  });
   raiz.querySelector('#dLogin').onsubmit = async (e) => {
     e.preventDefault();
     const b = raiz.querySelector('#dEntrar'); b.disabled = true; b.textContent = 'Entrando…';
     const { error } = await sb.auth.signInWithPassword({ email: raiz.querySelector('#dEmail').value.trim(), password: raiz.querySelector('#dSenha').value });
     if (error) return telaLogin(/invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message);
-    iniciar();
+    iniciar(true);
   };
 }
 
 async function telaPainel(email) {
   raiz.innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Gerência e Supervisão</div><h1>Acesso Diretoria</h1></div>
-    <div class="dir-user"><span>${esc(email)}</span><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
+    <div class="dir-user"><span>${esc(email)}</span><button class="ghost" id="dBio" type="button" hidden></button><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
     <p class="lead" style="margin-bottom:0">Escolha uma aba. Cada uma cuida de um assunto.</p></section>
     <div id="dSino"></div><div class="abas" role="tablist">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</div><p class="aba-exp" id="dExp"></p>
     <div id="dConteudo"></div>`;
   raiz.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; carregar(); }; });
   raiz.querySelector('#dSair').onclick = async () => { await desligar(sb); await sb.auth.signOut(); telaLogin(); };
   confirmar(sb).then(convidar);
+  // O acesso da diretoria se renova sozinho: pega o atual na hora de usar.
+  const acesso = async () => (await sb.auth.getSession()).data.session?.access_token;
+  bioAjuste(raiz.querySelector('#dBio'), 'diretoria', acesso, email, async () => { const a = await acesso(); if (!a) return telaLogin(); bioConvidar(raiz, 'diretoria', a, email, () => telaPainel(email), true); });
   // Com o login do colaborador ativo no banco (pops_minhas_regras), o código da equipe não é mais usado: some a aba.
   sb.rpc('pops_minhas_regras', { p_token: '' }).then(({ error }) => {
     if (error) return;
