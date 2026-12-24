@@ -38,7 +38,7 @@ const SEM_TABELAS = 'O banco ainda não tem as tabelas das convenções. Rode o 
 // aberto = quem já confirmou que é a pessoa nesta visita: trocar de área não pede a senha de novo.
 const AREAS = {
   operacional: { nome: 'Diretoria Operacional', icone: 'equipe', resumo: 'Colaboradores, ponto, POPs, condomínios e profissionais.', entrar: 'Entre com o e-mail e a senha da diretoria.' },
-  contabilidade: { nome: 'Diretoria Contabilidade', icone: 'grafico', resumo: 'Saldo, investimentos, lucro e prejuízo. Para sócios investidores e diretoria.', entrar: 'Entre com o seu e-mail e a sua senha. Quem é sócio usa o acesso que recebeu da diretoria.' },
+  contabilidade: { nome: 'Acesso Sócio Investidor', icone: 'grafico', resumo: 'Saldo, investimentos, lucro e prejuízo. Para sócios investidores e diretoria.', entrar: 'Entre com o seu e-mail e a sua senha. Quem é sócio usa o acesso que recebeu da diretoria.' },
 };
 let area = null, aberto = null;
 
@@ -89,7 +89,7 @@ function semRede(deNovo) {
 async function iniciarSocio(email) {
   const minha = area; travaDono(null);
   if (area === 'operacional') {
-    raiz.innerHTML = `<section class="hero"><div class="kicker">Diretoria Operacional</div><h1>Esta área é só da diretoria</h1><div class="rule"></div><p class="lead">Você entrou como <b>${esc(email)}</b>, um acesso de sócio investidor. O seu lugar é a Diretoria Contabilidade.</p><div class="row"><a class="primary btnlink" href="#diretoria-contabilidade">Ir para a Contabilidade</a><button class="ghost" id="dOutro" type="button">Entrar com outro e-mail</button></div></section>`;
+    raiz.innerHTML = `<section class="hero"><div class="kicker">Diretoria Operacional</div><h1>Esta área é só da diretoria</h1><div class="rule"></div><p class="lead">Você entrou como <b>${esc(email)}</b>, um acesso de sócio investidor. O seu lugar é o Acesso Sócio Investidor.</p><div class="row"><a class="primary btnlink" href="#diretoria-contabilidade">Ir para o meu acesso</a><button class="ghost" id="dOutro" type="button">Entrar com outro e-mail</button></div></section>`;
     raiz.querySelector('#dOutro').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); telaLogin(); }; return;
   }
   const { data: leitor, error } = await sb.rpc('fin_leitor'); if (area !== minha) return;
