@@ -10,8 +10,27 @@
   "background_color": "#0E2545",
   "theme_color": "#0E2545",
   "icons": [
-    { "src": "../assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "../assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "../assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "../assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "../assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://aratan2026.github.io/aratan-escalas/pops/manifest.webmanifest"
+    }
   ]
 }

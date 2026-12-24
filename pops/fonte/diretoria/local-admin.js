@@ -88,7 +88,7 @@ export async function buscarEndereco(q) {
 export function cartaoLocal(condo) {
   const tem = condo.latitude != null;
   return `<section class="card"><div class="kicker">Condomínio</div><h3>${esc(condo.nome)}</h3><div class="dLocal" id="loc-${condo.id}">
-      <div class="muted">${tem ? `📍 Localização cadastrada (${condo.latitude.toFixed(5)}, ${condo.longitude.toFixed(5)} · raio de ${condo.raio_m || 300} m)` : '⚠️ Sem localização: o app não reconhece este condomínio pelo GPS e ninguém consegue registrar ponto aqui.'}</div>
+      <div class="muted">${tem ? `${ic('local')}Localização cadastrada (${condo.latitude.toFixed(5)}, ${condo.longitude.toFixed(5)} · raio de ${condo.raio_m || 300} m)` : ic('alerta') + 'Sem localização: o app não reconhece este condomínio pelo GPS e ninguém consegue registrar ponto aqui.'}</div>
       <details${tem ? '' : ' open'}><summary class="dLink">${tem ? 'Alterar localização' : 'Cadastrar localização'}</summary>
         <div class="lPasso">1. Busque pelo nome do lugar ou pelo endereço</div>
         <form class="conv-f lBuscaF"><input class="lBusca" placeholder="Nome do lugar ou endereço, com a cidade (ex.: Brumar Inn, Angra dos Reis)" value="${esc(condo.endereco || '')}"><button class="ghost" type="submit">Buscar</button></form>
@@ -154,12 +154,12 @@ export function ligarLocal(raiz, sb, condo, aoSalvar) {
         abrirMapa();
         const a = achados[0];
         mapa.setView([a.lat, a.lng], /^(city|town|municipality|administrative|county|state)$/.test(a.tipo) ? 14 : 16);
-        res.innerHTML = `<div class="muted">Mais perto que achei de "${esc(aproximado)}":</div>` + achados.map((x, i) => `<button type="button" data-i="${i}">🔎 ${esc(x.nome)}</button>`).join('');
+        res.innerHTML = `<div class="muted">Mais perto que achei de "${esc(aproximado)}":</div>` + achados.map((x, i) => `<button type="button" data-i="${i}">${ic('busca')}${esc(x.nome)}</button>`).join('');
         res.querySelectorAll('button').forEach((b) => { b.onclick = () => { const x = achados[Number(b.dataset.i)]; mapa.setView([x.lat, x.lng], 16); dizer('Mapa levado para lá. <b>Toque no ponto exato do condomínio</b> e depois em Salvar localização.'); }; });
         dizer(`<span class="lAviso">Os mapas gratuitos não têm o nome "${esc(q.replace(aproximado, '').trim() || q)}" cadastrado.</span> Levei o mapa para <b>${esc(a.nome)}</b>. Aproxime e <b>toque no ponto exato do condomínio</b>, depois em Salvar localização.`);
         return;
       }
-      res.innerHTML = (origem ? `<div class="muted">${esc(origem)}</div>` : '') + achados.map((a, i) => `<button type="button" data-i="${i}">📍 ${esc(a.nome)}</button>`).join('');
+      res.innerHTML = (origem ? `<div class="muted">${esc(origem)}</div>` : '') + achados.map((a, i) => `<button type="button" data-i="${i}">${ic('local')}${esc(a.nome)}</button>`).join('');
       res.querySelectorAll('button').forEach((b) => { b.onclick = () => { const a = achados[Number(b.dataset.i)]; res.innerHTML = ''; abrirMapa(); definir(a, 'Lugar encontrado.'); }; });
       if (achados.length === 1) res.querySelector('button').click();
       else dizer('Escolha o lugar certo na lista.');

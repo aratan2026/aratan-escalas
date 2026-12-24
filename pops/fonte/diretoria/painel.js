@@ -10,15 +10,15 @@ export { coordenadasDe };
 
 let sb, raiz, opts, aba = 'registros', novoCondo = null;
 const ABAS = {
-  registros: ['⏱️ Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
-  desvios: ['📊 Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
-  colaboradores: ['👷 Colaboradores', 'Cadastre a equipe: nome, usuário, senha, condomínio e jornada de trabalho. O mesmo login serve para o ponto e para a leitura de POPs.'],
-  avisos: ['⚠️ Avisos do ponto', 'Tentativas de registrar fora do posto e registros que merecem conferência, como sinais de GPS falso.'],
-  regras: ['⚙️ Regras do horário', 'Defina a tolerância em minutos e o texto dos avisos que o colaborador lê quando bate ponto fora do horário.'],
-  leitura: ['📖 Leitura de POPs', 'Cada colaborador lê um POP por dia e dá o ciente. Veja quem leu, quem falta e abra os comprovantes.'],
-  condominios: ['📍 Condomínios', 'Cadastre os condomínios e a localização. O ponto só é aceito dentro do raio definido aqui; quanto menor o raio, mais rígido.'],
-  documentos: ['📄 Convenções e regulamento', 'Envie a convenção e o regimento de cada condomínio. O PDF é lido uma vez e cada colaborador, ao entrar com o seu login, vê os artigos do condomínio em que está cadastrado.'],
-  codigo: ['🔑 Código da equipe', 'O código que supervisores e gerentes digitam no Assistente de POPs para ver as regras do condomínio.'],
+  registros: [ic('relogio') + 'Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
+  desvios: [ic('grafico') + 'Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
+  colaboradores: [ic('equipe') + 'Colaboradores', 'Cadastre a equipe: nome, usuário, senha, condomínio e jornada de trabalho. O mesmo login serve para o ponto e para a leitura de POPs.'],
+  avisos: [ic('alerta') + 'Avisos do ponto', 'Tentativas de registrar fora do posto e registros que merecem conferência, como sinais de GPS falso.'],
+  regras: [ic('ajustes') + 'Regras do horário', 'Defina a tolerância em minutos e o texto dos avisos que o colaborador lê quando bate ponto fora do horário.'],
+  leitura: [ic('livro') + 'Leitura de POPs', 'Cada colaborador lê um POP por dia e dá o ciente. Veja quem leu, quem falta e abra os comprovantes.'],
+  condominios: [ic('local') + 'Condomínios', 'Cadastre os condomínios e a localização. O ponto só é aceito dentro do raio definido aqui; quanto menor o raio, mais rígido.'],
+  documentos: [ic('doc') + 'Convenções e regulamento', 'Envie a convenção e o regimento de cada condomínio. O PDF é lido uma vez e cada colaborador, ao entrar com o seu login, vê os artigos do condomínio em que está cadastrado.'],
+  codigo: [ic('chave') + 'Código da equipe', 'O código que supervisores e gerentes digitam no Assistente de POPs para ver as regras do condomínio.'],
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dataBR = (iso) => new Date(iso).toLocaleDateString('pt-BR');

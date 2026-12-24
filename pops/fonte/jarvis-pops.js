@@ -43,6 +43,7 @@
   function analisarTexto(t) { $('#relato').value = t; window.__ultimoResultado = null; render(); return window.__ultimoResultado; }
 
   J.montar({
+    base: innerWidth < 760 ? 88 : 16, // no celular, acima do menu de baixo
     saudacao: 'Olá! Descreva a ocorrência e eu indico o POP e leio os passos.',
     dicas: ['Morador embriagado no bloco B', 'Cheiro de gás no hall', 'Ler todos os passos', 'Abrir escalas', 'O que você faz?'],
     processar: function (texto, cmd) {
