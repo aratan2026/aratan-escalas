@@ -71,12 +71,12 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   const txt2 = await pg.locator('#out').textContent();
   chk('troca manual de condomínio (sem convenção: só regulamento)', !/Art\. 12/.test(txt2) && /Art\. 210/.test(txt2));
   // Diretoria
-  await pg.click('#btnDir'); await pg.waitForSelector('.opcao'); await pg.click('#btnDir'); await pg.waitForSelector('#dLogin');
+  await pg.click('#btnDir'); await pg.waitForSelector('.opcao'); await pg.click('#btnDir'); await pg.click('.opcao[href="#diretoria-operacional"]'); await pg.waitForSelector('#dLogin');
   chk('abre tela de login da diretoria', true);
   await pg.fill('#dEmail', 'diretoria@aratan.com'); await pg.fill('#dSenha', 'x'); await pg.click('#dEntrar');
   await pg.waitForSelector('.dir-login .alert'); chk('senha errada avisa', /incorretos/.test(await pg.locator('.dir-login .alert').textContent()));
   await pg.fill('#dEmail', 'diretoria@aratan.com'); await pg.fill('#dSenha', 'senha123'); await pg.click('#dEntrar');
-  await pg.waitForSelector('[data-aba]'); await pg.click('[data-aba=codigo]'); await pg.waitForSelector('#dCodigo'); chk('entra no painel', /Acesso Diretoria/.test(await pg.locator('#dir').textContent()));
+  await pg.waitForSelector('[data-aba]'); await pg.click('[data-aba=codigo]'); await pg.waitForSelector('#dCodigo'); chk('entra no painel', /Diretoria Operacional/.test(await pg.locator('#dir').textContent()));
   await pg.fill('#dCod', 'ARATAN-2027'); await pg.click('#dCodForm button'); await pg.waitForSelector('#dCodigo .alert.green');
   chk('define código da equipe', log.rpc.some((x) => x[0] === 'definir' && x[1] === 'ARATAN-2027'));
   await pg.click('[data-aba=condominios]');

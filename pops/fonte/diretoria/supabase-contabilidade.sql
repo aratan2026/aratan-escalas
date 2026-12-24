@@ -112,6 +112,9 @@ do $$ begin
   create policy admin_le on public.fin_acessos for select to authenticated using ((select public.is_admin()));
 exception when duplicate_object then null; end $$;
 do $$ begin
+  create policy socio_le_seu on public.fin_acessos for select to authenticated using (user_id = (select auth.uid()));   -- só a própria linha: a tela mostra "Seu investimento"
+exception when duplicate_object then null; end $$;
+do $$ begin
   create policy socio_le on public.fin_socios for select to authenticated using ((select public.fin_leitor()));
 exception when duplicate_object then null; end $$;
 do $$ begin
