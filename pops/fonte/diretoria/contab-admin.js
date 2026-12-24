@@ -89,11 +89,17 @@ async function pronto(aviso, sub, depois) {
 const aviso = (t, d) => `<div class="alert green"><b>${t}</b>${d}</div>`;
 
 // ---------- Painel (dashboard) ----------
-function seletorPeriodo() {
-  const ms = [...new Set([hojeISO().slice(0, 7), ...D.lanc.filter((l) => l.pago).map((l) => l.data.slice(0, 7))])].sort().reverse(), anos = [...new Set(ms.map((m) => m.slice(0, 4)))];
-  const op = (v, t) => `<option value="${v}"${E.periodo === v ? ' selected' : ''}>${t}</option>`;
-  return `<select class="ctPer" aria-label="Período">${op('', 'Desde o começo')}${anos.map((a) => op(a, `Ano de ${a}`)).join('')}${ms.map((m) => op(m, perTxt(m))).join('')}</select>`;
+// Um botão por mês, do mais novo ao primeiro lançamento, sem pular mês parado. Com mais de um ano, há também o botão do ano.
+function botoesMes() {
+  const pagos = D.lanc.filter((l) => l.pago).map((l) => l.data.slice(0, 7)).sort(), hoje = hojeISO().slice(0, 7), ms = [];
+  for (let m = [hoje, pagos[pagos.length - 1] || hoje].sort()[1], ini = pagos[0] || hoje; m >= ini;) { ms.push(m); const [a, b] = m.split('-').map(Number); m = b === 1 ? `${a - 1}-12` : `${a}-${String(b - 1).padStart(2, '0')}`; }
+  const anos = [...new Set(ms.map((m) => m.slice(0, 4)))], bt = (v, t) => `<button type="button" data-per="${v}" aria-pressed="${E.periodo === v}">${t}</button>`;
+  return `<div class="ctFil ctMeses" role="group" aria-label="Escolha o mês">${bt('', 'Total')}${ms.map((m, i) => (anos.length > 1 && (!i || ms[i - 1].slice(0, 4) !== m.slice(0, 4)) ? bt(m.slice(0, 4), `Ano ${m.slice(0, 4)}`) : '') + bt(m, mesCurto(m))).join('')}</div>`;
 }
+// Balancete: de quanto partiu, o que entrou, o que saiu e com quanto terminou.
+const NOME_BAL = (p) => (!p ? 'desde o começo' : p.length === 4 ? `de ${p}` : `de ${mesTxt(p)}`);
+const linhasBal = (r) => [['Saldo anterior', r.anterior, 'tot'], ...['aporte', 'receita', 'investimento', 'despesa', 'retirada'].filter((n) => r[n] || n === 'aporte' || n === 'receita' || n === 'investimento' || n === 'despesa').map((n) => [NAT[n].curto, NAT[n].sinal * r[n], n]), ['Saldo final', r.saldo, 'tot']];
+const balancete = (r) => `<dl class="ctBal">${linhasBal(r).map(([t, v, k]) => `<div${k === 'tot' ? ' class="ctBalT"' : ''}><dt>${k === 'tot' ? '' : cor(k)}${t}</dt><dd${v < 0 && k === 'tot' ? ' class="tVerm"' : ''}>${k === 'tot' || !v ? reais(v) : `${v > 0 ? '+' : '−'} ${reais(Math.abs(v))}`}</dd></div>`).join('')}</dl>`;
 const situacao = (v) => (v > 0 ? ['Positivo', 'tBom'] : v < 0 ? ['Negativo', 'tRuim'] : ['Zerado', '']);
 
 // A explicação em palavras, com os números do período.
@@ -162,13 +168,14 @@ function telaGeral(c) {
   const umPrev = (l) => `<div class="ctPrev"><a href="${url('item', l.id)}"><span class="ctLin"><b>${esc(l.descricao)}</b><b>${sinal(l)}</b></span>${l.natureza === 'aporte' ? `<span class="ctLin"><small>${esc(socio.get(l.socio_id) || '')}</small>${PEND}</span>` : ''}<small>${cor(l.natureza)}${nomeNat(l)} · ${l.data < hoje ? '<b class="tVerm">venceu em' : '<b>para'} ${dataBR(l.data)}</b></small></a>${D.leitor ? '' : `<button class="ghost p-peq" type="button" data-pagar="${l.id}">${NAT[l.natureza].sinal > 0 ? 'Marcar como recebido' : 'Marcar como pago'}</button>`}</div>`;
   const falta = prev.filter((l) => l.natureza === 'aporte' && !l.em_bens).reduce((t, l) => t + cent(l.valor), 0);
   const lucro = r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', eu = D.eu && porSocio(D.lanc, D.socios).find((s) => s.id === D.eu.id), ult = D.lanc.filter((l) => l.pago && l.data.startsWith(E.periodo)).slice(0, 5);
-  c.innerHTML = `${X.padrao ? `<a class="instalar ctPadrao" href="${url('conta')}">${ic('chave')}<span><b>Troque a sua senha</b><small>Você ainda usa a senha padrão. Crie uma só sua.</small></span></a>` : ''}<section class="ctSaldo"><div class="ctTopo"><span>${E.periodo ? `Saldo no fim de ${E.periodo.length === 4 ? E.periodo : mesTxt(E.periodo)}` : 'Saldo em caixa hoje'}</span>${seletorPeriodo()}</div>
+  c.innerHTML = `${X.padrao ? `<a class="instalar ctPadrao" href="${url('conta')}">${ic('chave')}<span><b>Troque a sua senha</b><small>Você ainda usa a senha padrão. Crie uma só sua.</small></span></a>` : ''}${botoesMes()}<section class="ctSaldo"><div class="ctTopo"><span>${E.periodo ? `Saldo no fim de ${E.periodo.length === 4 ? E.periodo : mesTxt(E.periodo)}` : 'Saldo em caixa hoje'}</span></div>
       <strong>${reais(r.saldo)}</strong><span class="tag ${cls}">${sit}</span>
       ${r.saldo < 0 ? '<p>Foi gasto mais do que entrou até aqui. Alguém pagou do próprio bolso, ou falta lançar uma entrada.</p>' : ''}<div class="ctEvo"></div></section>
     <div class="ctNum">${kpi('desce', 'var(--ok)', 'Entrou', r.entrou, r.receita ? 'Sócios e receitas' : 'Dinheiro dos sócios')}${kpi('sobe', NAT.aporte.cor, 'Saiu', r.saiu, r.saiu && r.saiu === r.investimento ? 'Tudo em investimento' : r.investimento ? `${reais(r.investimento)} em investimento` : 'Despesas e pagamentos')}${kpi('grafico', r.resultado < 0 ? NAT.despesa.cor : 'var(--ok)', lucro, r.resultado, r.receita || r.despesa ? 'Receitas menos despesas' : 'Ainda sem receita e despesa')}${falta ? kpi('alerta', NAT.despesa.cor, 'Pendente', falta, 'Falta algum sócio pagar', ' ctRuim') : kpi('ok', 'var(--ok)', 'Pendente', 0, 'Sócios em dia')}</div>
     ${D.leitor ? '' : `<div class="ctAcoes">${[['receita', 'Recebi'], ['despesa', 'Paguei'], ['investimento', 'Investi'], ['aporte', 'Aporte']].map(([n, t]) => `<a href="${url('novo', n)}">${pastilha(n)}${t}</a>`).join('')}</div>`}
     ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos investidores</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu de volta ${reais(eu.recebeu)}.</p>` : ''}${eu.pendentes.map(pendente).join('')}${eu.destinos.map(destino).join('')}</section>` : ''}
     <div class="ctGrade ctDash">
+    <section class="card ctBalC"><h2>Balancete ${NOME_BAL(E.periodo)}</h2>${balancete(r)}<button class="ghost ctPdfB" type="button">${ic('doc')}Abrir o balancete em PDF</button></section>
     <section class="card"><h2>Quem colocou o dinheiro</h2>${rosca(porOrigem(D.lanc, E.periodo, D.socios))}</section>
     <section class="card"><h2>Projetos</h2>${projetos()}</section>
     <section class="card"><h2>Entradas e saídas por mês</h2><div class="ctGraf"></div></section>
@@ -178,7 +185,8 @@ function telaGeral(c) {
     <section class="card"><h2>Em poucas palavras</h2>${leitura(r).map((p) => `<p>${p}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}<a class="ctMais" href="${url('entenda')}">Entenda cada termo${ic('seta')}</a></section>
     ${cds.length ? `<section class="card"><h2>Resultado por condomínio</h2>${cds.map((x) => `<div class="aL"><div class="ctLin"><b>${esc(x.nome)}</b><b>${x.resultado > 0 ? 'Lucro' : x.resultado < 0 ? 'Prejuízo' : 'Zerado'} ${reais(Math.abs(x.resultado))}</b></div><div class="muted">Receita ${reais(x.receita)} · Despesa ${reais(x.despesa)}${x.investimento ? ` · Investimento ${reais(x.investimento)}` : ''}</div></div>`).join('')}</section>` : ''}
     <section class="card"><h2>Relatório do período</h2><p class="muted">Resumo, gráfico, o que cada investidor colocou e todos os lançamentos.</p><div class="ctRelB"><button class="primary ctPdf" type="button">${ic('doc')}Abrir em PDF</button><button class="ghost ctEnv" type="button">${ic('partilhar')}Enviar</button><button class="ghost ctCsv" type="button">${ic('baixar')}Planilha</button></div></section></div>`;
-  c.querySelector('.ctPer').onchange = (e) => { E.periodo = e.target.value; E.mes = ''; telaGeral(c); };
+  const fila = c.querySelector('.ctMeses'), on = fila.querySelector('[aria-pressed=true]'); if (on) fila.scrollLeft = Math.max(0, on.offsetLeft - fila.offsetLeft - 90);
+  fila.querySelectorAll('[data-per]').forEach((b) => { b.onclick = () => { E.periodo = b.dataset.per; E.mes = ''; telaGeral(c); c.querySelector('.ctMeses [aria-pressed=true]').focus({ preventScroll: true }); }; }); c.querySelector('.ctPdfB').onclick = () => relatorio(E.periodo);
   grafico(c.querySelector('.ctGraf'), porMes(D.lanc, E.periodo)); evolucao(c.querySelector('.ctEvo'), porDia(D.lanc, E.periodo, hoje));
   c.querySelectorAll('[data-pagar]').forEach((b) => { b.onclick = async () => {
     b.disabled = true; const { error } = await X.sb.from('fin_lancamentos').update({ pago: true, data: hojeISO() }).eq('id', b.dataset.pagar);
@@ -417,7 +425,7 @@ function telaConta(c) {
 // ---------- Relatório, planilha e resumo em texto ----------
 function textoResumo(p) {
   const r = resumo(D.lanc, p), puro = (s) => s.replace(/<\/?b>/g, '*');
-  return `*ARATAN · Contabilidade*\n${perTxt(p)}\n\n*Saldo em caixa: ${reais(r.saldo)}*\n\n${leitura(r).map(puro).join('\n')}${recuperar(r) ? `\n${puro(recuperar(r))}` : ''}\n\n*Colocado por sócio investidor, desde o começo*\n${porSocio(D.lanc, D.socios).filter((s) => s.total || s.bens).map((s) => `${s.nome}: ${[s.total && reais(s.total), s.bens && `${reais(s.bens)} em bens`].filter(Boolean).join(' e ')}`).join('\n')}`;
+  return `*ARATAN · Contabilidade*\n${perTxt(p)}\n\n${p ? `Saldo anterior: ${reais(r.anterior)}\n` : ''}*Saldo ${p ? 'final' : 'em caixa'}: ${reais(r.saldo)}*\n\n${leitura(r).map(puro).join('\n')}${recuperar(r) ? `\n${puro(recuperar(r))}` : ''}\n\n*Colocado por sócio investidor, desde o começo*\n${porSocio(D.lanc, D.socios).filter((s) => s.total || s.bens).map((s) => `${s.nome}: ${[s.total && reais(s.total), s.bens && `${reais(s.bens)} em bens`].filter(Boolean).join(' e ')}`).join('\n')}`;
 }
 function csv(p) {
   const socio = nomeSocio(), condo = new Map(D.condos.map((x) => [x.id, x.nome])), v = (l) => Number(l.valor).toFixed(2).replace('.', ',');
@@ -433,8 +441,8 @@ function relatorio(p) {   // mesmo papel timbrado dos outros relatórios
   const lin = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
   el.innerHTML = `<div class="cp-acoes"><button class="primary" type="button" data-imp>Imprimir ou salvar em PDF</button><button class="ghost" type="button" data-fecha>Fechar</button></div>
     <article class="cp"><div class="cp-faixa"><b>ARATAN</b><span>GERENCIAMENTO E SUPERVISÃO • CONTABILIDADE</span></div><div class="cp-corpo"><img class="ctLogo" src="../assets/logo-horizontal.png" alt="ARATAN Gerenciamento e Supervisão">
-      <div class="kicker">${perTxt(p)} · emitido em ${dataBR(hojeISO())}</div><h1>Relatório financeiro</h1><div class="rule"></div>
-      <h3>Resumo</h3><table>${lin('Saldo em caixa', `<b>${reais(r.saldo)}</b> (${situacao(r.saldo)[0].toLowerCase()})`)}${lin('Entrou', reais(r.entrou))}${lin('Saiu', reais(r.saiu))}${lin('Investimento', reais(r.investimento))}${lin('Receitas', reais(r.receita))}${lin('Despesas', reais(r.despesa))}${lin(r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', reais(r.resultado))}</table>
+      <div class="kicker">${perTxt(p)} · emitido em ${dataBR(hojeISO())}</div><h1>Balancete ${NOME_BAL(p)}</h1><div class="rule"></div>
+      <h3>Resumo</h3><table>${linhasBal(r).map(([t, v, k]) => lin(t, k === 'tot' ? `<b>${reais(v)}</b>${t === 'Saldo final' ? ` (${situacao(v)[0].toLowerCase()})` : ''}` : v ? `${v > 0 ? '+' : '−'} ${reais(Math.abs(v))}` : reais(0))).join('')}${lin('Total de entradas', reais(r.entrou))}${lin('Total de saídas', reais(r.saiu))}${lin(r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', reais(r.resultado))}</table>
       ${leitura(r).map((x) => `<p>${x}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}
       ${ms.length ? `<div class="cp-reg"><h3>Entradas e saídas por mês</h3>${legenda(ms.slice(-12))}<div class="ctSvg">${svgMeses(ms.slice(-12), 640)}</div></div>` : ''}
       <h3>O que cada sócio investidor colocou, desde o começo</h3><table>${porSocio(D.lanc, D.socios).map((s) => lin(esc(s.nome), `<b>${reais(s.total)}</b> em dinheiro${s.bens ? `, ${reais(s.bens)} em bens` : ''}${s.recebeu ? `, recebeu de volta ${reais(s.recebeu)}` : ''}${s.destinos.map((d) => `<br>${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.colocou)}${d.usado == null ? '' : ` (${reais(d.usado)} já usados)`}, pago`).join('')}${s.pendentes.map((d) => `<br><span class="tVerm">${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.valor)}, pendente de pagamento</span>`).join('')}`)).join('')}</table>
@@ -443,5 +451,5 @@ function relatorio(p) {   // mesmo papel timbrado dos outros relatórios
   document.body.append(el); document.body.classList.add('com-compr'); el.scrollTop = 0;
   const fechar = () => { el.remove(); document.body.classList.remove('com-compr'); window.removeEventListener('hashchange', fechar); };
   window.addEventListener('hashchange', fechar); el.querySelector('[data-fecha]').onclick = fechar;
-  el.querySelector('[data-imp]').onclick = () => { document.title = `ARATAN Relatorio financeiro ${p || hojeISO()}`; window.print(); setTimeout(() => { document.title = tit; }, 1000); };
+  el.querySelector('[data-imp]').onclick = () => { document.title = `ARATAN Balancete ${p || hojeISO()}`; window.print(); setTimeout(() => { document.title = tit; }, 1000); };
 }
