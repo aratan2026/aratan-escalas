@@ -40,7 +40,7 @@ const SEM_TABELAS = 'O banco ainda não tem as tabelas das convenções. Rode o 
 // aberto = quem já confirmou que é a pessoa nesta visita: trocar de área não pede a senha de novo.
 const AREAS = {
   operacional: { nome: 'Diretoria Operacional', icone: 'equipe', resumo: 'Colaboradores, ponto, POPs, condomínios e profissionais.', entrar: 'Entre com o e-mail e a senha da diretoria.' },
-  contabilidade: { nome: 'Acesso Sócio Investidor', icone: 'grafico', resumo: 'Saldo, investimentos, lucro e prejuízo. Para sócios investidores e diretoria.', entrar: 'Entre com o seu e-mail e a sua senha. Quem é sócio usa o acesso que recebeu da diretoria.' },
+  contabilidade: { nome: 'Acesso Sócio Investidor', icone: 'grafico', resumo: 'Saldo, investimentos, lucro e prejuízo. Para sócios investidores e diretoria.', entrar: 'Sócio investidor: entre com o seu nome e a sua senha. Diretoria: use o e-mail.' },
 };
 let area = null, aberto = null;
 
@@ -72,7 +72,7 @@ async function iniciar(comSenha, entrou) {
   const { data } = await sb.auth.getSession(); if (mudou()) return;
   if (!data.session) return telaLogin();
   const { email, app_metadata: marca } = data.session.user;
-  if (marca?.papel === 'socio') return iniciarSocio(email, comSenha);   // marca gravada só pelo servidor (socio-acesso)
+  if (marca?.papel === 'socio') return iniciarSocio(marca.login || email, comSenha);   // marca gravada só pelo servidor (socio-acesso)
   // Abriu o app com o acesso já aberto: antes de mostrar qualquer coisa, confere quem é.
   if (!comSenha && !entrou && aberto !== email) return travar(email, (usouSenha) => iniciar(usouSenha, true));
   const { data: adm, error } = await sb.rpc('is_admin'); if (mudou()) return;
@@ -89,27 +89,27 @@ function semRede(deNovo) {
 }
 
 // Sócio: login próprio, que só lê a contabilidade. Quem garante isso é o banco (fin_leitor); aqui só se monta a tela.
-async function iniciarSocio(email, comSenha) {
+async function iniciarSocio(quem, comSenha) {
   const minha = area; travaDono(null); desligarSocio(sb);
   if (area === 'operacional') {
-    raiz.innerHTML = `<section class="hero"><div class="kicker">Diretoria Operacional</div><h1>Esta área é só da diretoria</h1><div class="rule"></div><p class="lead">Você entrou como <b>${esc(email)}</b>, um acesso de sócio investidor. O seu lugar é o Acesso Sócio Investidor.</p><div class="row"><a class="primary btnlink" href="#diretoria-contabilidade">Ir para o meu acesso</a><button class="ghost" id="dOutro" type="button">Entrar com outro e-mail</button></div></section>`;
+    raiz.innerHTML = `<section class="hero"><div class="kicker">Diretoria Operacional</div><h1>Esta área é só da diretoria</h1><div class="rule"></div><p class="lead">Você entrou como <b>${esc(quem)}</b>, um acesso de sócio investidor. O seu lugar é o Acesso Sócio Investidor.</p><div class="row"><a class="primary btnlink" href="#diretoria-contabilidade">Ir para o meu acesso</a><button class="ghost" id="dOutro" type="button">Entrar com outro acesso</button></div></section>`;
     raiz.querySelector('#dOutro').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); telaLogin(); }; return;
   }
   const { data: leitor, error } = await sb.rpc('fin_leitor'); if (area !== minha) return;
   if (error) return semRede(() => iniciar());
   if (leitor !== true) { await sb.auth.signOut({ scope: 'local' }); return telaLogin('Seu acesso foi desligado ou a senha mudou. Fale com a diretoria.'); }
-  abrirContabilidade(raiz, sb, { leitor: true, email, comSenha, sair: async () => { await sb.auth.signOut(); telaLogin(); } });
+  abrirContabilidade(raiz, sb, { leitor: true, email: quem, comSenha, sair: async () => { await sb.auth.signOut(); telaLogin(); } });
 }
 
 function telaLogin(msg = '') {
   travaDono(null); if (!area) return telaEscolha();
-  const a = AREAS[area];
+  const a = AREAS[area], porNome = area === 'contabilidade';
   raiz.innerHTML = `<section class="hero dir-login"><span class="op-i">${ic(a.icone)}</span>
     <h1>${a.nome}</h1><div class="rule"></div>
     <p class="lead">${a.entrar}</p>
     ${msg ? `<div class="alert red" style="margin:0 0 12px"><b>Não entrou</b>${esc(msg)}</div>` : ''}
     ${bioBotao('diretoria')}<form id="dLogin" class="dir-form">
-      <label>E-mail<input id="dEmail" type="email" autocomplete="username" required></label>
+      <label>${porNome ? 'Nome ou e-mail' : 'E-mail'}<input id="dEmail" type="${porNome ? 'text' : 'email'}" autocomplete="username" ${porNome ? 'autocapitalize="words" spellcheck="false" ' : ''}required></label>
       <label>Senha<input id="dSenha" type="password" autocomplete="current-password" required></label>
       <div class="row"><button class="${bioLocal('diretoria') ? 'ghost' : 'primary'}" type="submit" id="dEntrar">Entrar</button><a class="ghost btnlink" href="#diretoria">Trocar de área</a></div>
     </form></section>`;
@@ -121,7 +121,14 @@ function telaLogin(msg = '') {
   raiz.querySelector('#dLogin').onsubmit = async (e) => {
     e.preventDefault();
     const b = raiz.querySelector('#dEntrar'); b.disabled = true; b.textContent = 'Entrando…';
-    const { error } = await sb.auth.signInWithPassword({ email: raiz.querySelector('#dEmail').value.trim(), password: raiz.querySelector('#dSenha').value });
+    const quem = raiz.querySelector('#dEmail').value.trim(), senha = raiz.querySelector('#dSenha').value;
+    if (porNome && !quem.includes('@')) {   // sócio: o nome e a senha são conferidos na função, que limita as tentativas
+      const { data: r, error: f } = await sb.functions.invoke('socio-acesso', { body: { acao: 'entrar', login: quem, senha } });
+      const erro = f || !r?.ok ? r?.erro || 'Não consegui entrar. Verifique a internet e tente de novo.' : (await sb.auth.setSession(r)).error?.message;
+      if (erro) { telaLogin(erro); raiz.querySelector('#dEmail').value = quem; return; }
+      return iniciar(true);
+    }
+    const { error } = await sb.auth.signInWithPassword({ email: quem, password: senha });
     if (error) return telaLogin(/invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message);
     iniciar(true);
   };

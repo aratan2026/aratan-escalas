@@ -1,8 +1,10 @@
 // Aba Sócios investidores, na Diretoria Operacional: cadastro, acesso com a senha padrão e quem abriu o painel da contabilidade.
-// O login é criado pela função "socio-acesso". Nomes, e-mails e a senha padrão ficam só no banco: o repositório é público.
+// O login é criado pela função "socio-acesso". Nomes e a senha padrão ficam só no banco: o repositório é público.
 import { enviar } from './contab-admin.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LINK = 'https://aratan2026.github.io/aratan-escalas/pops/#diretoria-contabilidade';
+// Nome para entrar: o primeiro nome e o último sobrenome. A entrada aceita com ou sem acento, maiúscula ou minúscula.
+const curto = (n) => { const p = n.trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0]; };
 const sugestao = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(10)); return [...r].map((n) => a[n % a.length]).join(''); };
 export function quando(iso) {
   const d = new Date(iso), dia = (x) => x.toLocaleDateString('pt-BR'), hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), ontem = new Date(); ontem.setDate(ontem.getDate() - 1);
@@ -25,13 +27,14 @@ export async function abaSocios(el, sb, aviso = '', depois) {
   if (erro) { el.innerHTML = `<div class="alert red"><b>Não consegui carregar</b>${/PGRST205|42P01/.test(erro.code) ? 'Rode o arquivo supabase-contabilidade.sql no Supabase (SQL Editor) uma vez.' : 'Verifique a internet e tente de novo.'}</div>`; return; }
   const acesso = new Map(a.data.map((x) => [x.socio_id, x])), nome = new Map(s.data.map((x) => [x.id, x.nome])), padrao = c.data[0]?.senha_padrao || sugestao(), denovo = (t, f) => abaSocios(el, sb, t, f);
   const campoSenha = `<label>Senha padrão<input name="senha" required minlength="8" maxlength="72" autocomplete="off" value="${esc(padrao)}"><span class="muted">Fica guardada para os próximos cadastros. O sócio recebe a recomendação de trocar ao entrar.</span></label>`;
+  const campoLogin = (v) => `<label>Nome para entrar<input name="login" required minlength="3" maxlength="80" autocomplete="off" value="${esc(v)}"><span class="muted">É o login do sócio. Pode digitar com ou sem acento, maiúscula ou minúscula.</span></label>`;
   const dados = (x) => `<label>Nome completo<input name="nome" required maxlength="120" value="${esc(x?.nome)}"></label>`, obs = (x) => `<label>Observação (opcional)<input name="obs" maxlength="300" placeholder="Ex.: sócio investidor" value="${esc(x?.observacao)}"></label>`;
   const ficha = (x) => { const ac = acesso.get(x.id), ult = e.data.find((y) => y.socio_id === x.id);
-    return `<details class="cItem cPes" data-s="${x.id}"><summary><span class="cEd" aria-hidden="true"></span><b>${esc(x.nome)}</b> <span class="tag${ac ? ' tBom' : ''}">${ac ? 'Acesso ligado' : 'Sem acesso'}</span><div class="muted">${ac ? `${esc(ac.email)} · ${ac.trocou_em ? 'já criou a própria senha' : '<b>ainda usa a senha padrão</b>'} · ${ult ? `último acesso ${quando(ult.em)}` : 'ainda não entrou'}` : 'Ainda não entra na plataforma.'}</div></summary>
+    return `<details class="cItem cPes" data-s="${x.id}"><summary><span class="cEd" aria-hidden="true"></span><b>${esc(x.nome)}</b> <span class="tag${ac ? ' tBom' : ''}">${ac ? 'Acesso ligado' : 'Sem acesso'}</span><div class="muted">${ac ? `Entra como <b>${esc(ac.login || ac.email)}</b> · ${ac.trocou_em ? 'já criou a própria senha' : '<b>ainda usa a senha padrão</b>'} · ${ult ? `último acesso ${quando(ult.em)}` : 'ainda não entrou'}` : 'Ainda não entra na plataforma.'}</div></summary>
       <form class="dir-form sDados">${dados(x)}${obs(x)}<button class="primary" type="submit">Salvar cadastro</button><div class="sMsg" role="status"></div></form>
-      <form class="dir-form sAcesso"><h3>${ac ? 'Acesso ao painel' : 'Dar acesso ao painel'}</h3><p class="muted">${ac ? 'Esqueceu a senha, ou mudou de e-mail? Salve de novo: o acesso antigo para de funcionar e o sócio entra com a senha abaixo.' : 'O sócio vê toda a contabilidade, com os comprovantes, e não altera nada.'}</p><label>E-mail<input name="email" type="email" required maxlength="200" autocomplete="off" value="${esc(ac?.email)}"></label>${campoSenha}<button class="primary" type="submit">${ac ? 'Salvar novo acesso' : 'Criar acesso'}</button>${ac ? '<button class="ghost sDes" type="button">Desligar acesso</button>' : ''}<button class="ghost sExc" type="button">${ic('lixo')}Excluir sócio</button><div class="sMsg" role="status"></div></form></details>`; };
+      <form class="dir-form sAcesso"><h3>${ac ? 'Acesso ao painel' : 'Dar acesso ao painel'}</h3><p class="muted">${ac ? 'Esqueceu a senha, ou quer mudar o nome de entrada? Salve de novo: o acesso antigo para de funcionar e o sócio entra com a senha abaixo.' : 'O sócio vê toda a contabilidade, com os comprovantes, e não altera nada.'}</p>${campoLogin(ac?.login || curto(x.nome))}${campoSenha}<button class="primary" type="submit">${ac ? 'Salvar novo acesso' : 'Criar acesso'}</button>${ac ? '<button class="ghost sDes" type="button">Desligar acesso</button>' : ''}<button class="ghost sExc" type="button">${ic('lixo')}Excluir sócio</button><div class="sMsg" role="status"></div></form></details>`; };
   el.innerHTML = `<div class="sAviso" role="status">${aviso}</div><section class="card"><div class="kicker">Novo sócio investidor</div><p class="muted">Cadastre com a senha padrão e envie o acesso. Ele entra em "Acesso Sócio Investidor" e só vê a contabilidade.</p>
-      <form class="dir-form sNovo">${dados()}<label>E-mail para entrar<input name="email" type="email" required maxlength="200" autocomplete="off"></label>${campoSenha}${obs()}<button class="primary" type="submit">Cadastrar sócio</button><div class="sMsg" role="status"></div></form></section>
+      <form class="dir-form sNovo">${dados()}${campoLogin('')}${campoSenha}${obs()}<button class="primary" type="submit">Cadastrar sócio</button><div class="sMsg" role="status"></div></form></section>
     <section class="card"><div class="kicker">Sócios cadastrados (${s.data.length})</div>${s.data.map(ficha).join('') || '<p class="muted">Nenhum sócio ainda.</p>'}</section>
     <section class="card"><div class="kicker">Acessos ao painel</div>${e.data.length ? e.data.slice(0, 50).map((x) => `<div class="aL"><b>${esc(nome.get(x.socio_id))}</b>${x.vista_em ? '' : ' <span class="tag gold">Novo</span>'}<div class="muted">${quando(x.em)} · ${esc(x.aparelho)}</div></div>`).join('') : '<p class="muted">Quando um sócio abrir a contabilidade, o dia e a hora aparecem aqui.</p>'}</section>`;
   if (depois) depois(el.querySelector('.sAviso'));
@@ -41,25 +44,26 @@ export async function abaSocios(el, sb, aviso = '', depois) {
   const falha = (f, t) => { f.querySelectorAll('button').forEach((b) => { b.disabled = false; }); f.querySelector('.sMsg').innerHTML = `<div class="conv-erro">${esc(t)}</div>`; };
   const ocupar = (f) => { f.querySelectorAll('button').forEach((b) => { b.disabled = true; }); f.querySelector('.sMsg').innerHTML = '<div class="muted">Salvando…</div>'; };
   const chamar = async (dados) => { const { data, error } = await sb.functions.invoke('socio-acesso', { body: dados }); return !error && data?.ok ? '' : data?.erro || 'Não consegui concluir. Verifique a internet e tente de novo.'; };
-  const criar = async (id, email, senha) => {
-    const er = await chamar({ acao: 'criar', socio: id, email, senha }); if (er) return er;
+  const criar = async (id, login, senha) => {
+    const er = await chamar({ acao: 'criar', socio: id, login, senha }); if (er) return er;
     if (senha !== c.data[0]?.senha_padrao) await sb.from('fin_config').update({ senha_padrao: senha }).eq('id', 1); return '';
   };
-  const mostrar = (n, email, senha) => { denovo(verde(`Acesso de ${esc(n)} pronto`, `E-mail: ${esc(email)}<br>Senha: <strong>${esc(senha)}</strong><div class="row"><button class="primary p-peq sEnv" type="button">Enviar ao sócio</button></div>`),
-    (v) => { v.querySelector('.sEnv').onclick = () => enviar(`*ARATAN · Acesso Sócio Investidor*\nSeu acesso está pronto.\n\nLink: ${LINK}\nE-mail: ${email}\nSenha: ${senha}\n\nAo entrar, troque por uma senha só sua.`); v.scrollIntoView({ block: 'center' }); }); };
+  const mostrar = (n, login, senha) => { denovo(verde(`Acesso de ${esc(n)} pronto`, `Nome para entrar: <strong>${esc(login)}</strong><br>Senha: <strong>${esc(senha)}</strong><div class="row"><button class="primary p-peq sEnv" type="button">Enviar ao sócio</button></div>`),
+    (v) => { v.querySelector('.sEnv').onclick = () => enviar(`*ARATAN · Acesso Sócio Investidor*\nSeu acesso está pronto.\n\nLink: ${LINK}\nNome para entrar: ${login}\nSenha: ${senha}\n\nAo entrar, troque por uma senha só sua.`); v.scrollIntoView({ block: 'center' }); }); };
   const repetido = (er) => (er.code === '23505' ? 'Já existe um sócio com este nome.' : er.message);
 
+  const nv = el.querySelector('.sNovo').elements; let mexeu = false; nv.login.oninput = () => { mexeu = !!nv.login.value; }; nv.nome.oninput = () => { if (!mexeu) nv.login.value = curto(nv.nome.value); };
   el.querySelector('.sNovo').onsubmit = async (ev) => {
-    ev.preventDefault(); const f = ev.target, n = f.elements.nome.value.trim(), email = f.elements.email.value.trim().toLowerCase(), senha = f.elements.senha.value; if (!n) return falha(f, 'Escreva o nome.');
+    ev.preventDefault(); const f = ev.target, n = f.elements.nome.value.trim(), login = f.elements.login.value.trim(), senha = f.elements.senha.value; if (!n) return falha(f, 'Escreva o nome.');
     ocupar(f); const { data, error } = await sb.from('fin_socios').insert({ nome: n, observacao: f.elements.obs.value.trim() }).select('id').single(); if (error) return falha(f, repetido(error));
-    const er = await criar(data.id, email, senha);
+    const er = await criar(data.id, login, senha);
     if (er) return denovo(`<div class="alert amber"><b>${esc(n)} foi cadastrado, mas ainda sem acesso</b>${esc(er)} Abra o cadastro abaixo e toque em "Criar acesso".</div>`, (v) => v.scrollIntoView({ block: 'center' }));
-    mostrar(n, email, senha);
+    mostrar(n, login, senha);
   };
   el.querySelectorAll('[data-s]').forEach((d) => {
     const x = s.data.find((y) => y.id === d.dataset.s), f1 = d.querySelector('.sDados'), f2 = d.querySelector('.sAcesso'), des = d.querySelector('.sDes'), exc = d.querySelector('.sExc');
     f1.onsubmit = async (ev) => { ev.preventDefault(); const n = f1.elements.nome.value.trim(); if (!n) return falha(f1, 'Escreva o nome.'); ocupar(f1); const { error } = await sb.from('fin_socios').update({ nome: n, observacao: f1.elements.obs.value.trim() }).eq('id', x.id); if (error) return falha(f1, repetido(error)); denovo(verde('Alterado', esc(n)), (v) => v.scrollIntoView({ block: 'center' })); };
-    f2.onsubmit = async (ev) => { ev.preventDefault(); const email = f2.elements.email.value.trim().toLowerCase(), senha = f2.elements.senha.value; ocupar(f2); const er = await criar(x.id, email, senha); if (er) return falha(f2, er); mostrar(x.nome, email, senha); };
+    f2.onsubmit = async (ev) => { ev.preventDefault(); const login = f2.elements.login.value.trim(), senha = f2.elements.senha.value; ocupar(f2); const er = await criar(x.id, login, senha); if (er) return falha(f2, er); mostrar(x.nome, login, senha); };
     const duas = (b, t, fn) => { b.onclick = async () => { if (!b.dataset.sim) { b.dataset.sim = 1; b.textContent = t; return; } ocupar(f2); fn(); }; };
     if (des) duas(des, 'Toque de novo para desligar', async () => { const er = await chamar({ acao: 'desligar', socio: x.id }); if (er) return falha(f2, er); denovo(verde('Acesso desligado', `${esc(x.nome)} não entra mais na plataforma.`), (v) => v.scrollIntoView({ block: 'center' })); });
     duas(exc, 'Toque de novo para excluir', async () => { const { error } = await sb.from('fin_socios').delete().eq('id', x.id); if (error) return falha(f2, error.code === '23503' ? acesso.has(x.id) ? 'Este sócio tem acesso ao painel. Desligue o acesso antes de excluir.' : 'Este sócio tem lançamentos na contabilidade. Exclua ou corrija os lançamentos antes.' : error.message); denovo(verde('Sócio excluído', esc(x.nome)), (v) => v.scrollIntoView({ block: 'center' })); });
