@@ -19,8 +19,9 @@
     atual = tela;
     document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + (tela === "leitura" ? "ponto" : tela));
     PONTO.destino = tela === "leitura" ? "leitura" : "ponto"; // as duas telas usam o mesmo login e a mesma área
-    sub.textContent = TITULOS[tela]; btn.textContent = tela === "inicio" ? "🔒 Login da Diretoria" : "← Início";
-    window.scrollTo(0, 0);
+    sub.textContent = TITULOS[tela]; btn.innerHTML = tela === "inicio" ? ic("cadeado") + "Login da Diretoria" : ic("voltar") + "Início";
+    document.querySelectorAll(".dock a").forEach(a => a.dataset.tela === tela ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    window.scrollTo(0, 0); relogioTique();
     if (tela === "pops") convIniciar(); else if (tela === "ponto" || tela === "leitura") pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
   };
   btn.onclick = () => { location.hash = atual === "inicio" ? "diretoria" : ""; if (atual !== "inicio" && !location.hash) rota(); };

@@ -87,10 +87,10 @@ function leituraTela(r, s){
 
 function leituraFeita(s){
   const h = s.hoje, fim = s.lidos >= s.total;
-  pontoEl().innerHTML = `<section class="hero" role="status"><div class="p-ok">✅</div><h1 style="text-align:center">Leitura de hoje concluída</h1>
+  pontoEl().innerHTML = `<section class="hero" role="status">${pontoFeito}<h1 style="text-align:center">Leitura de hoje concluída</h1>
       <p class="lead" style="text-align:center"><b>${esc(h.code)}</b> · ${esc(h.titulo)}<br>Ciente em ${leituraData(h.ciente_em)} às <b>${pontoHora(h.ciente_em)}</b><br><span class="muted">Comprovante nº ${h.id} · ${esc(h.codigo.slice(0, 12))}</span></p>
       ${leituraBarra(s.lidos, s.total)}<p class="muted" style="text-align:center">${fim ? `Você leu todos os ${s.total} POPs. O próximo dia começa um novo ciclo.` : `${s.lidos} de ${s.total} POPs lidos neste ciclo. Amanhã tem outro.`}</p>
-      <div class="row"><a class="ghost btnlink" href="#ponto">⏱️ Ir para o ponto</a><a class="ghost btnlink" href="#pops">📋 Consultar os POPs</a></div></section>${leituraHist(s)}`;
+      <div class="row"><a class="ghost btnlink" href="#ponto">${ic("relogio")}Ir para o ponto</a><a class="ghost btnlink" href="#pops">${ic("pops")}Consultar os POPs</a></div></section>${leituraHist(s)}`;
   window.scrollTo(0, 0);
 }
 
@@ -102,5 +102,5 @@ async function leituraInicio(){
   if (await leituraPendente()) { el.classList.add("l-pend"); t.textContent = "Você ainda não leu o POP de hoje. Toque para ler e dar o ciente."; }
 }
 async function leituraAviso(el){
-  if (el && await leituraPendente()) el.innerHTML = `<div class="alert amber" style="margin:0 0 14px"><b>Falta ler o POP de hoje</b>A leitura é obrigatória e leva poucos minutos.<div class="row"><a class="primary btnlink" href="#leitura">📖 Ler agora</a></div></div>`;
+  if (el && await leituraPendente()) el.innerHTML = `<div class="alert amber" style="margin:0 0 14px"><b>Falta ler o POP de hoje</b>A leitura é obrigatória e leva poucos minutos.<div class="row"><a class="primary btnlink" href="#leitura">${ic("livro")}Ler agora</a></div></div>`;
 }

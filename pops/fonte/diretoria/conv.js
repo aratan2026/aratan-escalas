@@ -79,17 +79,17 @@ async function convIniciarCodigo(){
 }
 
 function convPintarLogin(el){
-  if (CONV.carregando) { el.innerHTML = `<div class="conv"><div class="conv-t">📍 Regras do condomínio</div><div class="conv-s">Carregando…</div></div>`; return; }
+  if (CONV.carregando) { el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do condomínio</div><div class="conv-s">Carregando…</div></div>`; return; }
   if (CONV.login) {
     const docs = (CONV.condo && CONV.condo.docs || []).map(t => TIPOS_DOC[t]).join(" e ");
-    el.innerHTML = `<div class="conv ok"><div class="conv-t">📍 ${esc(CONV.condo && CONV.condo.nome || "Condomínio")}</div>
+    el.innerHTML = `<div class="conv ok"><div class="conv-t">${ic("local")}${esc(CONV.condo && CONV.condo.nome || "Condomínio")}</div>
       <div class="conv-s">Olá, ${esc(CONV.login.colaborador || "")}. ${docs ? "Uso: " + esc(docs) + " + Regulamento ARATAN." : "Este condomínio ainda não tem convenção enviada; uso o Regulamento ARATAN."}</div>
       ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
       <button class="conv-sair" type="button" id="convSair">Sair</button></div>`;
     document.getElementById("convSair").onclick = () => { const t = convToken(); if (t) convRpc("ponto_sair", { p_token: t }).catch(() => {}); convLimparLogin(); Object.assign(CONV, { login: null, condo: null, trechos: null, erro: "" }); convPintar(); if (window.__ultimoResultado && $("#out").innerHTML) render(); };
     return;
   }
-  el.innerHTML = `<div class="conv"><div class="conv-t">📍 Regras do seu condomínio</div><div class="conv-s">Entre com o seu usuário e senha (os mesmos do ponto) para ver, junto do POP, os artigos da convenção e do regimento do seu condomínio e do Regulamento ARATAN. O POP aparece mesmo sem entrar.</div>
+  el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do seu condomínio</div><div class="conv-s">Entre com o seu usuário e senha (os mesmos do ponto) para ver, junto do POP, os artigos da convenção e do regimento do seu condomínio e do Regulamento ARATAN. O POP aparece mesmo sem entrar.</div>
     ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
     <form class="conv-f" id="convLogin"><input id="convUsu" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"><input id="convSen" type="password" placeholder="Senha" autocomplete="current-password"><button class="ghost" type="submit" id="convEntrar">Entrar</button></form></div>`;
   document.getElementById("convLogin").onsubmit = async ev => {
@@ -112,7 +112,7 @@ function convPintar(){
   const el = document.getElementById("conv"); if (!el) return;
   if (CONV.modo !== "codigo") return convPintarLogin(el);
   if (!CONV.codigo) {
-    el.innerHTML = `<div class="conv"><div class="conv-t">📍 Regras do condomínio</div><div class="conv-s">Com o código da equipe, o app reconhece o condomínio pela sua localização e mostra os artigos da convenção, do regimento e do Regulamento ARATAN junto do POP.</div>
+    el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do condomínio</div><div class="conv-s">Com o código da equipe, o app reconhece o condomínio pela sua localização e mostra os artigos da convenção, do regimento e do Regulamento ARATAN junto do POP.</div>
       ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
       <form class="conv-f" id="convForm"><input id="convCod" placeholder="Código da equipe" autocomplete="off" autocapitalize="characters"><button class="ghost" type="submit">Entrar</button></form></div>`;
     document.getElementById("convForm").onsubmit = ev => { ev.preventDefault(); const v = document.getElementById("convCod").value.trim(); if (!v) return; CONV.codigo = v; localStorage.setItem("ara_codigo", v); convIniciarCodigo(); };
@@ -123,9 +123,9 @@ function convPintar(){
   const status = CONV.carregando ? "Carregando condomínios…" : CONV.condo
     ? `Você está no <b>${esc(CONV.condo.nome)}</b>${CONV.dist != null ? " (pelo GPS)" : ""}. ${docs ? "Uso: " + esc(docs) + " + Regulamento ARATAN." : "Este condomínio ainda não tem convenção enviada; uso o Regulamento ARATAN."}`
     : "Escolha o condomínio onde você está.";
-  el.innerHTML = `<div class="conv ok"><div class="conv-t">📍 Condomínio</div><div class="conv-s">${status}</div>
+  el.innerHTML = `<div class="conv ok"><div class="conv-t">${ic("local")}Condomínio</div><div class="conv-s">${status}</div>
     ${CONV.gps ? `<div class="conv-s">${esc(CONV.gps)}</div>` : ""}${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
-    <div class="conv-f"><select id="convSel"><option value="">Escolher condomínio…</option>${opts}</select><button class="ghost" type="button" id="convGps">📍 Usar minha localização</button></div>
+    <div class="conv-f"><select id="convSel"><option value="">Escolher condomínio…</option>${opts}</select><button class="ghost" type="button" id="convGps">${ic("local")}Usar minha localização</button></div>
     <button class="conv-sair" type="button" id="convSair">Trocar código da equipe</button></div>`;
   document.getElementById("convSel").onchange = ev => { const c = (CONV.condos || []).find(x => x.id === ev.target.value); CONV.gps = ""; convEscolher(c || null); };
   document.getElementById("convGps").onclick = convGps;

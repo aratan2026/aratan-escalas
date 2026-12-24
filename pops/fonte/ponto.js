@@ -1,7 +1,9 @@
 // Ponto do colaborador: login próprio, confere a localização no posto e registra.
 // Quem decide é o servidor (supabase-ponto.sql): área do condomínio, hora e vínculo com o posto.
 const PONTO_TIPOS = { entrada: "Entrada", almoco_saida: "Saída para o almoço", almoco_volta: "Volta do almoço", saida: "Saída" };
-const PONTO_ICONES = { entrada: "🟢", almoco_saida: "🍽️", almoco_volta: "↩️", saida: "🔴" };
+const PONTO_CURTO = { entrada: "Entrada", almoco_saida: "Almoço", almoco_volta: "Volta", saida: "Saída" };
+const pontoFeito = `<svg class="p-ok" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/><path d="M25 41.5 36 52l20-23"/></svg>`;
+const pontoRadar = `<div class="radar" aria-hidden="true"><i></i><i></i><i></i>${ic("local")}</div>`;
 const PONTO = { token: localStorage.getItem("ara_ponto") || "", sit: null, vez: 0, destino: "ponto" };
 const pontoEl = () => document.getElementById("ponto");
 const pontoHora = iso => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
@@ -68,20 +70,29 @@ function pontoLembrete(){
   if (el.innerHTML !== h && el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
 }
 
+// As quatro marcações da jornada atual: o que já foi feito, o que vem agora e a hora prevista.
+function pontoMarcos(s, grupos){
+  const g = grupos[grupos.length - 1], hoje = pontoDia(Date.now() + PONTO.relogio);
+  const atual = g && (s.proximo !== "entrada" || pontoDia(g.r[0].momento) === hoje) ? g.r : [];
+  return `<ol class="marcos" aria-label="Marcações da jornada">${Object.keys(PONTO_TIPOS).map(t => { const r = atual.filter(x => x.tipo === t).pop(), prev = s.jornada && s.jornada[t];
+    return `<li class="${r ? "feito" : t === s.proximo ? "agora" : ""}"><i>${ic(r ? "ok" : t)}</i><span>${PONTO_CURTO[t]}</span><b>${r ? pontoHora(r.momento) : "--:--"}</b>${!r && prev ? `<small>prev. ${prev}</small>` : ""}</li>`; }).join("")}</ol>`;
+}
+
 function pontoTela(){
   const s = PONTO.sit, frase = fraseDoDia(s.agora, fraseNumero(s)), regs = s.registros, ult = regs[regs.length - 1];
-  const botao = t => `<button type="button" class="${t === s.proximo ? "primary p-grande" : "ghost p-peq"}" data-ponto="${t}">${PONTO_ICONES[t]} ${t === s.proximo ? "Registrar: " : ""}${PONTO_TIPOS[t]}</button>`;
+  const botao = t => `<button type="button" class="${t === s.proximo ? "primary p-grande" : "ghost p-peq"}" data-ponto="${t}">${ic(t)}${t === s.proximo ? "Registrar: " : ""}${PONTO_TIPOS[t]}</button>`;
   const grupos = []; regs.forEach(r => { let g = grupos.find(x => x.j === r.jornada); if (!g) grupos.push(g = { j: r.jornada, r: [] }); g.r.push(r); });
-  pontoEl().innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Ponto · ${esc(s.condominio)}</div><h1>Olá, ${esc(s.nome.split(" ")[0])}</h1></div><button class="ghost p-peq" id="pSair" type="button">Sair</button></div><div class="rule"></div><figure class="p-frase"><blockquote>${esc(frase.texto)}</blockquote>${frase.autor ? `<figcaption>${esc(frase.autor)}</figcaption>` : ""}</figure><div id="pLeitura"></div>
+  pontoEl().innerHTML = `<section class="topo p-topo"><div class="dir-top"><div><div class="kicker">${ic("predio")}${esc(s.condominio)}</div><h1>Olá, ${esc(s.nome.split(" ")[0])}</h1></div><button class="ghost p-peq" id="pSair" type="button">Sair</button></div><figure class="p-frase"><blockquote>${esc(frase.texto)}</blockquote>${frase.autor ? `<figcaption>${esc(frase.autor)}</figcaption>` : ""}</figure><div class="mostrador" data-relogio="servidor"></div>
+      <div id="pLembrete"></div>${botao(s.proximo)}</section>
+    <section class="card"><div id="pLeitura"></div>${pontoMarcos(s, grupos)}
       ${ult ? `<p class="lead">Último registro: <b>${PONTO_TIPOS[ult.tipo]}</b>, ${pontoDia(ult.momento)} às ${pontoHora(ult.momento)}.</p>` : `<p class="lead">Você ainda não tem registros.</p>`}
       ${s.jornada ? `<p class="muted">Sua jornada: ${["entrada", "almoco_saida", "almoco_volta", "saida"].filter(t => s.jornada[t]).map(t => `${PONTO_TIPOS[t].toLowerCase()} <b>${s.jornada[t]}</b>`).join(" · ")}</p>` : ""}
-      <div id="pLembrete"></div>${botao(s.proximo)}
       <div class="p-outros"><span class="muted">Precisa registrar outra coisa?</span>${Object.keys(PONTO_TIPOS).filter(t => t !== s.proximo).map(botao).join("")}</div>
       <p class="muted">Esteja no posto e uniformizado. O app confere sua localização e registra a hora. Ligue a localização do celular e permita quando ele pedir.</p></section>
     <section class="card"><div class="kicker">Meus últimos 15 dias</div>${grupos.length ? grupos.reverse().map(g => `<div class="p-dia"><b>${pontoDia(g.r[0].momento)}</b><div>${g.r.map(r => `<span>${PONTO_TIPOS[r.tipo]} <b>${pontoHora(r.momento)}</b></span>`).join("")}</div></div>`).join("") : `<p class="muted">Seus registros vão aparecer aqui.</p>`}</section>
-    <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">🔑 Trocar minha senha</button></section>
+    <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">${ic("chave")}Trocar minha senha</button></section>
     <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento, o horário e, se for o caso, o aviso de horário com o seu ciente, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência.</p></details></section>`;
-  const vez = PONTO.vez, rel = setInterval(() => vez === PONTO.vez && document.getElementById("pLembrete") ? pontoLembrete() : clearInterval(rel), 15000); pontoLembrete();
+  const vez = PONTO.vez, rel = setInterval(() => vez === PONTO.vez && document.getElementById("pLembrete") ? pontoLembrete() : clearInterval(rel), 15000); pontoLembrete(); relogioTique();
   leituraAviso(document.getElementById("pLeitura"));
   pontoEl().querySelectorAll("[data-ponto]").forEach(b => b.onclick = () => pontoComecar(b.dataset.ponto));
   document.getElementById("pSenha").onclick = pontoSenha;
@@ -145,7 +156,7 @@ function pontoGps(ms){
 
 async function pontoComecar(tipo){
   pontoParar(); const vez = PONTO.vez;
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${PONTO_TIPOS[tipo]}</div><h1>Conferindo sua localização…</h1><p class="lead">Aguarde alguns segundos. Se o celular perguntar, permita a localização.</p></section>`;
+  pontoEl().innerHTML = `<section class="hero p-espera">${pontoRadar}<div class="kicker">${PONTO_TIPOS[tipo]}</div><h1>Conferindo sua localização…</h1><p class="lead">Aguarde alguns segundos. Se o celular perguntar, permita a localização.</p></section>`;
   try {
     const g = await pontoGps(3000); if (vez !== PONTO.vez) return;
     const r = await pontoRpc("ponto_checar", { p_token: PONTO.token, p_tipo: tipo, p_lat: g.lat, p_lng: g.lng, p_precisao: g.prec });
@@ -161,7 +172,7 @@ async function pontoComecar(tipo){
 function pontoConfirmar(tipo, local, leituras){
   const a = local.aviso;
   if (a) {
-    pontoEl().innerHTML = `<section class="hero"><div class="kicker">${PONTO_ICONES[tipo]} ${PONTO_TIPOS[tipo]}</div><h1>${a.situacao === "antecipado" ? "Ponto antecipado" : "Ponto atrasado"}</h1>
+    pontoEl().innerHTML = `<section class="hero"><div class="kicker">${ic(tipo)}${PONTO_TIPOS[tipo]}</div><h1>${a.situacao === "antecipado" ? "Ponto antecipado" : "Ponto atrasado"}</h1>
       <div class="alert red" role="alert" style="margin:12px 0"><b>Leia antes de registrar</b>${esc(a.texto)}</div>
       <label class="p-motivo">Quer explicar o motivo? (opcional)<textarea id="pMotivo" maxlength="300" rows="2" placeholder="Ex.: o ônibus atrasou"></textarea></label>
       <label class="l-check"><input type="checkbox" id="pCiente"> <span>Estou ciente de que estou registrando o ponto ${a.situacao === "antecipado" ? "antes" : "depois"} do horário e li o aviso acima.</span></label>
@@ -171,7 +182,7 @@ function pontoConfirmar(tipo, local, leituras){
     ok.onclick = () => pontoEnviar(tipo, leituras, { aviso: a.id, motivo: document.getElementById("pMotivo").value });
     document.getElementById("pCancel").onclick = pontoAbrir; window.scrollTo(0, 0); return;
   }
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${PONTO_ICONES[tipo]} ${PONTO_TIPOS[tipo]}</div><h1>Confirma o registro?</h1><p class="lead">✅ Você está no ${esc(local.condominio)}. Sua localização e a hora vão ser registradas agora.</p>
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${ic(tipo)}${PONTO_TIPOS[tipo]}</div><h1>Confirma o registro?</h1><p class="lead">${ic("local")}Você está no ${esc(local.condominio)}. Sua localização e a hora vão ser registradas agora.</p>
     <div class="row"><button class="primary p-grande" id="pOk" type="button">Registrar ${PONTO_TIPOS[tipo].toLowerCase()}</button><button class="ghost" id="pCancel" type="button">Cancelar</button></div></section>`;
   document.getElementById("pOk").onclick = () => pontoEnviar(tipo, leituras);
   document.getElementById("pCancel").onclick = pontoAbrir;
@@ -179,7 +190,7 @@ function pontoConfirmar(tipo, local, leituras){
 
 async function pontoEnviar(tipo, leituras, ciente){
   pontoParar(); const vez = PONTO.vez;
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${PONTO_TIPOS[tipo]}</div><h1>Registrando…</h1><p class="lead">Não feche esta tela.</p></section>`;
+  pontoEl().innerHTML = `<section class="hero p-espera">${pontoRadar}<div class="kicker">${PONTO_TIPOS[tipo]}</div><h1>Registrando…</h1><p class="lead">Não feche esta tela.</p></section>`;
   const enviar = async () => {
     const g = await pontoGps(2500);
     return pontoRpc("ponto_registrar", { ...(ciente ? { p_ciente: ciente } : {}), p_token: PONTO.token, p_tipo: tipo, p_lat: g.lat, p_lng: g.lng, p_precisao: g.prec, p_aparelho: pontoAparelho(), p_leituras: leituras.concat(g.leituras).slice(-60) });
@@ -189,7 +200,7 @@ async function pontoEnviar(tipo, leituras, ciente){
     if (r.erro === "sessao") return pontoSessaoCaiu();
     if (r.erro === "ciente") return pontoConfirmar(tipo, r, leituras);   // passou da tolerância enquanto confirmava
     if (!r.ok) return pontoErro(r.mensagem, () => pontoComecar(tipo));
-    pontoEl().innerHTML = `<section class="hero" role="status"><div class="p-ok">✅</div><h1 style="text-align:center">${r.repetido ? "Já estava registrado" : "Ponto registrado"}</h1><p class="lead" style="text-align:center"><b>${PONTO_TIPOS[r.tipo]}</b> · ${pontoDia(r.momento)} às <b>${pontoHora(r.momento)}</b><br>Registro nº ${r.id}</p><div id="pLeitura"></div><button class="primary p-grande" id="pFim" type="button">Concluir</button></section>`;
+    pontoEl().innerHTML = `<section class="hero" role="status">${pontoFeito}<h1 style="text-align:center">${r.repetido ? "Já estava registrado" : "Ponto registrado"}</h1><p class="lead" style="text-align:center"><b>${PONTO_TIPOS[r.tipo]}</b> · ${pontoDia(r.momento)} às <b>${pontoHora(r.momento)}</b><br>Registro nº ${r.id}</p><div id="pLeitura"></div><button class="primary p-grande" id="pFim" type="button">Concluir</button></section>`;
     document.getElementById("pFim").onclick = pontoAbrir; leituraAviso(document.getElementById("pLeitura"));
   } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoEnviar(tipo, leituras, ciente)); }
 }
