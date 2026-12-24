@@ -21,13 +21,14 @@ const SUBS = { geral: 'Resumo', lanc: 'Lançamentos', socios: 'Sócios', entenda
 const E = { sub: 'geral', periodo: '', busca: '', nat: '', mes: '' };   // guarda onde a pessoa estava ao salvar
 let D = null;
 
-export async function abaContabilidade(el, sb, aviso = '') {
+// leitor = sócio com acesso próprio: vê tudo daqui e não altera nada. O banco também recusa a escrita dele.
+export async function abaContabilidade(el, sb, aviso = '', leitor = false) {
   const ler = async () => { const r = []; for (;;) { const { data, error } = await sb.from('fin_lancamentos').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).order('id').range(r.length, r.length + 999); if (error) return { error }; r.push(...data); if (data.length < 1000) return { data: r }; } };
-  const [l, s, c] = await Promise.all([ler(), sb.from('fin_socios').select('*').order('nome'), sb.from('condominios').select('id, nome, ativo').order('nome')]);
-  const erro = l.error || s.error || c.error;
+  const [l, s, c, a] = await Promise.all([ler(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), leitor ? { data: [] } : sb.from('fin_acessos').select('socio_id, email')]);
+  const erro = l.error || s.error || c.error || a.error;
   if (erro) { const falta = /PGRST205|42P01/.test(erro.code); el.innerHTML = `<div class="alert red"><b>${falta ? 'Falta ativar a contabilidade no banco' : 'Erro ao carregar'}</b>${falta ? 'Rode o arquivo supabase-contabilidade.sql no Supabase (SQL Editor) uma vez e recarregue esta página.' : esc(erro.message)}</div>`; return; }
-  D = { lanc: l.data, socios: s.data, condos: c.data };
-  const ctx = { el, sb, recarregar: (a) => abaContabilidade(el, sb, a) };
+  D = { lanc: l.data, socios: s.data, condos: c.data || [], leitor, acessos: new Map(a.data.map((x) => [x.socio_id, x.email])) };
+  const ctx = { el, sb, recarregar: (a) => abaContabilidade(el, sb, a, leitor) };
   el.innerHTML = `<div class="rk-abas ctAbas">${Object.entries(SUBS).map(([k, t]) => `<button type="button" data-sub="${k}">${t}</button>`).join('')}</div><div class="ctAviso" role="status">${aviso}</div><div class="ctC"></div>`;
   const abrir = () => { el.querySelectorAll('[data-sub]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sub === E.sub))); ({ geral: telaGeral, lanc: telaLanc, socios: telaSocios, entenda: telaEntenda })[E.sub](el.querySelector('.ctC'), ctx); };
   ctx.ir = (sub) => { E.sub = sub; el.querySelector('.ctAviso').innerHTML = ''; abrir(); };
@@ -60,6 +61,7 @@ function recuperar(r) {
 }
 
 function telaGeral(c, ctx) {
+  if (!D.lanc.length && D.leitor) { c.innerHTML = '<section class="card"><h3>Nenhum lançamento ainda</h3><p class="muted">Quando a diretoria lançar, o saldo e os gráficos aparecem aqui.</p></section>'; return; }
   if (!D.lanc.length) { c.innerHTML = `<section class="card"><h3>Nenhum lançamento ainda</h3><p class="muted">Lance o primeiro aporte, gasto ou recebimento. Os gráficos e o saldo aparecem aqui na hora.</p><button class="primary ctIr" type="button">Fazer o primeiro lançamento</button></section>`; c.querySelector('.ctIr').onclick = () => ctx.ir('lanc'); return; }
   const r = resumo(D.lanc, E.periodo), [sit, cls] = situacao(r.saldo), prev = D.lanc.filter((l) => !l.pago).sort((a, b) => a.data.localeCompare(b.data));
   const pagar = prev.filter((l) => NAT[l.natureza].sinal < 0).reduce((s, l) => s + cent(l.valor), 0), receber = prev.filter((l) => NAT[l.natureza].sinal > 0 && !l.em_bens).reduce((s, l) => s + cent(l.valor), 0);
@@ -73,8 +75,8 @@ function telaGeral(c, ctx) {
     <section class="card"><h3>Entradas e saídas por mês</h3><div class="ctGraf"></div></section>
     <section class="card"><h3>Para onde foi o dinheiro</h3>${cats.length ? `<div class="ctLeg">${cor('investimento')}Investimento ${cor('despesa')}Despesa</div><ul class="ctBar">${cats.map((x) => `<li><span>${esc(x.categoria)}</span><b>${reais(x.total)}</b><i style="width:${Math.max(1, x.total / maior * 100)}%;background:${NAT[x.natureza].cor}" title="${NAT[x.natureza].nome}"></i></li>`).join('')}</ul>` : '<p class="muted">Nenhum gasto neste período.</p>'}</section>
     ${cds.length ? `<section class="card"><h3>Resultado por condomínio</h3>${cds.map((x) => `<div class="aL"><div class="ctLin"><b>${esc(x.nome)}</b><b>${x.resultado > 0 ? 'Lucro' : x.resultado < 0 ? 'Prejuízo' : 'Zerado'} ${reais(Math.abs(x.resultado))}</b></div><div class="muted">Receita ${reais(x.receita)} · Despesa ${reais(x.despesa)}${x.investimento ? ` · Investimento ${reais(x.investimento)}` : ''}</div></div>`).join('')}</section>` : ''}
-    <section class="card"><h3>A pagar e a receber</h3>${prev.length ? `<p class="muted">A pagar ${reais(pagar)} · A receber ${reais(receber)}. Ainda não contam no saldo.</p>${prev.map((l) => `<div class="aL"><div class="ctLin"><span><b>${esc(l.descricao)}</b><br><span class="muted">${cor(l.natureza)}${nomeNat(l)} · ${l.data < hoje ? '<b class="tVerm">venceu em' : '<b>para'} ${dataBR(l.data)}</b></span></span><b>${sinal(l)}</b></div><button class="ghost p-peq" type="button" data-pagar="${l.id}">${NAT[l.natureza].sinal > 0 ? 'Marcar como recebido' : 'Marcar como pago'}</button></div>`).join('')}` : '<p class="muted">Nada previsto. Ao lançar, escolha "Previsto" para contas futuras.</p>'}<div class="ctMsg"></div></section>
-    <section class="card"><h3>Mostrar aos sócios</h3><p class="muted">O relatório tem o resumo, o gráfico, o que cada sócio colocou e todos os lançamentos do período.</p><div class="row"><button class="primary ctPdf" type="button">Abrir para PDF</button><button class="ghost ctEnv" type="button">Enviar resumo</button><button class="ghost ctCsv" type="button">Baixar planilha</button></div></section>`;
+    <section class="card"><h3>A pagar e a receber</h3>${prev.length ? `<p class="muted">A pagar ${reais(pagar)} · A receber ${reais(receber)}. Ainda não contam no saldo.</p>${prev.map((l) => `<div class="aL"><div class="ctLin"><span><b>${esc(l.descricao)}</b><br><span class="muted">${cor(l.natureza)}${nomeNat(l)} · ${l.data < hoje ? '<b class="tVerm">venceu em' : '<b>para'} ${dataBR(l.data)}</b></span></span><b>${sinal(l)}</b></div>${D.leitor ? '' : `<button class="ghost p-peq" type="button" data-pagar="${l.id}">${NAT[l.natureza].sinal > 0 ? 'Marcar como recebido' : 'Marcar como pago'}</button>`}</div>`).join('')}` : `<p class="muted">Nada previsto.${D.leitor ? '' : ' Ao lançar, escolha "Previsto" para contas futuras.'}</p>`}<div class="ctMsg"></div></section>
+    <section class="card"><h3>${D.leitor ? 'Baixar o relatório' : 'Mostrar aos sócios'}</h3><p class="muted">O relatório tem o resumo, o gráfico, o que cada sócio colocou e todos os lançamentos do período.</p><div class="row"><button class="primary ctPdf" type="button">Abrir para PDF</button><button class="ghost ctEnv" type="button">Enviar resumo</button><button class="ghost ctCsv" type="button">Baixar planilha</button></div></section>`;
   c.querySelector('.ctPer').onchange = (e) => { E.periodo = e.target.value; E.mes = ''; telaGeral(c, ctx); };
   c.querySelector('.ctEnt').onclick = () => { ctx.ir('entenda'); ctx.el.scrollIntoView(); };
   grafico(c.querySelector('.ctGraf'), porMes(D.lanc, E.periodo));
@@ -83,8 +85,9 @@ function telaGeral(c, ctx) {
     if (error) { b.disabled = false; c.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(error.message)}</div>`; return; }
     ctx.recarregar('<div class="alert green"><b>Baixado com a data de hoje</b>Se foi em outro dia, corrija em Lançamentos.</div>'); }; });
   c.querySelector('.ctPdf').onclick = () => relatorio(E.periodo); c.querySelector('.ctCsv').onclick = () => baixarCsv(E.periodo);
-  c.querySelector('.ctEnv').onclick = async () => { const text = textoResumo(E.periodo); try { if (navigator.share) return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; } window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); };
+  c.querySelector('.ctEnv').onclick = () => enviar(textoResumo(E.periodo));
 }
+async function enviar(text) { try { if (navigator.share) return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; } window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); }
 const nomeNat = (l) => NAT[l.natureza].nome + (l.em_bens ? ' em bens' : '');
 const sinal = (l) => (l.em_bens ? '' : NAT[l.natureza].sinal > 0 ? '+ ' : '− ') + reais(cent(l.valor));
 
@@ -198,24 +201,27 @@ function ligarComprovantes(raiz, sb, erro) {
     if (w) { w.opener = null; w.location = data.signedUrl; } else location.href = data.signedUrl; }; });
 }
 
+const verLanc = (l) => `<div class="ctVer"><p>${l.pago ? 'Já foi pago ou recebido.' : 'Previsto: ainda não conta no saldo.'}${l.observacao ? `<br>${esc(l.observacao)}` : ''}</p>${l.comprovante ? `<button class="ghost p-peq" type="button" data-comp="${l.id}">${ic('doc')}Ver comprovante</button>` : ''}<div class="ctMsg" role="status"></div></div>`;
 function telaLanc(c, ctx) {
-  c.innerHTML = `<section class="card"><details${D.lanc.length ? '' : ' open'}><summary>${ic('mais')}Novo lançamento</summary><div style="margin-top:12px">${formLanc(null)}</div></details></section>
+  c.innerHTML = `${D.leitor ? '' : `<section class="card"><details${D.lanc.length ? '' : ' open'}><summary>${ic('mais')}Novo lançamento</summary><div style="margin-top:12px">${formLanc(null)}</div></details></section>`}
     <section class="card"><h3>Lançamentos</h3><div class="conv-f"><input class="ctQ" type="search" placeholder="Pesquisar" aria-label="Pesquisar" value="${esc(E.busca)}"><select class="ctN" aria-label="Tipo"><option value="">Todos os tipos</option>${Object.entries(NAT).map(([k, v]) => `<option value="${k}"${E.nat === k ? ' selected' : ''}>${v.nome}</option>`).join('')}</select></div><p class="muted ctQtd" role="status"></p><div class="ctL"></div></section>
-    <section class="card"><details class="ctHist"><summary>Histórico de alterações e exclusões</summary><div class="muted" style="margin-top:8px">Carregando…</div></details></section>
+    ${D.leitor ? '' : '<section class="card"><details class="ctHist"><summary>Histórico de alterações e exclusões</summary><div class="muted" style="margin-top:8px">Carregando…</div></details></section>'}
     <datalist id="ctProjs">${[...new Set(D.lanc.map((l) => l.projeto).filter(Boolean))].map((p) => `<option value="${esc(p)}">`).join('')}</datalist>`;
   const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), socio = new Map(D.socios.map((s) => [s.id, s.nome])), condo = new Map(D.condos.map((x) => [x.id, x.nome]));
   const q = c.querySelector('.ctQ'), n = c.querySelector('.ctN'), ul = c.querySelector('.ctL');
   const pintar = () => {
     E.busca = q.value; E.nat = n.value; const t = semAcento(q.value).split(/\s+/).filter(Boolean);
     const ls = D.lanc.filter((l) => { if (n.value && l.natureza !== n.value) return false; const s = semAcento([l.descricao, l.categoria, l.projeto, l.observacao, socio.get(l.socio_id), condo.get(l.condominio_id), dataBR(l.data), Number(l.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })].join(' ')); return t.every((x) => s.includes(x)); });
-    c.querySelector('.ctQtd').textContent = ls.length ? `${plural(ls.length, 'lançamento', 'lançamentos')}. Toque para ver, corrigir ou excluir.` : 'Nada encontrado.';
+    c.querySelector('.ctQtd').textContent = ls.length ? `${plural(ls.length, 'lançamento', 'lançamentos')}. ${D.leitor ? 'Toque para ver os detalhes.' : 'Toque para ver, corrigir ou excluir.'}` : 'Nada encontrado.';
     let mes = '';
     ul.innerHTML = ls.map((l) => { const m = l.data.slice(0, 7), cab = m === mes ? '' : `<h4 class="ctMes">${perTxt(m)}</h4>`; mes = m;
       return `${cab}<details class="cItem ctItem" data-l="${l.id}"><summary><span class="ctLin"><b>${esc(l.descricao)}</b><b>${sinal(l)}</b></span><span class="muted">${cor(l.natureza)}${dataBR(l.data)} · ${nomeNat(l)}${[l.categoria, socio.get(l.socio_id), condo.get(l.condominio_id), l.projeto].filter(Boolean).map((x) => ` · ${esc(x)}`).join('')}</span>${l.pago ? '' : ' <span class="tag gold">Previsto</span>'}${l.comprovante ? '' : l.pago ? ' <span class="muted"><b>Sem comprovante</b></span>' : ''}</summary></details>`; }).join('');
     // O formulário só é montado ao abrir: a lista pode ter centenas de linhas.
+    if (D.leitor) return ul.querySelectorAll('details').forEach((d) => { d.ontoggle = () => { if (d.open && !d.querySelector('.ctVer')) { d.insertAdjacentHTML('beforeend', verLanc(D.lanc.find((l) => l.id === d.dataset.l))); ligarComprovantes(d, ctx.sb, (t) => { d.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(t)}</div>`; }); } }; });
     ul.querySelectorAll('details').forEach((d) => { d.ontoggle = () => { if (d.open && !d.querySelector('form')) { d.insertAdjacentHTML('beforeend', formLanc(D.lanc.find((l) => l.id === d.dataset.l))); ligarForm(d.querySelector('form'), ctx); } }; });
   };
-  q.oninput = pintar; n.onchange = pintar; ligarForm(c.querySelector('.ctForm'), ctx); pintar();
+  q.oninput = pintar; n.onchange = pintar; pintar(); if (D.leitor) return;
+  ligarForm(c.querySelector('.ctForm'), ctx);
   const h = c.querySelector('.ctHist');
   h.ontoggle = async () => {
     if (!h.open) return; const { data, error } = await ctx.sb.from('fin_historico').select('*').order('id', { ascending: false }).limit(100), alvo = h.querySelector('div');
@@ -235,16 +241,45 @@ function telaSocios(c, ctx) {
       <p>${s.total ? `${(s.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro colocado pelos sócios.` : 'Nenhum aporte em dinheiro.'}${s.bens ? ` Colocou ${reais(s.bens)} em bens.` : ''}${s.recebeu ? ` Já recebeu de volta ${reais(s.recebeu)}.` : ''}${s.previsto ? ` Combinado e ainda não pago: ${reais(s.previsto)}.` : ''}</p>
       ${s.destinos.length ? `<h4 class="ctMes">Onde investiu</h4>${s.destinos.map(destino).join('')}` : ''}
       ${s.aportes.length ? `<details><summary>Ver ${plural(s.aportes.length, 'movimento', 'movimentos')}</summary>${s.aportes.map((l) => `<div class="aL"><div class="ctLin"><span>${esc(l.descricao)}<br><span class="muted">${dataBR(l.data)} · ${nomeNat(l)}${l.pago ? '' : ' · previsto'}</span></span><b>${reais(cent(l.valor))}</b></div>${l.comprovante ? `<button class="ghost p-peq" type="button" data-comp="${l.id}">Ver comprovante</button>` : ''}</div>`).join('')}</details>` : ''}
-      <details><summary>Editar sócio</summary><div style="margin-top:12px">${form(s)}</div></details></section>`).join('')}
-    <section class="card"><details${ss.length ? '' : ' open'}><summary>${ic('mais')}Cadastrar sócio</summary><div style="margin-top:12px">${form(null)}</div></details></section>
+      ${D.leitor ? '<div class="ctMsg" role="status"></div>' : `<details class="ctAc"><summary>${D.acessos.has(s.id) ? 'Acesso à plataforma: ligado' : 'Dar acesso à plataforma'}</summary><div style="margin-top:12px">${formAcesso(s)}</div></details>
+      <details><summary>Editar sócio</summary><div style="margin-top:12px">${form(s)}</div></details>`}</section>`).join('')}
+    ${D.leitor ? '' : `<section class="card"><details${ss.length ? '' : ' open'}><summary>${ic('mais')}Cadastrar sócio</summary><div style="margin-top:12px">${form(null)}</div></details></section>`}
     <p class="muted">A porcentagem mostra quanto cada um colocou em dinheiro. Ela não define a parte de cada sócio na empresa: isso é o contrato social que diz.</p>`;
-  c.querySelectorAll('section').forEach((x) => ligarComprovantes(x, ctx.sb, (t) => { x.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(t)}</div>`; x.querySelector('.ctMsg').closest('details').open = true; }));
+  c.querySelectorAll('section').forEach((x) => ligarComprovantes(x, ctx.sb, (t) => { x.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(t)}</div>`; const d = x.querySelector('.ctMsg').closest('details'); if (d) d.open = true; }));
+  c.querySelectorAll('.ctAForm').forEach((f) => ligarAcesso(f, ctx));
   c.querySelectorAll('.ctSForm').forEach((f) => {
-    const id = f.dataset.id, msg = f.querySelector('.ctMsg'), erro = (e) => { msg.innerHTML = `<div class="conv-erro">${esc(e.code === '23505' ? 'Já existe um sócio com este nome.' : e.code === '23503' ? 'Este sócio tem lançamentos. Exclua ou corrija os lançamentos dele antes.' : e.message)}</div>`; };
+    const id = f.dataset.id, msg = f.querySelector('.ctMsg'), erro = (e) => { msg.innerHTML = `<div class="conv-erro">${esc(e.code === '23505' ? 'Já existe um sócio com este nome.' : e.code === '23503' ? D.acessos.has(id) ? 'Este sócio tem acesso à plataforma. Desligue o acesso antes de excluir.' : 'Este sócio tem lançamentos. Exclua ou corrija os lançamentos dele antes.' : e.message)}</div>`; };
     f.onsubmit = async (e) => { e.preventDefault(); const v = { nome: f.elements.nome.value.trim(), observacao: f.elements.obs.value.trim() }; if (!v.nome) return erro({ message: 'Escreva o nome.' });
       const { error } = id ? await ctx.sb.from('fin_socios').update(v).eq('id', id) : await ctx.sb.from('fin_socios').insert(v); if (error) return erro(error); ctx.recarregar(`<div class="alert green"><b>${id ? 'Alterado' : 'Cadastrado'}</b>${esc(v.nome)}</div>`); };
     if (id) f.querySelector('.ctSExc').onclick = async (e) => { if (!e.target.dataset.sim) { e.target.dataset.sim = 1; e.target.textContent = 'Toque de novo para excluir'; return; } const { error } = await ctx.sb.from('fin_socios').delete().eq('id', id); if (error) return erro(error); ctx.recarregar('<div class="alert green"><b>Sócio excluído</b></div>'); };
   });
+}
+
+// ---------- Acesso do sócio ----------
+const LINK = 'https://aratan2026.github.io/aratan-escalas/pops/#diretoria';
+const senhaNova = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(10)); return [...r].map((n) => a[n % a.length]).join(''); };
+function formAcesso(s) {
+  const email = D.acessos.get(s.id);
+  return `<form class="dir-form ctAForm" data-id="${s.id}"><p class="muted">${email ? `Entra com <b>${esc(email)}</b> e só vê a Contabilidade. Para dar uma senha nova, preencha de novo: a antiga para de funcionar.` : 'O sócio entra com o próprio e-mail e vê toda a Contabilidade, com os comprovantes. Não lança, não altera e não vê o restante do painel.'}</p>
+    <label>E-mail do sócio<input name="email" type="email" required maxlength="200" autocomplete="off" value="${esc(email)}"></label><label>Senha<input name="senha" required minlength="8" maxlength="72" autocomplete="off" value="${senhaNova()}"><span class="muted">Sugestão pronta. Pode trocar.</span></label>
+    <button class="primary" type="submit">${email ? 'Salvar senha nova' : 'Criar acesso'}</button>${email ? '<button class="ghost ctADes" type="button">Desligar acesso</button>' : ''}<div class="ctAMsg" role="status"></div></form>`;
+}
+function ligarAcesso(f, ctx) {
+  const s = D.socios.find((x) => x.id === f.dataset.id), msg = f.querySelector('.ctAMsg'), des = f.querySelector('.ctADes');
+  const pedir = async (dados) => {
+    f.querySelectorAll('button').forEach((b) => { b.disabled = true; }); msg.innerHTML = '<div class="muted">Salvando…</div>';
+    const { data, error } = await ctx.sb.functions.invoke('socio-acesso', { body: { ...dados, socio: s.id } });
+    if (!error && data?.ok) return true;
+    f.querySelectorAll('button').forEach((b) => { b.disabled = false; }); msg.innerHTML = `<div class="conv-erro">${esc(data?.erro || 'Não consegui concluir. Verifique a internet e tente de novo.')}</div>`; return false;
+  };
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const email = f.elements.email.value.trim().toLowerCase(), senha = f.elements.senha.value;
+    if (!await pedir({ acao: 'criar', email, senha })) return;
+    await ctx.recarregar(`<div class="alert green"><b>Acesso de ${esc(s.nome)} pronto</b>E-mail: ${esc(email)}<br>Senha: <strong>${esc(senha)}</strong><br>Anote ou envie agora: a senha não aparece de novo.<div class="row"><button class="primary p-peq ctAEnv" type="button">Enviar ao sócio</button></div></div>`);
+    ctx.el.scrollIntoView({ block: 'start' });
+    ctx.el.querySelector('.ctAEnv').onclick = () => enviar(`*ARATAN · Contabilidade*\nSeu acesso de sócio está pronto.\n\nLink: ${LINK}\nE-mail: ${email}\nSenha: ${senha}\n\nDepois de entrar, você pode trocar a senha no fim da página.`);
+  };
+  if (des) des.onclick = async () => { if (!des.dataset.sim) { des.dataset.sim = 1; des.textContent = 'Toque de novo para desligar'; return; } if (await pedir({ acao: 'desligar' })) ctx.recarregar(`<div class="alert green"><b>Acesso desligado</b>${esc(s.nome)} não entra mais na plataforma.</div>`); };
 }
 
 // ---------- Entenda ----------
