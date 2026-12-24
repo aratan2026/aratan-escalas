@@ -192,3 +192,19 @@ language sql security definer set search_path = '' as $$ update public.fin_entra
 revoke all on function public.fin_avisar_entrada(bigint) from public, anon, authenticated;
 revoke all on function public.fin_entrar(text), public.fin_sem_avisos(text), public.fin_trocou(), public.fin_entradas_vistas() from public, anon;
 grant execute on function public.fin_entrar(text), public.fin_sem_avisos(text), public.fin_trocou(), public.fin_entradas_vistas() to authenticated;
+
+-- ---------- Entrada do sócio pelo nome ----------
+-- login = nome como a diretoria escreveu; login_chave = o mesmo nome sem acento e em minúsculas, para comparar (função "socio-acesso").
+alter table public.fin_acessos add column if not exists login text not null default '', add column if not exists login_chave text unique;
+-- Tentativas de senha por nome: 5 em 15 minutos. Só a função "socio-acesso" usa.
+create table if not exists public.fin_tentativas (login text primary key, n int not null default 1, desde timestamptz not null default now());
+alter table public.fin_tentativas enable row level security;
+revoke all on public.fin_tentativas from public, anon, authenticated;
+create or replace function public.fin_tentar(p_login text) returns boolean
+language sql security definer set search_path = '' as $$
+  insert into public.fin_tentativas as t (login) values (p_login)
+  on conflict (login) do update set n = case when t.desde < now() - interval '15 minutes' then 1 else t.n + 1 end, desde = case when t.desde < now() - interval '15 minutes' then now() else t.desde end
+  returning n <= 5;
+$$;
+revoke all on function public.fin_tentar(text) from public, anon, authenticated;
+do $$ begin grant select, delete on public.fin_tentativas to service_role; grant execute on function public.fin_tentar(text) to service_role; exception when undefined_object then null; end $$;

@@ -342,7 +342,7 @@ function telaEntenda(c) {
 
 // ---------- Minha conta ----------
 function formSenha(el, trocou) {
-  el.innerHTML = `<form id="dNova" class="dir-form"><input type="email" autocomplete="username" value="${esc(X.email)}" hidden><label>Senha nova, com pelo menos 8 caracteres<input id="dNovaSenha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><label>Repita a senha nova<input id="dNovaSenha2" type="password" autocomplete="new-password" required></label><button class="primary" type="submit">Salvar senha nova</button><div id="dNovaMsg" role="status"></div></form>`;
+  el.innerHTML = `<form id="dNova" class="dir-form"><input type="text" autocomplete="username" value="${esc(X.email)}" hidden><label>Senha nova, com pelo menos 8 caracteres<input id="dNovaSenha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><label>Repita a senha nova<input id="dNovaSenha2" type="password" autocomplete="new-password" required></label><button class="primary" type="submit">Salvar senha nova</button><div id="dNovaMsg" role="status"></div></form>`;
   el.querySelector('form').onsubmit = async (e) => {
     e.preventDefault(); const s = el.querySelector('#dNovaSenha').value, m = el.querySelector('#dNovaMsg'), b = e.target.querySelector('button'), erro = (t) => { m.innerHTML = `<div class="conv-erro">${t}</div>`; };
     if (s !== el.querySelector('#dNovaSenha2').value) return erro('As duas senhas estão diferentes. Digite de novo.');
