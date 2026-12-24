@@ -235,12 +235,12 @@ summary{min-height:28px}
 .dock{display:none}
 @media (max-width:759px){
   body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-  .dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--line);padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid var(--line);padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
   .dock{transition:visibility 0s .4s!important} /* volta com atraso: senão cobre o botão no meio do toque */
   #btn{flex-basis:100%} /* deixa o canto direito livre para o botão de voz */
   .jv-fab{width:56px;height:56px;padding:0!important;justify-content:center;border-radius:18px!important}.jv-fab span{display:none}
   .dock a{display:grid;justify-items:center;gap:3px;text-decoration:none;color:var(--grey);font-size:12px;font-weight:700;padding:2px 0;border-radius:14px}
-  .dock .ic{margin:0;width:56px;height:32px;padding:5px 0;border-radius:12px;transition:background .2s,color .2s}
+  .dock .ic{margin:0;width:48px;height:32px;padding:5px 0;border-radius:12px;transition:background .2s,color .2s}
   .dock [aria-current]{color:var(--navy)}.dock [aria-current] .ic{background:var(--navy);color:var(--gold)}
   body:has(textarea:focus,input:not([type=checkbox]):not([type=file]):focus) .dock{visibility:hidden;transition:none!important}
 }
@@ -267,6 +267,20 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 @keyframes traco{from{stroke-dashoffset:50}to{stroke-dashoffset:0}}
 .l-barra{height:10px}.l-barra i{border-radius:99px}
 #mic.ouvindo{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+/* Provinha e ranking */
+.pv-q{border:0;margin:0;padding:18px 0 4px;min-width:0;border-top:1px solid var(--line)}.pv-q legend{float:left;width:100%;font-weight:700;color:var(--navy);font-size:17px;line-height:1.35;padding:0;margin:0 0 10px}.pv-q legend small{display:block;color:var(--gold);font-size:13px}
+.pv-o{clear:both;display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 14px;margin:8px 0;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;line-height:1.35;transition:border-color .15s,background .15s}
+.pv-o input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--navy)}.pv-o:has(input:checked){border-color:var(--navy);background:var(--goldl)}.pv-o:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.pv-o .ic{margin:0;flex:none}.pv-r .pv-o{cursor:default}.pv-o.certa{border-color:#2E9B57;background:#E7F5EC;color:#1E6B3A;font-weight:700}.pv-o.errada{border-color:var(--red);background:var(--redl);color:var(--red)}.pv-o small{display:block;font-weight:400}
+.pv-nota{text-align:center}.pv-nota b{display:block;color:var(--navy);font-size:64px;font-weight:900;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pv-cta{background:var(--navy);color:#fff;border-radius:16px;padding:16px;margin:4px 0 16px}.pv-cta b{display:block;font-size:18px}.pv-cta .primary{display:block;width:100%;margin-top:12px;background:var(--gold);color:var(--navy);box-shadow:none}
+.pv-meus{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 0;padding:0;text-align:center}.pv-meus div{background:rgba(255,255,255,.08);border-radius:14px;padding:10px 4px}.pv-meus dt{font-size:13px;opacity:.8}.pv-meus dd{margin:0;font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.rk-abas{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--light);border-radius:14px;padding:4px;margin-bottom:8px}.rk-abas button{background:none;color:var(--grey);padding:8px;min-height:44px;border-radius:11px}.rk-abas [aria-pressed=true]{background:#fff;color:var(--navy);box-shadow:var(--sombra)}
+.rk{list-style:none;margin:0;padding:0}.rk li{display:grid;grid-template-columns:38px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.rk li:first-child{border-top:0}
+.rk i{font-style:normal;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--light);color:var(--grey);font-weight:900;font-variant-numeric:tabular-nums}.rk .p1 i{background:var(--navy);color:var(--gold)}.rk .p2 i,.rk .p3 i{background:var(--goldl);color:#6b4f1d}
+.rk b{color:var(--navy);display:block;line-height:1.25;overflow-wrap:anywhere}.rk small{color:var(--grey);font-size:13px}.rk strong{color:var(--navy);font-size:20px;font-weight:900;text-align:right;line-height:1.1;font-variant-numeric:tabular-nums}.rk strong small{display:block;font-weight:400}
+.rk .eu{background:var(--goldl);border-radius:14px;margin:0 -10px;padding:12px 10px;border-top-color:transparent}.rk .eu+li{border-top-color:transparent}
 
 /* Diretoria */
 .abas{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
@@ -297,6 +311,7 @@ __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.pn
     <a class="opcao larga" href="#pops"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-pops"/></svg></span><span><b>Assistente de POPs</b><small>Descreva uma ocorrência e veja o procedimento certo. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
     <a class="opcao" href="#leitura" id="opLeitura"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg></span><span><b>POP do dia</b><small>Leitura obrigatória: um procedimento por dia, com o seu ciente.</small></span></a>
     <a class="opcao" href="#ponto"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg></span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída no posto, com a sua localização.</small></span></a>
+    <a class="opcao larga" href="#ranking"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg></span><span><b>Ranking da equipe</b><small>Os pontos das provinhas dos POPs, no geral e no seu condomínio.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
   </div>
   <div id="instalarInicio"></div>
 </section>
@@ -334,7 +349,7 @@ __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.pn
     </details>
   </section>
 </main>
-<nav class="dock" aria-label="Telas do aplicativo"><a href="#" data-tela="inicio"><svg class="ic" aria-hidden="true"><use href="#i-casa"/></svg><span>Início</span></a><a href="#pops" data-tela="pops"><svg class="ic" aria-hidden="true"><use href="#i-pops"/></svg><span>POPs</span></a><a href="#leitura" data-tela="leitura"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg><span>POP do dia</span></a><a href="#ponto" data-tela="ponto"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg><span>Ponto</span></a></nav>
+<nav class="dock" aria-label="Telas do aplicativo"><a href="#" data-tela="inicio"><svg class="ic" aria-hidden="true"><use href="#i-casa"/></svg><span>Início</span></a><a href="#pops" data-tela="pops"><svg class="ic" aria-hidden="true"><use href="#i-pops"/></svg><span>POPs</span></a><a href="#leitura" data-tela="leitura"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg><span>POP do dia</span></a><a href="#ranking" data-tela="ranking"><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg><span>Ranking</span></a><a href="#ponto" data-tela="ponto"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg><span>Ponto</span></a></nav>
 <footer><i>A excelência de ser bem cuidado, todos os dias.</i>POPs em Minuta 0.1, sujeitos à aprovação da Direção (RIC-ARA-001, Art. 571). Este assistente orienta; não substitui o julgamento do profissional nem o acionamento de emergência.</footer>
 
 <script>

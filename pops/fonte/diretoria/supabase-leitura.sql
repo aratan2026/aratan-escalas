@@ -114,24 +114,41 @@ begin
       from public.leitura_cientes x join public.leitura_versoes v on v.id = x.versao_id where x.colaborador_id = v_id order by x.id desc limit 60) h), '[]'::jsonb));
 end $$;
 
--- Abre o POP do dia. Escolhe, entre os que faltam no ciclo: primeiro os nunca lidos ou com texto novo, depois os lidos há mais tempo.
+-- POPs que os colegas do mesmo condomínio já leram ou abriram hoje. Serve para cada um ter um POP diferente no dia.
+create or replace function public.leitura_dos_colegas(p_colab uuid) returns text[]
+language sql stable security definer set search_path = public as $$
+  with c as (select o.id from public.ponto_colaboradores o join public.ponto_colaboradores e on e.id = p_colab and o.condominio_id = e.condominio_id where o.id <> p_colab and o.ativo)
+  select coalesce(array_agg(z.code), '{}') from (
+    select x.code from public.leitura_cientes x where x.dia = public.leitura_hoje() and x.colaborador_id in (select id from c)
+    union select v.code from public.leitura_pendentes p join public.leitura_versoes v on v.id = p.versao_id
+      where (p.aberto_em at time zone 'America/Sao_Paulo')::date = public.leitura_hoje() and p.colaborador_id in (select id from c)) z;
+$$;
+
+-- Abre o POP do dia, entre os que faltam no ciclo da pessoa. Ordem de escolha: um que nenhum colega do condomínio tenha hoje;
+-- depois os nunca lidos ou com texto novo; depois o seguinte ao último que ela leu, em roda. Se só sobrar um repetido, repete
+-- (a provinha então sorteia perguntas diferentes).
 create or replace function public.leitura_abrir(p_token text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare v_id uuid := public.ponto_sessao(p_token); v_ciclo int; v public.leitura_versoes; v_code text; v_ord int; v_tot int;
+declare v_id uuid := public.ponto_sessao(p_token); v_ciclo int; v public.leitura_versoes; v_code text; v_ord int; v_tot int; v_hoje boolean; v_col text[]; v_ult int; v_max int;
 begin
   if v_id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
+  perform pg_advisory_xact_lock(hashtext('leitura:' || condominio_id::text)) from public.ponto_colaboradores where id = v_id;   -- colegas abrindo juntos não pegam o mesmo POP
   perform 1 from public.ponto_colaboradores where id = v_id for update;
   if exists (select 1 from public.leitura_cientes where colaborador_id = v_id and dia = public.leitura_hoje()) then return jsonb_build_object('ok', true, 'feito', true); end if;
-  v_ciclo := public.leitura_ciclo(v_id);
-  -- Continua o mesmo POP que ficou pendente (no texto em vigor hoje).
-  select a.code into v_code from public.leitura_pendentes p join public.leitura_versoes a on a.id = p.versao_id where p.colaborador_id = v_id;
-  select n.* into v from public.leitura_versoes n where n.vigente and n.code = v_code
+  v_ciclo := public.leitura_ciclo(v_id); v_col := public.leitura_dos_colegas(v_id);
+  -- Continua o mesmo POP que ficou pendente (no texto em vigor hoje), a não ser que um colega já esteja com ele hoje.
+  select a.code, (p.aberto_em at time zone 'America/Sao_Paulo')::date = public.leitura_hoje() into v_code, v_hoje
+    from public.leitura_pendentes p join public.leitura_versoes a on a.id = p.versao_id where p.colaborador_id = v_id;
+  select n.* into v from public.leitura_versoes n where n.vigente and n.code = v_code and (v_hoje or n.code <> all (v_col))
     and not exists (select 1 from public.leitura_cientes x where x.colaborador_id = v_id and x.ciclo = v_ciclo and x.code = n.code);
   if v.id is null then
+    select max(ordem) into v_max from public.leitura_versoes where vigente;
+    select n.ordem into v_ult from public.leitura_cientes x join public.leitura_versoes n on n.code = x.code and n.vigente where x.colaborador_id = v_id order by x.id desc limit 1;
     select n.* into v from public.leitura_versoes n
-      left join lateral (select x.versao_id, x.ciente_em from public.leitura_cientes x where x.colaborador_id = v_id and x.code = n.code order by x.id desc limit 1) u on true
+      left join lateral (select x.versao_id from public.leitura_cientes x where x.colaborador_id = v_id and x.code = n.code order by x.id desc limit 1) u on true
       where n.vigente and not exists (select 1 from public.leitura_cientes x where x.colaborador_id = v_id and x.ciclo = v_ciclo and x.code = n.code)
-      order by (u.versao_id is null or u.versao_id <> n.id) desc, u.ciente_em nulls first, n.ordem, n.code limit 1;
+      order by (n.code = any (v_col)), (u.versao_id is null or u.versao_id <> n.id) desc,
+        mod(n.ordem - coalesce(v_ult, 0) - 1 + 2 * (v_max + 1), v_max + 1), n.code limit 1;
   end if;
   if v.id is null then return jsonb_build_object('ok', false, 'erro', 'vazio', 'mensagem', 'A diretoria ainda não liberou os POPs para leitura.'); end if;
   insert into public.leitura_pendentes (colaborador_id, versao_id, ciclo, aberto_em) values (v_id, v.id, v_ciclo, now())
@@ -236,7 +253,7 @@ begin
 end $$;
 
 -- ---------- Quem pode chamar o quê ----------
-revoke all on function public.leitura_travar(), public.leitura_hoje(), public.leitura_minimo(jsonb), public.leitura_codigo(public.leitura_cientes), public.leitura_ciclo(uuid),
+revoke all on function public.leitura_travar(), public.leitura_hoje(), public.leitura_minimo(jsonb), public.leitura_codigo(public.leitura_cientes), public.leitura_ciclo(uuid), public.leitura_dos_colegas(uuid),
   public.leitura_situacao(text), public.leitura_abrir(text), public.leitura_ciente(text, bigint, text),
   public.leitura_estado(jsonb), public.leitura_liberar(jsonb), public.leitura_consultar(date, date, uuid), public.leitura_comprovante(bigint) from public, anon, authenticated;
 grant execute on function public.leitura_situacao(text), public.leitura_abrir(text), public.leitura_ciente(text, bigint, text) to anon, authenticated;

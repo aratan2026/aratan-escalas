@@ -30,6 +30,7 @@ function pontoSessaoCaiu(){ PONTO.token = ""; localStorage.removeItem("ara_ponto
 
 async function pontoAbrir(){
   if (PONTO.destino === "leitura") return leituraAbrir();
+  if (PONTO.destino === "ranking") return rankingAbrir();
   pontoParar();
   if (!PONTO.token) return pontoLogin();
   pontoEl().innerHTML = `<section class="hero">Carregando seu ponto…</section>`;
@@ -105,8 +106,8 @@ setInterval(pontoVerFila, 60000);
 if (PONTO.token && location.hash !== "#ponto") pontoAtualizar().catch(() => {}); else pontoVerFila();
 
 function pontoLogin(msg){
-  const ler = PONTO.destino === "leitura"; leituraParar();
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
+  const ler = PONTO.destino !== "ponto", rk = PONTO.destino === "ranking"; leituraParar();
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${rk ? "Ranking" : ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${rk ? "Entre para ver o ranking" : ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
     ${msg ? `<div class="alert amber" style="margin:0 0 12px">${esc(msg)}</div>` : ""}
     <form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
