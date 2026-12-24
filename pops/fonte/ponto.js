@@ -153,7 +153,7 @@ function pontoTela(){
   const botao = t => `<button type="button" class="${t === s.proximo ? "primary p-grande" : "ghost p-peq"}" data-ponto="${t}">${ic(t)}${t === s.proximo ? "Registrar: " : ""}${PONTO_TIPOS[t]}</button>`;
   const grupos = []; regs.forEach(r => { let g = grupos.find(x => x.j === r.jornada); if (!g) grupos.push(g = { j: r.jornada, r: [] }); g.r.push(r); });
   pontoEl().innerHTML = `<section class="topo p-topo"><div class="dir-top"><div><div class="kicker">${ic("predio")}${esc(s.condominio)}</div><h1>Olá, ${esc(s.nome.split(" ")[0])}</h1></div><button class="ghost p-peq" id="pSair" type="button">Sair</button></div><figure class="p-frase"><blockquote>${esc(frase.texto)}</blockquote>${frase.autor ? `<figcaption>${esc(frase.autor)}</figcaption>` : ""}</figure><div class="mostrador" data-relogio="servidor"></div>
-      <div id="pLembrete"></div>${botao(s.proximo)}</section>
+      <div id="pLocal"></div><div id="pLembrete"></div>${botao(s.proximo)}</section>
     <section class="card"><div id="pLeitura"></div>${pontoMarcos(s, grupos)}
       ${ult ? `<p class="lead">Último registro: <b>${PONTO_TIPOS[ult.tipo]}</b>, ${pontoDia(ult.momento)} às ${pontoHora(ult.momento)}.</p>` : `<p class="lead">Você ainda não tem registros.</p>`}
       ${s.jornada ? `<p class="muted">Sua jornada: ${["entrada", "almoco_saida", "almoco_volta", "saida"].filter(t => s.jornada[t]).map(t => `${PONTO_TIPOS[t].toLowerCase()} <b>${s.jornada[t]}</b>`).join(" · ")}</p>` : ""}
@@ -162,7 +162,7 @@ function pontoTela(){
     <section class="card"><div class="kicker">Meus últimos 15 dias</div>${grupos.length ? grupos.reverse().map(g => `<div class="p-dia"><b>${pontoDia(g.r[0].momento)}</b><div>${g.r.map(r => `<span>${PONTO_TIPOS[r.tipo]} <b>${pontoHora(r.momento)}</b></span>`).join("")}</div></div>`).join("") : `<p class="muted">Seus registros vão aparecer aqui.</p>`}</section>
     <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">${ic("chave")}Trocar minha senha</button></section>
     <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento, o horário e, se for o caso, o aviso de horário com o seu ciente, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência. Se o celular estiver sem internet, o registro fica guardado nele e é enviado depois, com essa informação.</p></details></section>`;
-  const vez = PONTO.vez, rel = setInterval(() => vez === PONTO.vez && document.getElementById("pLembrete") ? pontoLembrete() : clearInterval(rel), 15000); pontoLembrete(); relogioTique();
+  const vez = PONTO.vez, rel = setInterval(() => vez === PONTO.vez && document.getElementById("pLembrete") ? pontoLembrete() : clearInterval(rel), 15000); pontoLembrete(); relogioTique(); localConferir(true);
   leituraAviso(document.getElementById("pLeitura"));
   pontoEl().querySelectorAll("[data-ponto]").forEach(b => b.onclick = () => pontoComecar(b.dataset.ponto));
   document.getElementById("pSenha").onclick = pontoSenha;
@@ -210,9 +210,9 @@ function pontoSenha(){
   };
 }
 
-function pontoErro(msg, denovo){
+function pontoErro(msg, denovo, local){
   pontoParar();
-  pontoEl().innerHTML = `<section class="hero"><div class="alert red" role="alert" style="margin:0"><b>Ponto não registrado</b>${esc(msg)}</div><div class="row"><button class="primary" id="pDeNovo" type="button">Tentar de novo</button><button class="ghost" id="pVoltar" type="button">Voltar</button></div><p class="muted">Se você está no posto e não consegue registrar, avise a Gerência agora para ela anotar seu horário.</p></section>`;
+  pontoEl().innerHTML = `<section class="hero"><div class="alert red" role="alert" style="margin:0"><b>Ponto não registrado</b>${esc(msg)}${local ? localPassos(local) : ""}</div><div class="row"><button class="primary" id="pDeNovo" type="button">Tentar de novo</button><button class="ghost" id="pVoltar" type="button">Voltar</button></div><p class="muted">Se você está no posto e não consegue registrar, avise a Gerência agora para ela anotar seu horário.</p></section>`;
   document.getElementById("pDeNovo").onclick = denovo; document.getElementById("pVoltar").onclick = pontoAbrir;
 }
 
@@ -220,13 +220,19 @@ function pontoErro(msg, denovo){
 function pontoGps(ms){
   return new Promise((ok, falha) => {
     if (!navigator.geolocation) return falha(new Error("Este aparelho não informa a localização."));
-    const l = []; let id, fim = false, dif = null;
-    const parar = () => { if (fim) return; fim = true; navigator.geolocation.clearWatch(id); clearTimeout(t1); clearTimeout(t2);
-      if (!l.length) return falha(new Error("Não consegui a localização. Ligue a localização do celular, vá para um lugar aberto e tente de novo."));
+    const l = []; let id, fim = false, dif = null, t3;
+    const parar = () => { if (fim) return; fim = true; navigator.geolocation.clearWatch(id); clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
+      if (!l.length) return falha(t3 ? Object.assign(new Error("A localização do celular parece desligada. Toque em Tentar de novo e ligue quando o celular pedir, ou siga este caminho:"), { local: "desligada" }) : new Error("Não consegui a localização. Ligue a localização do celular, vá para um lugar aberto e tente de novo."));
       const m = l.reduce((a, b) => b[2] < a[2] ? b : a); ok({ lat: m[0], lng: m[1], prec: m[2], leituras: l.slice(-60), dif }); };
     const t1 = setTimeout(() => { if (l.length) parar(); }, ms), t2 = setTimeout(parar, navigator.onLine === false ? 60000 : 25000);   // sem internet, o GPS demora mais para achar os satélites
     id = navigator.geolocation.watchPosition(p => { const c = p.coords; dif = Math.round(p.timestamp - Date.now()); l.push([c.latitude, c.longitude, c.accuracy, c.altitude]); if (performance.now() - t0 > ms) parar(); },
-      e => { if (e.code === 1) { fim = true; navigator.geolocation.clearWatch(id); clearTimeout(t1); clearTimeout(t2); falha(new Error("A localização está bloqueada. Toque no cadeado ao lado do endereço do site, em Permissões, e permita a Localização.")); } },
+      async e => {
+        if (e.code === 2 && !t3 && !l.length) t3 = setTimeout(() => { if (!l.length) parar(); }, navigator.onLine === false ? 60000 : 8000);   // pode ser só demora: dá um tempo antes de desistir
+        if (e.code !== 1 || fim) return;
+        fim = true; navigator.geolocation.clearWatch(id); clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
+        const local = await localMotivo(1);
+        falha(Object.assign(new Error(local === "pedir" ? "O celular pediu a localização e ela não foi permitida. Toque em Tentar de novo e escolha Permitir." : local === "desligada" ? "A localização do celular parece desligada. Toque em Tentar de novo e ligue quando o celular pedir, ou siga este caminho:" : "A localização está bloqueada para o ponto. Libere por este caminho:"), { local }));
+      },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     const t0 = performance.now();
   });
@@ -244,7 +250,7 @@ async function pontoComecar(tipo){
     if (r.erro === "sessao") return pontoSessaoCaiu();
     if (!r.ok) return pontoErro(r.mensagem, () => pontoComecar(tipo));
     pontoConfirmar(tipo, r, g.leituras);
-  } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoComecar(tipo)); }
+  } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoComecar(tipo), e.local); }
 }
 
 // Mesma conferência do servidor (ponto_conferir_local e ponto_avisar), com o posto, a jornada e os textos guardados no aparelho.
@@ -310,5 +316,5 @@ async function pontoEnviar(tipo, leituras, ciente, local){
     if (!r.ok) return pontoErro(r.mensagem, () => pontoComecar(tipo));
     pontoEl().innerHTML = `<section class="hero" role="status">${pontoFeito}<h1 style="text-align:center">${r.repetido ? "Já estava registrado" : "Ponto registrado"}</h1><p class="lead" style="text-align:center"><b>${PONTO_TIPOS[r.tipo]}</b> · ${pontoDia(r.momento)} às <b>${pontoHora(r.momento)}</b>${r.id ? `<br>Registro nº ${r.id}` : ""}</p><div id="pLeitura"></div><button class="primary p-grande" id="pFim" type="button">Concluir</button></section>`;
     document.getElementById("pFim").onclick = pontoAbrir; leituraAviso(document.getElementById("pLeitura"));
-  } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoEnviar(tipo, leituras, ciente, local)); }
+  } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoEnviar(tipo, leituras, ciente, local), e.local); }
 }
