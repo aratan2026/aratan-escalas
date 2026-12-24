@@ -6,6 +6,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { lerPdf, dividirEmTrechos, pareceEscaneado, TIPOS_DOC } from './docs-lib.js';
 import { abaColaboradores, abaRegistros, abaAvisos, abaDesvios, abaRegras } from './ponto-admin.js';
+import { abaPainel } from './oper-painel.js';
 import { abaLeitura } from './leitura-admin.js';
 import { abaProvas } from './prova-admin.js';
 import { abaProfissionais } from './prof-admin.js';
@@ -16,8 +17,9 @@ import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
 import { travaMontar, travar, travaDono } from './trava.js';
 export { coordenadasDe };
 
-let sb, raiz, opts, aba = 'registros', novoCondo = null;
+let sb, raiz, opts, aba = 'painel', novoCondo = null;
 const ABAS = {
+  painel: [ic('casa') + 'Painel', 'O dia da equipe em uma tela.'],
   registros: [ic('relogio') + 'Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
   notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe e quando um sócio investidor abrir a contabilidade.'],
   desvios: [ic('grafico') + 'Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
@@ -135,11 +137,10 @@ function telaLogin(msg = '') {
 }
 
 async function telaPainel(email) {
-  raiz.innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Gerência e Supervisão</div><h1>Diretoria Operacional</h1></div>
-    <div class="dir-user"><span>${esc(email)}</span><a class="ghost btnlink" href="#diretoria">Trocar de área</a><button class="ghost" id="dBio" type="button" hidden></button><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
-    <p class="lead" style="margin-bottom:0">Escolha uma aba. Cada uma cuida de um assunto.</p></section>
-    <div id="dEnt"></div><div id="dSino"></div><div class="abas" role="tablist">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</div><p class="aba-exp" id="dExp"></p>
-    <div id="dConteudo"></div>`;
+  raiz.innerHTML = `<div class="op"><nav class="abas" role="tablist" aria-label="Áreas da Diretoria Operacional">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</nav>
+    <div class="opMain"><div class="dir-top opCab"><div><small>Gerência e Supervisão</small><h1>Diretoria Operacional</h1></div>
+    <div class="dir-user"><span>${esc(email)}</span><a class="ghost btnlink" href="#diretoria">Trocar de área</a><button class="ghost" id="dBio" type="button" hidden></button><button class="ghost" id="dSair" type="button">Sair</button></div></div>
+    <div id="dEnt"></div><div id="dSino"></div><p class="aba-exp" id="dExp"></p><div id="dConteudo"></div></div></div>`;
   raiz.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; carregar(); }; });
   raiz.querySelector('#dSair').onclick = sair;
   confirmar(sb).then(convidar);
@@ -167,10 +168,13 @@ function convidar(ligado) {
 async function carregar() {
   const minha = aba;
   raiz.querySelectorAll('[data-aba]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === minha)));
-  raiz.querySelector('#dExp').textContent = ABAS[minha][1];
+  const op = raiz.querySelector('.op'), fila = op.querySelector('.abas'), b = fila.querySelector(`[data-aba=${minha}]`); op.classList.toggle('opIni', minha === 'painel');
+  if (b && fila.scrollWidth > fila.clientWidth) fila.scrollLeft = b.offsetLeft - 14;   // no celular, as abas viram uma fila que rola para o lado
+  raiz.querySelector('#dExp').textContent = minha === 'painel' ? '' : ABAS[minha][1];
   // Cada aba desenha no próprio elemento: uma resposta atrasada não sobrescreve a aba atual.
   const alvo = document.createElement('div'); alvo.innerHTML = '<div class="card">Carregando…</div>';
   raiz.querySelector('#dConteudo').replaceChildren(alvo);
+  if (minha === 'painel') return abaPainel(alvo, sb, (k) => { aba = k; carregar(); window.scrollTo(0, 0); });
   if (minha === 'registros') return abaRegistros(alvo, sb);
   if (minha === 'avisos') return abaAvisos(alvo, sb);
   if (minha === 'notificacoes') return abaNotificacoes(alvo, sb, convidar);

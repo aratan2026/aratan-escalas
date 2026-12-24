@@ -24,8 +24,8 @@ export function resumo(todos, periodo = '') {
   const ate = periodo ? caixa.filter((l) => l.data.slice(0, periodo.length) <= periodo) : caixa;
   const vida = (n) => somar(caixa.filter((l) => l.natureza === n));
   const resultado = t.receita - t.despesa, lucroVida = vida('receita') - vida('despesa');
-  return { ...t, entrou: t.receita + t.aporte, saiu: t.despesa + t.investimento + t.retirada, resultado,
-    saldo: ate.reduce((s, l) => s + NAT[l.natureza].sinal * cent(l.valor), 0),
+  const saldo = ate.reduce((s, l) => s + NAT[l.natureza].sinal * cent(l.valor), 0), entrou = t.receita + t.aporte, saiu = t.despesa + t.investimento + t.retirada;
+  return { ...t, anterior: saldo - entrou + saiu, entrou, saiu, resultado, saldo,
     aRecuperar: Math.max(0, vida('investimento') - lucroVida), investidoVida: vida('investimento'), lucroVida,
     bens: somar(todos.filter((l) => l.pago && l.em_bens && l.data.startsWith(periodo))) };
 }
