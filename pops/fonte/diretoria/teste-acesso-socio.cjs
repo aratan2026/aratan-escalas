@@ -35,7 +35,7 @@ let logs = ''; fn.stderr.on('data', (x) => { logs += x; }); fn.stdout.on('data',
 const chamar = async (d, sub) => (await fetch('http://127.0.0.1:8778', { method: 'POST', headers: sub ? { Authorization: `Bearer ${jwt(sub)}` } : {}, body: JSON.stringify(d) })).json();
 
 (async () => {
-  sql(`do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$; grant usage on schema public, auth, storage to service_role; grant select on storage.objects to authenticated;`);
+  sql(`do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$; alter role service_role bypassrls; grant usage on schema public, auth, storage to service_role; grant select on storage.objects to authenticated;`);
   for (const a of ['supabase-leitura.sql', 'supabase-pops-login.sql', 'supabase-profissionais.sql', 'supabase-contabilidade.sql', 'supabase-contabilidade.sql']) sql(fs.readFileSync(path.join(__dirname, a), 'utf8'));
   sql(`insert into auth.users values ('${ADM}','diretoria@aratan.com'),('${OUTRO}','outro@x.com'); insert into admins values ('${ADM}','Dir'); insert into condominios (id,nome,endereco) values ('${C1}','Residencial Jardins','Rua Secreta, 1'); insert into fin_socios (id,nome) values ('${S1}','Ana Teste'),('${S2}','Bruno Exemplo');
     insert into fin_lancamentos (data,natureza,descricao,valor,socio_id,condominio_id,comprovante,pago) values (current_date-40,'aporte','Aporte inicial',1000,'${S1}',null,'financeiro/a.pdf',true),(current_date-5,'investimento','Computador',300,null,'${C1}','https://drive.google.com/x',true),(current_date+5,'despesa','Contador',90,null,null,'',false);

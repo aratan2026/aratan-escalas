@@ -1,4 +1,4 @@
-// Diretoria Contabilidade: área própria, com o seu menu. A diretoria lança e altera; o sócio com acesso próprio só vê.
+// Acesso Sócio Investidor: área própria, com o seu menu. A diretoria lança e altera; o sócio com acesso próprio só vê.
 // As contas ficam em contab-lib.js; os dados, só no banco (supabase-contabilidade.sql).
 // Cada tela tem endereço (#diretoria-contabilidade/lancamentos), para o botão de voltar do celular funcionar.
 import { NAT, reais, cent, lerValor, noCaixa, resumo, porMes, porCategoria, porCondominio, porSocio, escala } from './contab-lib.js';
@@ -48,9 +48,9 @@ async function ler() {
   return true;
 }
 function moldura() {
-  const nome = D.eu ? `Olá, ${esc(D.eu.nome.split(' ')[0])}` : 'Diretoria Contabilidade';
+  const nome = D.eu ? `Olá, ${esc(D.eu.nome.split(' ')[0])}` : 'Acesso Sócio Investidor';
   X.el.innerHTML = `<div class="ct"><nav class="ctNav" aria-label="Contabilidade">${MENU.filter(([k]) => k !== 'novo' || !X.leitor).map(([k, i, t]) => `<a href="${url(k)}" data-sub="${k || 'resumo'}">${ic(i)}<span>${t}</span></a>`).join('')}</nav>
-    <div class="ctMain"><div class="ctCab"><div><small>${X.leitor ? 'Diretoria Contabilidade' : 'Gerência e Supervisão'}</small><h1>${nome}</h1></div><a class="ctAv" href="${url('conta')}" aria-label="Minha conta">${esc(iniciais(D.eu?.nome || X.email))}</a></div>
+    <div class="ctMain"><div class="ctCab"><div><small>${X.leitor ? 'Acesso Sócio Investidor' : 'Gerência e Supervisão'}</small><h1>${nome}</h1></div><a class="ctAv" href="${url('conta')}" aria-label="Minha conta">${esc(iniciais(D.eu?.nome || X.email))}</a></div>
     <div class="ctAviso" role="status"></div><div class="ctC"></div></div></div>`;
   contabRota();
 }
@@ -344,7 +344,7 @@ function ligarAcesso(f) {
     e.preventDefault(); const email = f.elements.email.value.trim().toLowerCase(), senha = f.elements.senha.value;
     if (!await pedir({ acao: 'criar', email, senha })) return;
     pronto(aviso(`Acesso de ${esc(s.nome)} pronto`, `E-mail: ${esc(email)}<br>Senha: <strong>${esc(senha)}</strong><br>Anote ou envie agora: a senha não aparece de novo.<div class="row"><button class="primary p-peq ctAEnv" type="button">Enviar ao sócio</button></div>`), 'socios',
-      (el) => { el.querySelector('.ctAEnv').onclick = () => enviar(`*ARATAN · Contabilidade*\nSeu acesso de sócio está pronto.\n\nLink: ${LINK}\nE-mail: ${email}\nSenha: ${senha}\n\nPara trocar a senha, toque nas suas iniciais, no alto da tela.`); });
+      (el) => { el.querySelector('.ctAEnv').onclick = () => enviar(`*ARATAN · Acesso Sócio Investidor*\nSeu acesso está pronto.\n\nLink: ${LINK}\nE-mail: ${email}\nSenha: ${senha}\n\nPara trocar a senha, toque nas suas iniciais, no alto da tela.`); });
   };
   if (des) des.onclick = async () => { if (!des.dataset.sim) { des.dataset.sim = 1; des.textContent = 'Toque de novo para desligar'; return; } if (await pedir({ acao: 'desligar' })) pronto(aviso('Acesso desligado', `${esc(s.nome)} não entra mais na plataforma.`), 'socios'); };
 }
