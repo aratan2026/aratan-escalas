@@ -55,7 +55,7 @@ export function porCondominio(todos, periodo, condos) {
 
 // Quanto cada sócio colocou e em que foi usado. Num projeto com vários sócios, o gasto é dividido na proporção do que cada um colocou.
 export function porSocio(todos, socios) {
-  const pagos = todos.filter((l) => l.pago), dinheiro = pagos.filter((l) => l.natureza === 'aporte' && !l.em_bens), total = somar(dinheiro);
+  const pagos = todos.filter((l) => l.pago), dinheiro = pagos.filter((l) => l.natureza === 'aporte' && !l.em_bens), total = somar(dinheiro.filter((l) => socios.some((s) => s.id === l.socio_id)));
   return socios.map((s) => {
     const meus = dinheiro.filter((l) => l.socio_id === s.id), soma = somar(meus);
     const destinos = [...new Set(meus.map((l) => l.projeto))].map((p) => {

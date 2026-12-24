@@ -9,6 +9,7 @@ create table if not exists public.fin_socios (
   observacao text not null default '',
   criado_em timestamptz not null default now()
 );
+alter table public.fin_socios add column if not exists investidor boolean not null default true;   -- falso = diretor: não aparece nas telas nem no relatório
 
 create table if not exists public.fin_lancamentos (
   id uuid primary key default gen_random_uuid(),
@@ -79,8 +80,9 @@ begin
   update public.fin_planilha set lida_em = now() where id = 1 and chave_hash = encode(sha256(convert_to(coalesce(p_chave, ''), 'UTF8')), 'hex');
   if not found then return null; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('data', l.data, 'natureza', l.natureza, 'descricao', l.descricao, 'categoria', l.categoria, 'projeto', l.projeto,
-    'valor', l.valor, 'socio', s.nome, 'condominio', c.nome, 'em_bens', l.em_bens, 'pago', l.pago, 'comprovante', l.comprovante, 'observacao', l.observacao) order by l.data, l.criado_em, l.id)
-    from public.fin_lancamentos l left join public.fin_socios s on s.id = l.socio_id left join public.condominios c on c.id = l.condominio_id), '[]'::jsonb);
+    'valor', l.valor, 'socio', case when s.investidor is false then 'Diretoria' else s.nome end, 'condominio', c.nome, 'em_bens', l.em_bens, 'pago', l.pago, 'comprovante', l.comprovante, 'observacao', l.observacao) order by l.data, l.criado_em, l.id)
+    from public.fin_lancamentos l left join public.fin_socios s on s.id = l.socio_id left join public.condominios c on c.id = l.condominio_id
+    where not (l.em_bens and s.investidor is false)), '[]'::jsonb);
 end $$;
 revoke all on function public.fin_ler_planilha(text) from public, anon, authenticated;
 do $$ begin grant execute on function public.fin_ler_planilha(text) to service_role; exception when undefined_object then null; end $$;
