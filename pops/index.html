@@ -286,6 +286,24 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 .rk b{color:var(--navy);display:block;line-height:1.25;overflow-wrap:anywhere}.rk small{color:var(--grey);font-size:13px}.rk strong{color:var(--navy);font-size:20px;font-weight:900;text-align:right;line-height:1.1;font-variant-numeric:tabular-nums}.rk strong small{display:block;font-weight:400}
 .rk .eu{background:var(--goldl);border-radius:14px;margin:0 -10px;padding:12px 10px;border-top-color:transparent}.rk .eu+li{border-top-color:transparent}
 
+/* Profissionais validados */
+.pf-topo .kicker{color:rgba(255,255,255,.8);font-weight:400;padding-top:8px}
+.pf-q{position:relative;display:block;margin-top:14px}.pf-q .ic{position:absolute;left:16px;top:50%;transform:translateY(-50%);margin:0;color:var(--gold);font-size:18px}
+.pf-q input{width:100%;height:56px;border:0;border-radius:18px;padding:0 16px 0 50px;font:inherit;font-size:17px;color:var(--text);background:#fff}
+.pf-areas{display:flex;gap:8px;overflow-x:auto;margin:14px -14px 0;padding:2px 14px 8px;scrollbar-width:none}.pf-areas::-webkit-scrollbar{display:none}
+.pf-areas button{flex:none;background:#fff;color:var(--navy);padding:8px 14px;min-height:44px;font-size:14px;box-shadow:var(--sombra)}.pf-areas b{color:var(--grey);font-weight:400;margin-left:4px}
+.pf-areas [aria-pressed=true]{background:var(--navy);color:#fff}.pf-areas [aria-pressed=true] b{color:var(--gold)}
+.pf-n{margin:10px 2px}.pf-rel{margin-top:8px}.pf-rel .conv-sair{display:block;color:inherit;min-height:36px}
+.pfs{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.pf{background:#fff;border-radius:var(--r);padding:16px;box-shadow:var(--sombra)}.pf>.muted{margin:8px 0 0}
+#profRelato .pf{box-shadow:none;border:1.5px solid var(--line)}
+.pf-t{display:flex;gap:12px;align-items:center}.pf-t i{width:48px;height:48px;flex:none;border-radius:15px;background:var(--navy);color:var(--gold);display:grid;place-items:center;font-style:normal;font-weight:900}
+.pf-t b{display:block;color:var(--navy);font-size:18px;line-height:1.25;overflow-wrap:anywhere}.pf-t small{color:#1E6B3A;font-size:13px}.pf-t small .ic{margin-right:.25em}
+.pf-s{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.pf-s span{background:var(--goldl);color:#6b4f1d;border-radius:8px;padding:3px 10px;font-size:14px}
+.pf-b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.pf-b>*{display:flex;align-items:center;justify-content:center;min-height:46px;padding:8px 6px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font:inherit;font-size:14px;font-weight:700;text-decoration:none;white-space:nowrap}
+.pf-b .pf-zap{grid-column:1/-1;background:#1E6B3A;border-color:#1E6B3A;color:#fff;font-size:16px}.pf-b .pf-zap+button,.pf-b a+a:not(.pf-zap)+a+button{grid-column:1/-1}
+.pf-a{color:var(--navy);margin:18px 0 8px;font-size:15px}.pf-mais{width:100%;margin-top:10px}
+
 /* Diretoria */
 .abas{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
 .abas button{display:flex;align-items:center;gap:10px;text-align:left;line-height:1.2;border:0;box-shadow:var(--sombra);padding:12px;min-height:56px}
@@ -356,6 +374,9 @@ body.modo-dir.travado #compr{display:none}
 <symbol id="i-trofeu" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /> <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /> <path d="M4 22h16" /> <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /> <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /> <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></symbol>
 <symbol id="i-errado" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
 <symbol id="i-sino" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol>
+<symbol id="i-ferramenta" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></symbol>
+<symbol id="i-fone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></symbol>
+<symbol id="i-whats" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></symbol>
 </svg>
 <header><img class="hdr-logo" src="../assets/logo-horizontal-branco.png" width="1000" height="332" alt="ARATAN Gerenciamento e Supervisão"><div class="hdr-r"><div class="sub" id="subTela">Início</div><button class="hdr-btn" id="btnDir" type="button"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg>Login da Diretoria</button></div></header>
 <section id="inicio" class="tela">
@@ -365,6 +386,7 @@ body.modo-dir.travado #compr{display:none}
     <a class="opcao" href="#leitura" id="opLeitura"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg></span><span><b>POP do dia</b><small>Leitura obrigatória: um procedimento por dia, com o seu ciente.</small></span></a>
     <a class="opcao" href="#ponto"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg></span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída no posto, com a sua localização.</small></span></a>
     <a class="opcao larga" href="#ranking"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg></span><span><b>Ranking geral da Aratan</b><small>Quem mais pontua nas provinhas: hoje, na semana, no mês e no geral.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
+    <a class="opcao larga" href="#profissionais"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-ferramenta"/></svg></span><span><b>Profissionais validados</b><small>Encanador, vidraceiro, eletricista: ache e chame no WhatsApp. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
   </div>
   <div id="instalarInicio"></div>
 </section>
@@ -728,6 +750,8 @@ function render(){
   const L = r.local;
   if (Object.keys(L).length) h += `<div class="card"><div class="kicker">Local identificado</div><div class="loc">${Object.entries(L).map(([k,v]) => `<span><b>${k}:</b> ${esc(v)}</span>`).join("")}</div></div>`;
 
+  const prof = `<div id="profRelato"></div>`; if (!r.risco.grave) h += prof;   // com risco de vida, primeiro o que fazer
+
   if (!r.principal){
     const sug = r.ord.filter(([_,v]) => v.score >= 1).slice(0,3).map(([c]) => c);
     h += `<div class="alert amber"><b>Não encontrei um POP claro para esse relato</b>Tente descrever com mais detalhes: o que aconteceu, onde, quem está envolvido e se há risco. Na dúvida:
@@ -738,6 +762,7 @@ function render(){
     h += `<section class="card pop-main" id="pop"><span class="tag gold">POP indicado</span>${blocoPOP(p, r.sc[p.code].hits)}</section>`;
     if (r.compl.length) h += `<div class="card"><div class="kicker">Aplicar também</div><div class="mini">${r.compl.map(c => mini(c, r.extra[c] || ("Relacionado: " + r.sc[c].hits.join(", ")))).join("")}</div></div>`;
   }
+  if (r.risco.grave) h += prof;
   if (r.principal && typeof convHtml === "function") h += convHtml(r, orig);
   h += `<div class="card"><div class="kicker">Registro pronto para enviar</div><h3 style="margin-top:4px">Copie e envie à Gerência ou ao grupo da operação</h3>
     <div class="fields"><div><label>Empreendimento</label><input id="emp" value="${esc(localStorage.getItem("ara_emp")||"")}" placeholder="Ex.: Residencial Jardins"></div>
@@ -751,6 +776,7 @@ function render(){
   $("#copiar").onclick = async () => { try { await navigator.clipboard.writeText($("#reg").textContent); $("#copiar").textContent = "Copiado ✓"; } catch(e){ const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($("#reg")); s.removeAllRanges(); s.addRange(rg); $("#copiar").textContent = "Selecionado: use Ctrl+C"; } setTimeout(() => $("#copiar").textContent = "Copiar registro", 2500); };
   $("#out").firstElementChild.scrollIntoView({behavior:"smooth", block:"start"});
   window.__ultimoResultado = r;
+  if (typeof profRelato === "function") profRelato(orig);
   return r;
 }
 function mini(c, why){
@@ -1410,6 +1436,7 @@ function pontoSessaoCaiu(){ PONTO.token = ""; localStorage.removeItem("ara_ponto
 async function pontoAbrir(){
   if (PONTO.destino === "leitura") return leituraAbrir();
   if (PONTO.destino === "ranking") return rankingAbrir();
+  if (PONTO.destino === "profissionais") return profAbrir();
   pontoParar();
   if (!PONTO.token) return pontoLogin();
   pontoEl().innerHTML = `<section class="hero">Carregando seu ponto…</section>`;
@@ -1485,8 +1512,8 @@ setInterval(pontoVerFila, 60000);
 if (PONTO.token && location.hash !== "#ponto") pontoAtualizar().catch(() => {}); else pontoVerFila();
 
 function pontoLogin(msg){
-  const ler = PONTO.destino !== "ponto", rk = PONTO.destino === "ranking"; leituraParar();
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${rk ? "Ranking" : ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${rk ? "Entre para ver o ranking" : ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
+  const ler = PONTO.destino !== "ponto", rk = PONTO.destino === "ranking", pf = PONTO.destino === "profissionais"; leituraParar();
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${pf ? "Profissionais validados" : rk ? "Ranking" : ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${pf ? "Entre para ver os contatos" : rk ? "Entre para ver o ranking" : ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
     ${msg ? `<div class="alert amber" style="margin:0 0 12px">${esc(msg)}</div>` : ""}
     ${bioBotao("ponto")}<form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
@@ -1984,6 +2011,173 @@ function rankingTela(r, modo){
     <section class="card"><details><summary>Como funciona a pontuação</summary><p class="muted">Depois de ler o POP do dia e dar o ciente, você responde 5 perguntas, uma por vez, sem limite de tempo. Quem sai no meio recebe outras perguntas e, na segunda vez, outro POP para ler. Cada acerto vale 10 pontos, até 50 por dia. Os mesmos pontos contam nos quatro rankings: hoje, semana, mês e geral. O geral soma tudo, sem zerar. Se houver empate, fica na frente quem tem a maior porcentagem de acerto.</p></details></section>`;
   pontoEl().querySelectorAll("[data-rk]").forEach(b => { b.onclick = () => { rankingTela(r, b.dataset.rk); pontoEl().querySelector(`[data-rk=${b.dataset.rk}]`).focus(); }; });
 }
+// Profissionais validados: pesquisa (#profissionais) e indicação a partir do relato do Assistente de POPs.
+// A lista fica no banco e só sai para supervisor e gerente (diretoria/supabase-profissionais.sql). Aqui não entra nome nem telefone.
+// Cada área: [nome, termos no serviço cadastrado, termos no relato, expressões que não contam]. Os termos valem como em regras.js:
+// começo de palavra, sem acento; com espaço no fim, a palavra inteira.
+const PROF_AREAS = [
+  ["Encanador e hidráulica", ["encana", "hidraul", "vazament", "torneira", "valvula redutora"], ["encana", "hidraul", "vazament", "vazando", "goteira", "torneira", "descarga", "vaso sanitario", "pia ", "sifao", "cano ", "canos ", "tubulac", "falta de agua", "sem agua"], ["vazamento de gas", "vazamento de dados", "vazando gas", "tubulacao de gas", "gas encanado"]],
+  ["Desentupimento e esgoto", ["desentup", "esgoto", "fossa", "caixa de gordura"], ["entupi", "desentup", "esgoto", "fossa", "caixa de gordura", "ralo "]],
+  ["Infiltração e impermeabilização", ["impermeab", "manta", "infiltra"], ["infiltra", "impermeab", "manta asfaltica", "umidade", "mofo", "bolor", "goteira"]],
+  ["Vidraceiro e blindex", ["vidr", "blindex", "box ", "espelho", "esquadria", "pelicula"], ["blindex", "blindez", "vidro", "vidrac", "box ", "espelho", "esquadria", "pelicula"], ["box da garagem", "box de garagem"]],
+  ["Gesso, forro e rebaixamento", ["gess", "drywall", "forro", "rebaix"], ["gesso", "gesseiro", "drywall", "forro", "rebaixa", "sanca"]],
+  ["Eletricista", ["eletricis", "eletric", "iluminac", "instalacao de poste"], ["eletricis", "eletrica", "eletrico", "disjuntor", "tomada ", "tomadas ", "fiacao", "fio exposto", "fios expostos", "lampada", "luminaria", "iluminac", "poste ", "curto circuito", "faisca", "sem energia"], ["cerca eletrica", "portao eletrico", "carro eletrico"]],
+  ["Pedreiro e reforma", ["pedreir", "alvenar", "reforma", "construc", "ceramic", "azulej", "piso", "obra", "manutencao predial", "bancada"], ["pedreir", "alvenar", "reforma", "reboco", "ceramica", "azulejo", "piso solto", "piso quebrado", "trocar o piso", "contrapiso", "buraco", "desplaca"], ["reforma de moveis", "piso de quadra", "equipamentos para construcao"]],
+  ["Pintura", ["pint", "textura", "papel de parede"], ["pintor", "pintura", "pintar", "descascad", "textura", "papel de parede"]],
+  ["Fachada", ["fachada", "junta de dilatacao"], ["fachada", "junta de dilatacao"], ["fachadas em acm"]],
+  ["Engenharia e laudos", ["engenheir", "engenharia", "laudo", "pericia", "inspecao predial"], ["engenheir", "laudo", "rachad", "trinca", "fissura", "estrutural", "ferragem exposta", "armadura exposta", "recalque", "inspecao predial"], ["engenheiro eletrico"]],
+  ["Arquitetura", ["arquitet"], ["arquitet"]],
+  ["Elevadores", ["elevador"], ["preso no elevador", "presa no elevador", "elevador parado", "elevador parou", "elevador quebr", "elevador com", "elevador nao", "elevador trav", "manutencao do elevador", "conserto do elevador"], ["pintura de elevador", "porta de elevador", "tv em elevador"]],
+  ["Portões e portas automáticas", ["portao", "portoes", "portas automatic"], ["portao", "portoes", "porta automatica"]],
+  ["Serralheiro", ["serralh", "solda", "corrimao", "portao de aluminio"], ["serralh", "soldar", "solda ", "corrimao", "guarda corpo", "ferrugem", "grade ", "grades "]],
+  ["Interfone, câmeras e segurança eletrônica", ["interfon", "camera", "cftv", "seguranca eletr", "alarme", "cerca eletr", "controle de acesso", "portaria virtual"], ["interfone", "cerca eletrica", "controle de acesso", "portaria virtual", "camera quebr", "camera com defeito", "camera parou", "camera parada", "camera nao", "camera desligad", "instalar camera", "cameras nao", "instalar cameras", "alarme"], ["alarme de incendio"]],
+  ["Chaveiro", ["chaveir", "fechadura"], ["chaveir", "fechadura", "cadeado", "perdi a chave", "perdeu a chave", "chave quebr"]],
+  ["Marcenaria, móveis e decks", ["marcen", "carpint", "moveis", "deck"], ["marcen", "carpint", "moveis", "armario", "deck", "porta de madeira", "porta empenada"]],
+  ["Estofados", ["estofad"], ["estofad", "sofa "]],
+  ["Mármore e granito", ["marmor", "granito", "bancada"], ["marmor", "granito", "bancada"]],
+  ["Ar-condicionado", ["ar condicionado", "climatiz", "split"], ["ar condicionado", "split", "climatiz"]],
+  ["Geladeira, freezer e lavadora", ["geladeira", "freezer", "maquina de lavar"], ["geladeira", "freezer", "maquina de lavar"]],
+  ["Bombas, poços e cisternas", ["bomba", "poco", "cisterna", "boia"], ["bomba", "poco artesiano", "cisterna", "boia "]],
+  ["Água e caixa d'água", ["carro pipa", "caixa d agua", "cisterna", "analise de agua", "tratamento de agua"], ["carro pipa", "falta de agua", "sem agua", "caixa d agua", "caixa dagua", "caixa de agua", "reservatorio", "qualidade da agua"]],
+  ["Gás", ["estanqueidade gas"], ["cheiro de gas", "cheiro forte de gas", "vazamento de gas", "vazando gas", "tubulacao de gas", "gas encanado", "instalacao de gas"]],
+  ["Incêndio e extintores", ["extintor", "incendio", "mangueira", "detector de fumaca", "corta fogo", "teste de estanqueidade"], ["extintor", "hidrante", "mangueira de incendio", "alarme de incendio", "detector de fumaca", "avcb", "corta fogo"]],
+  ["Para-raios (SPDA)", ["spda", "para raio"], ["spda", "para raio"]],
+  ["Toldos e ombrelones", ["toldo", "ombrelone"], ["toldo", "ombrelone"]],
+  ["Telhado e calhas", ["telhad", "calha", "telha "], ["telhado", "telha", "calha"]],
+  ["Energia solar", ["solar"], ["placa solar", "placas solares", "energia solar"]],
+  ["Carregador de carro elétrico", ["carregador veicular"], ["carregador veicular", "carregador de carro", "carregador do carro", "carregador para carro", "carro eletrico"]],
+  ["Dedetização e pragas", ["dedetiz", "praga", "cupim"], ["dedetiz", "praga", "barata", "rato ", "ratos ", "cupim", "cupins", "formiga", "escorpi", "pombo"]],
+  ["Jardim, plantas e poda", ["jardi", "poda", "planta", "grama"], ["jardineir", "jardinagem", "jardim", "poda ", "podar", "grama ", "arvore"]],
+  ["Limpeza de condomínio", ["limpeza de condominio", "faxin"], ["faxina", "empresa de limpeza", "limpeza pos obra"]],
+  ["Academia", ["academia"], ["esteira", "aparelho da academia", "aparelhos da academia", "equipamento da academia", "equipamentos da academia"]],
+  ["Parquinho e quadra", ["parquinho", "balanco", "quadra"], ["parquinho", "playground", "balanco ", "alambrado", "quadra"]],
+  ["Antena coletiva", ["antena"], ["antena"]],
+  ["Entulho, caçamba e andaimes", ["entulho", "cacamba", "andaime", "equipamentos para construcao"], ["entulho", "metralha", "cacamba", "andaime"]],
+  ["Placas e comunicação visual", ["comunicacao visual", "letreiro", "adesivo", "acm "], ["letreiro", "comunicacao visual", "placa de sinaliz", "placas de sinaliz", "adesivo"]],
+  ["Materiais e cursos", ["material de limpeza", "papelaria", "tapete", "tinta", "carrinho", "tambor", "curso", "smart"], ["material de limpeza", "tapete", "capacho", "tambor de lixo", "carrinho de compra", "carrinho de feira", "papelaria"]],
+];
+const PROF = { lista: null, token: "", relato: "", area: "", vez: 0, auto: false };
+const profTem = (n, termos) => termos.some(t => has(n, t));
+const profNorm = t => norm(String(t || "")).replace(/\s+/g, " ").trim();
+const profSem = (texto, nao) => (nao || []).reduce((t, x) => t.split(" " + x).join(" #"), " " + profNorm(texto) + " ");
+// Áreas que o relato pede.
+function profAreasDoRelato(orig){
+  return PROF_AREAS.filter(([, , rel, nao]) => profTem(profSem(orig, nao), rel)).map(a => a[0]);
+}
+// Áreas do profissional, pelos serviços cadastrados. Serviço que não cabe em nenhuma continua achável pela pesquisa.
+function profAreas(p){ return p._a || (p._a = PROF_AREAS.filter(([, srv, , nao]) => p.servicos.some(s => profTem(profSem(s, nao), srv))).map(a => a[0])); }
+// Serviço fora das áreas (cadastrado pela diretoria com outro nome): vale se todas as palavras importantes dele estão no relato.
+function profPorNome(p, orig){
+  const n = profNorm(orig);
+  return p.servicos.some(s => { const w = profNorm(s).split(" ").filter(x => x.length > 3 && !["instalacao", "conserto", "manutencao", "servico", "servicos", "para"].includes(x)); return w.length > 0 && w.every(x => has(n, profRaiz(x))); });
+}
+const profRaiz = w => w.length > 7 ? w.slice(0, -2) : w.length > 4 ? w.replace(/s$/, "") : w;
+// Pesquisa: todas as palavras digitadas precisam aparecer no nome, nos serviços ou nos termos das áreas ("vazamento" acha encanador).
+function profBuscar(lista, texto, area){
+  const q = profNorm(texto).split(" ").filter(w => w && !["de", "da", "do", "e", "para", "com", "o", "a", "no", "na"].includes(w)).map(profRaiz), num = String(texto || "").replace(/\D/g, "");
+  return lista.filter(p => {
+    if (area && !profAreas(p).includes(area)) return false;
+    if (num.length > 3) return [p.telefone, p.telefone2 || ""].some(t => t.includes(num));
+    p._t = p._t || profNorm([p.nome, ...p.servicos, p.observacao, ...profAreas(p).flatMap(a => { const x = PROF_AREAS.find(y => y[0] === a); return [a, ...x[1], ...x[2].filter(t => !(x[3] || []).includes(t))]; })].join(" "));
+    return q.every(w => has(p._t, w));
+  });
+}
+// Telefone digitado de qualquer jeito -> só números com DDD. Celular antigo, de 8 dígitos, ganha o 9. Nulo = incompleto.
+function profFone(t){
+  let d = String(t || "").replace(/\D/g, "");
+  if (d.length > 11 && d.startsWith("55")) d = d.slice(2);
+  if (/^0[38]00\d{6,7}$/.test(d)) return d;
+  d = d.replace(/^0+/, "");
+  if (d.length === 10 && /[6-9]/.test(d[2])) d = d.slice(0, 2) + "9" + d.slice(2);
+  return d.length === 10 || (d.length === 11 && d[2] === "9") ? d : null;
+}
+const profFoneTxt = d => d[0] === "0" ? d.replace(/^(\d{4})(\d{3})(\d+)$/, "$1 $2 $3") : `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}`;
+const profZap = (p, texto) => `https://wa.me/55${p.telefone}?text=${encodeURIComponent(texto)}`;
+
+function profMensagem(p, relato){
+  let nome = "", emp = ""; try { nome = localStorage.getItem("ara_nome") || ""; emp = localStorage.getItem("ara_emp") || ""; } catch (e) {}
+  const L = relato ? Object.entries(local(relato)).filter(([k]) => k !== "Referência").map(([k, v]) => `${k} ${v}`).join(", ") : "";
+  return [`Olá, ${p.nome}! ${nome ? `Aqui é ${nome}, da` : "Falo da"} ARATAN Gerenciamento e Supervisão${emp ? `, pelo condomínio ${emp}` : ""}.`,
+    relato ? `Precisamos de um profissional para esta demanda: ${relato.trim()}` : `Precisamos de um profissional para: ${p.servicos.join(", ")}.`,
+    L && `Local: ${L}`, "Você pode nos atender? Aguardo o seu retorno com a disponibilidade e o orçamento."].filter(Boolean).join("\n\n");
+}
+const profContato = p => [`*${p.nome}*`, `Serviços: ${p.servicos.join(", ")}`, `Telefone: ${[p.telefone, p.telefone2].filter(Boolean).map(profFoneTxt).join(" ou ")}`, p.whatsapp ? `WhatsApp: https://wa.me/55${p.telefone}` : "", "Enviado pela ARATAN Gerenciamento e Supervisão"].filter(Boolean).join("\n");
+function profCartao(p, relato){
+  const ini = p.nome.replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  return `<li class="pf"><div class="pf-t"><i aria-hidden="true">${esc(ini)}</i><div><b>${esc(p.nome)}</b><small>${ic("ok")}Validado</small></div></div>
+    <div class="pf-s">${p.servicos.map(s => `<span>${esc(s)}</span>`).join("")}</div>${p.observacao ? `<p class="muted">${esc(p.observacao)}</p>` : ""}
+    <div class="pf-b">${p.whatsapp ? `<a class="pf-zap" href="${esc(profZap(p, profMensagem(p, relato)))}" target="_blank" rel="noopener">${ic("whats")}Chamar no WhatsApp</a>` : ""}${[p.telefone, p.telefone2].filter(Boolean).map((t, i) => `<a class="${p.whatsapp || i ? "" : "pf-zap"}" href="tel:${t[0] === "0" ? t : "+55" + t}">${ic("fone")}${profFoneTxt(t)}</a>`).join("")}<button type="button" data-prof="${esc(p.id)}">${ic("partilhar")}Enviar contato</button></div></li>`;
+}
+// "Enviar contato": folha de compartilhar do celular; sem ela, WhatsApp para escolher a conversa.
+function profLigar(el, lista){
+  el.querySelectorAll("[data-prof]").forEach(b => { b.onclick = async () => {
+    const t = profContato(lista.find(p => p.id === b.dataset.prof));
+    if (navigator.share) { try { return await navigator.share({ text: t }); } catch (e) { if (e.name === "AbortError") return; } }
+    window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
+  }; });
+}
+
+// Devolve {ok, lista} ou {ok:false, erro: "login" | "sessao" | "cargo"}. Guarda só na memória, enquanto o app está aberto.
+async function profCarregar(){
+  const token = convToken(); if (!token) return { ok: false, erro: "login" };
+  if (PROF.lista && PROF.token === token && Date.now() - PROF.em < 6e5) return { ok: true, lista: PROF.lista };
+  const r = await provaRpc("prof_listar", { p_token: token });
+  if (r.ok) Object.assign(PROF, { lista: r.lista, token, em: Date.now() });
+  return r;
+}
+
+// ---------- No resultado do relato ----------
+async function profRelato(orig){
+  const el = document.getElementById("profRelato"); if (!el) return;
+  const areas = profAreasDoRelato(orig), nomes = areas.join(", ");
+  const caixa = h => { el.innerHTML = `<section class="card"><div class="kicker">Profissionais validados</div>${h}</section>`; };
+  let r;
+  try { r = await profCarregar(); } catch (e) { if (el.isConnected && areas.length) caixa(`<p class="muted" style="margin:0">Não consegui carregar a lista agora. ${esc(e.message)}</p>`); return; }
+  if (!el.isConnected || r.erro === "cargo") return;
+  if (!r.ok) { if (areas.length) caixa(`<h3>${esc(nomes)}</h3><p class="muted" style="margin:0">Supervisor ou gerente: entre com o seu usuário e senha, no alto desta tela, para ver quem chamar.</p>`); return; }
+  const grupos = areas.map(a => [a, r.lista.filter(p => profAreas(p).includes(a))]);
+  const outros = r.lista.filter(p => !profAreas(p).length && profPorNome(p, orig)); if (outros.length) grupos.push(["Também atendem", outros]);
+  if (!grupos.length) return;
+  caixa(`<h3>Quem chamar para este serviço</h3>${grupos.some(g => g[1].length) ? '<p class="muted" style="margin:0">A mensagem do WhatsApp já vai com o seu relato. Confira antes de enviar.</p>' : ""}${grupos.map(([a, l]) => `<h4 class="pf-a">${esc(a)}</h4>${l.length ? `<ul class="pfs">${l.slice(0, 3).map(p => profCartao(p, orig)).join("")}</ul>${l.length > 3 ? `<button class="ghost pf-mais" type="button" data-area="${esc(a)}">Ver todos os ${l.length}</button>` : ""}` : '<p class="muted" style="margin:0">Ainda não há profissional validado para este serviço. Fale com a diretoria.</p>'}`).join("")}`);
+  profLigar(el, r.lista);
+  el.querySelectorAll("[data-area]").forEach(b => { b.onclick = () => {
+    if (b.dataset.area === "Também atendem") { b.previousElementSibling.innerHTML = outros.map(p => profCartao(p, orig)).join(""); b.remove(); return profLigar(el, r.lista); }
+    Object.assign(PROF, { relato: orig, area: b.dataset.area, auto: true }); location.hash = "profissionais";
+  }; });
+}
+
+// ---------- Tela de pesquisa ----------
+async function profAbrir(){
+  leituraParar(); pontoParar(); const vez = PONTO.vez;
+  if (!PROF.auto) Object.assign(PROF, { relato: "", area: "" }); PROF.auto = false;
+  if (!PONTO.token) return pontoLogin();
+  pontoEl().innerHTML = `<section class="hero">Carregando os profissionais…</section>`;
+  try {
+    const r = await profCarregar(); if (vez !== PONTO.vez) return;
+    if (r.erro === "cargo") { pontoEl().innerHTML = `<section class="hero"><h1>Lista da Gerência e Supervisão</h1><p class="lead">Os contatos dos profissionais ficam com o supervisor e o gerente do condomínio. Se precisar de um serviço, fale com eles.</p><div class="row"><a class="primary btnlink" href="#">Voltar ao início</a></div></section>`; return; }
+    if (!r.ok) return pontoSessaoCaiu();
+    profTela(pontoEl(), r.lista);
+  } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, profAbrir); }
+}
+function profTela(el, lista){
+  const areas = PROF_AREAS.map(a => [a[0], lista.filter(p => profAreas(p).includes(a[0])).length]).filter(a => a[1]).sort((a, b) => b[1] - a[1]);
+  el.innerHTML = `<section class="topo pf-topo"><div class="kicker">Profissionais validados</div><h1>Quem você precisa chamar?</h1>
+      <label class="pf-q">${ic("busca")}<input id="pfQ" type="search" enterkeyhint="search" autocomplete="off" aria-label="Pesquisar por serviço, problema ou nome" placeholder="Encanador, blindex, vazamento…"></label></section>
+    <div class="pf-areas" role="group" aria-label="Áreas"><button type="button" data-a="">Todos <b>${lista.length}</b></button>${areas.map(([a, n]) => `<button type="button" data-a="${esc(a)}">${esc(a)} <b>${n}</b></button>`).join("")}</div>
+    ${PROF.relato ? `<div class="alert info pf-rel"><b>A mensagem vai com o seu relato</b>${esc(PROF.relato)}<button class="conv-sair" type="button" id="pfLimpa">Usar mensagem sem o relato</button></div>` : ""}
+    <p class="muted pf-n" id="pfN" role="status"></p><ul class="pfs" id="pfL"></ul>`;
+  const q = el.querySelector("#pfQ"), ul = el.querySelector("#pfL");
+  const pintar = () => {
+    const l = profBuscar(lista, q.value, PROF.area);
+    el.querySelectorAll("[data-a]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.a === PROF.area)));
+    el.querySelector("#pfN").textContent = !lista.length ? "A diretoria ainda não cadastrou profissionais." : l.length ? `${l.length} ${l.length === 1 ? "profissional" : "profissionais"}${PROF.area ? ` em ${PROF.area}` : ""}` : `Ninguém encontrado${PROF.area ? ` em ${PROF.area}. Toque em Todos para pesquisar na lista inteira` : ". Tente outra palavra ou fale com a diretoria"}.`;
+    ul.innerHTML = l.map(p => profCartao(p, PROF.relato)).join(""); profLigar(ul, lista);
+  };
+  q.oninput = pintar; q.onkeydown = e => { if (e.key === "Enter") q.blur(); };
+  el.querySelectorAll("[data-a]").forEach(b => { b.onclick = () => { PROF.area = b.dataset.a; pintar(); }; });
+  if (PROF.relato) el.querySelector("#pfLimpa").onclick = () => { PROF.relato = ""; el.querySelector(".pf-rel").remove(); pintar(); };
+  pintar(); const at = el.querySelector("[aria-pressed=true]"); if (at && PROF.area) at.parentNode.scrollLeft = at.offsetLeft - 20;
+}
 
 // Convite para instalar o app no celular, logo que a pessoa abre o link.
 // O navegador só abre a janela de instalação depois de um toque: por isso o convite tem o botão "Instalar agora".
@@ -2040,31 +2234,32 @@ function rankingTela(r, modo){
   }, ios ? 600 : 3500); // no Android, dá tempo de o navegador oferecer a instalação automática
 })();
 
-// Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), ponto (#ponto) e diretoria (#diretoria).
+// Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
-  const TITULOS = { inicio: "Início", pops: "Assistente de POPs", leitura: "POP do dia", ranking: "Ranking", ponto: "Ponto", dir: "Acesso Diretoria" };
+  const TITULOS = { inicio: "Início", pops: "Assistente de POPs", leitura: "POP do dia", ranking: "Ranking", profissionais: "Profissionais", ponto: "Ponto", dir: "Acesso Diretoria" };
+  const COM_LOGIN = ["ponto", "leitura", "ranking", "profissionais"]; // usam o mesmo login e a mesma área
   let painel = null, atual = "";
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=f9d1bee1b1"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
+    try { painel = await import("./diretoria.js?v=dc495e9f4a"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {
     const h = location.hash.slice(1), q = new URLSearchParams(location.search);
-    const tela = h === "ponto" ? "ponto" : h === "leitura" || h === "ranking" ? h : h === "diretoria" ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
+    const tela = COM_LOGIN.includes(h) ? h : h === "diretoria" ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
     if (tela === atual) return;
-    if (atual === "ponto" || atual === "leitura" || atual === "ranking") { pontoParar(); leituraParar(); }
+    if (COM_LOGIN.includes(atual)) { pontoParar(); leituraParar(); }
     atual = tela;
-    document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + (tela === "leitura" || tela === "ranking" ? "ponto" : tela));
-    PONTO.destino = tela === "leitura" || tela === "ranking" ? tela : "ponto"; PONTO.pulou = false; // as três telas usam o mesmo login e a mesma área
+    document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + (COM_LOGIN.includes(tela) ? "ponto" : tela));
+    PONTO.destino = COM_LOGIN.includes(tela) ? tela : "ponto"; PONTO.pulou = false;
     sub.textContent = TITULOS[tela]; btn.innerHTML = tela === "inicio" ? ic("cadeado") + "Login da Diretoria" : ic("voltar") + "Início";
     document.querySelectorAll(".dock a").forEach(a => a.dataset.tela === tela ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     window.scrollTo(0, 0); relogioTique();
-    if (tela === "pops") convIniciar(); else if (tela === "ponto" || tela === "leitura" || tela === "ranking") pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
+    if (tela === "pops") convIniciar(); else if (COM_LOGIN.includes(tela)) pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
   };
   btn.onclick = () => { location.hash = atual === "inicio" ? "diretoria" : ""; if (atual !== "inicio" && !location.hash) rota(); };
   window.addEventListener("hashchange", rota);
