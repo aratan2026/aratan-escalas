@@ -8,15 +8,10 @@ export async function abaProvas(el, sb) {
   const hoje = new Date(), ini = diaISO(new Date(hoje - 6 * 864e5)), fim = diaISO(hoje);
   const { data: d, error } = await sb.rpc('prova_painel', { p_de: ini, p_ate: fim });
   if (error) { el.innerHTML = `<div class="alert red"><b>${error.code === 'PGRST202' ? 'Falta ativar a provinha no banco' : 'Erro ao carregar'}</b>${error.code === 'PGRST202' ? 'Rode o arquivo supabase-provinha.sql no Supabase (SQL Editor) uma vez e recarregue esta página.' : esc(error.message)}</div>`; return; }
-  const condos = [...new Set(d.ranking.map((x) => x.condominio))].sort((a, b) => a.localeCompare(b));
-  el.innerHTML = `<section class="card"><div class="kicker">Ranking</div><div class="conv-f"><select class="vCondo" aria-label="Condomínio"><option value="">Geral, todos os condomínios</option>${condos.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div><ol class="rk"></ol></section>
+  el.innerHTML = `<section class="card"><div class="kicker">Ranking geral da Aratan</div><ol class="rk"></ol></section>
     <section class="card"><div class="kicker">Notas no período</div><form class="conv-f rF vF"><label class="muted">De<input type="date" name="de" value="${ini}" required></label><label class="muted">Até<input type="date" name="ate" value="${fim}" required></label><button class="primary" type="submit">Consultar</button></form><div class="vNotas"></div></section>
     <section class="card"><div class="kicker">Perguntas (${d.perguntas.filter((q) => q.ativa).length} em uso)</div><p class="muted">Cada provinha sorteia 5 perguntas do POP lido. Ao editar, as provinhas já corrigidas não mudam. Todo POP precisa de pelo menos 5 perguntas em uso.</p><div class="vPerg"></div></section>`;
-  const sel = el.querySelector('.vCondo'), pintaRk = () => {
-    const c = sel.value, k = c ? 'local' : 'geral', l = d.ranking.filter((x) => !c || x.condominio === c).sort((a, b) => a[k] - b[k] || a.nome.localeCompare(b.nome));
-    el.querySelector('.rk').innerHTML = l.map((x) => `<li class="${x.provas && x[k] <= 3 ? `p${x[k]}` : ''}"><i>${x[k]}</i><span><b>${esc(x.nome)}</b><small>${c ? '' : esc(x.condominio) + ' · '}${x.provas ? `${x.provas} ${x.provas === 1 ? 'provinha' : 'provinhas'}, ${x.aproveitamento}% de acerto` : 'ainda sem provinha'}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join('') || '<li>Cadastre os colaboradores na aba Colaboradores.</li>';
-  };
-  sel.onchange = pintaRk; pintaRk();
+  el.querySelector('.rk').innerHTML = d.ranking.map((x) => `<li class="${x.provas && x.geral <= 3 ? `p${x.geral}` : ''}"><i>${x.geral}</i><span><b>${esc(x.nome)}</b><small>${esc(x.condominio)} · ${x.provas ? `${x.provas} ${x.provas === 1 ? 'provinha' : 'provinhas'}, ${x.aproveitamento}% de acerto` : 'ainda sem provinha'}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join('') || '<li>Cadastre os colaboradores na aba Colaboradores.</li>';
   const notas = (l) => { el.querySelector('.vNotas').innerHTML = l.length ? l.map((x) => `<div class="aL"><b>${esc(x.nome)}</b> <span class="tag ${x.corrigida_em ? '' : 'gold'}">${x.corrigida_em ? `${x.acertos} de ${x.total}` : 'Não fez'}</span><div class="muted">${diaBR(x.dia)} · ${esc(x.code)} · ${esc(x.condominio)}${x.corrigida_em ? ` · ${x.pontos} pontos` : ''}</div></div>`).join('') : '<p class="muted">Nenhuma leitura nesse período. A provinha abre depois do ciente.</p>'; };
   notas(d.provas);
   const f = el.querySelector('.vF');

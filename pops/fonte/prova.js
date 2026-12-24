@@ -84,16 +84,14 @@ async function rankingAbrir(){
   try {
     const r = await provaRpc("prova_ranking"); if (vez !== PONTO.vez) return;
     if (!r.ok) return pontoSessaoCaiu();
-    rankingTela(r, localStorage.getItem("ara_rk") === "local" ? "local" : "geral");
+    rankingTela(r);
   } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, rankingAbrir); }
 }
-function rankingTela(r, modo){
-  const eu = r.lista.find(x => x.eu), l = r.lista.filter(x => modo === "geral" || x.local != null).sort((a, b) => a[modo] - b[modo] || a.nome.localeCompare(b.nome));
-  pontoEl().innerHTML = `<section class="topo" style="margin-bottom:16px"><div class="kicker" style="color:rgba(255,255,255,.8);font-weight:400;padding-top:8px">Ranking dos POPs</div><h1>${eu.provas ? `${esc(eu.nome.split(" ")[0])}, você está em ${eu.geral}º` : "Faça sua primeira provinha"}</h1>
-      <dl class="pv-meus"><div><dt>Seus pontos</dt><dd>${eu.pontos}</dd></div><div><dt>No geral</dt><dd>${eu.geral}º</dd></div><div><dt>No condomínio</dt><dd>${eu.local}º</dd></div></dl></section>
-    <section class="card"><div class="rk-abas"><button type="button" data-rk="geral" aria-pressed="${modo === "geral"}">Geral</button><button type="button" data-rk="local" aria-pressed="${modo === "local"}">Meu condomínio</button></div>
-      <p class="muted">${modo === "geral" ? "Todos os condomínios" : esc(r.condominio)} · ${l.length} ${l.length === 1 ? "pessoa" : "pessoas"}</p>
-      <ol class="rk">${l.map(x => `<li class="${x.eu ? "eu" : ""}${x.provas && x[modo] <= 3 ? ` p${x[modo]}` : ""}"><i>${x[modo]}</i><span><b>${esc(x.nome)}${x.eu ? " (você)" : ""}</b><small>${modo === "geral" ? esc(x.condominio) + " · " : ""}${x.provas ? `${x.provas} ${x.provas === 1 ? "provinha" : "provinhas"}, ${x.aproveitamento}% de acerto` : "ainda sem provinha"}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join("")}</ol></section>
+function rankingTela(r){
+  const eu = r.lista.find(x => x.eu), l = r.lista;
+  pontoEl().innerHTML = `<section class="topo" style="margin-bottom:16px"><div class="kicker" style="color:rgba(255,255,255,.8);font-weight:400;padding-top:8px">Ranking geral da Aratan</div><h1>${eu.provas ? `${esc(eu.nome.split(" ")[0])}, você está em ${eu.geral}º` : "Faça sua primeira provinha"}</h1>
+      <dl class="pv-meus"><div><dt>Seus pontos</dt><dd>${eu.pontos}</dd></div><div><dt>Seu lugar</dt><dd>${eu.geral}º</dd></div><div><dt>Provinhas</dt><dd>${eu.provas}</dd></div></dl></section>
+    <section class="card"><p class="muted" style="margin-top:0">Todos os condomínios · ${l.length} ${l.length === 1 ? "pessoa" : "pessoas"}</p>
+      <ol class="rk">${l.map(x => `<li class="${x.eu ? "eu" : ""}${x.provas && x.geral <= 3 ? ` p${x.geral}` : ""}"><i>${x.geral}</i><span><b>${esc(x.nome)}${x.eu ? " (você)" : ""}</b><small>${esc(x.condominio)} · ${x.provas ? `${x.provas} ${x.provas === 1 ? "provinha" : "provinhas"}, ${x.aproveitamento}% de acerto` : "ainda sem provinha"}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join("")}</ol></section>
     <section class="card"><details><summary>Como funciona a pontuação</summary><p class="muted">Depois de ler o POP do dia e dar o ciente, você responde 5 perguntas. Cada acerto vale 10 pontos, até 50 por dia. Os pontos se somam todos os dias, sem zerar. Se houver empate, fica na frente quem tem a maior porcentagem de acerto.</p></details></section>`;
-  pontoEl().querySelectorAll("[data-rk]").forEach(b => { b.onclick = () => { localStorage.setItem("ara_rk", b.dataset.rk); rankingTela(r, b.dataset.rk); pontoEl().querySelector(`[data-rk=${b.dataset.rk}]`).focus(); }; });
 }
