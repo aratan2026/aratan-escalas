@@ -42,13 +42,16 @@ select 'C3 feita não abre de novo', prova_abrir(tk)->>'erro'='nada' and prova_s
 \echo '--- esperado ERRO x2: nota não muda'
 update prova_provas set pontos=999 where corrigida_em is not null; delete from prova_provas;
 select 'C4', pg_temp.fazer(2,5)->>'pontos'='50', pg_temp.fazer(5,4)->>'pontos'='40';
-select 'K1 ranking geral: ', string_agg(e->>'nome'||'='||(e->>'pontos')||'#'||(e->>'geral')||'/'||coalesce(e->>'local','-'),' ') from t, jsonb_array_elements(prova_ranking(tk)->'lista') e where n=5;
+select 'K1 ranking geral: ', string_agg(e->>'nome'||'='||(e->>'pontos')||'#'||(e->>'geral'),' ') from t, jsonb_array_elements(prova_ranking(tk)->'lista') e where n=5;
 select pg_temp.dorme();
 select 'D1 prazo de 12h acabou', prova_situacao(tk)->'pendente'='null' and prova_abrir(tk)->>'erro'='nada' from t where n=3;
 -- Rodízio completo: 4 colegas, 14 dias restantes do ciclo, sem repetir POP no mesmo dia nem no ciclo
 create temp table log (d int, k int, c text);
 do $$ begin for d in 2..15 loop for k in 1..4 loop insert into log values (d,k,pg_temp.ler(k)); if k<3 then perform pg_temp.fazer(k,5); end if; end loop; perform pg_temp.dorme(); end loop; end $$;
 select 'R3 ninguém igual no dia: ', not exists (select 1 from log group by d,c having count(*)>1), 'ninguém repete no ciclo: ', not exists (select 1 from log group by k,c having count(*)>1);
+select 'T1 rankings por período batem com a conta direta: ', bool_and((r->'rankings'->k.n->0->>'pontos')::int is not distinct from (select max(z.p) from (select sum(p.pontos) p from prova_provas p join leitura_cientes l on l.id=p.ciente_id where p.corrigida_em is not null and l.dia>=k.d group by p.colaborador_id) z)::int)
+  from t, prova_ranking(tk) r, (values ('hoje',leitura_hoje()),('semana',date_trunc('week',leitura_hoje())::date),('mes',date_trunc('month',leitura_hoje())::date),('geral','-infinity'::date)) k(n,d) where t.n=1;
+select 'T2 hoje vazio depois de virar o dia', prova_ranking(tk)->'rankings'->'hoje'='[]' from t where n=1;
 select 'R4 cumulativo', prova_situacao(tk)->>'pontos' = (40+14*50)::text from t where n=1;
 -- Ordem variada e faltas: conta as repetições no mesmo dia
 create temp table log2 (d int, k int, c text);
