@@ -1,6 +1,6 @@
 /* Service worker do assistente de POPs: funciona offline e busca a versão nova quando há internet */
 importScripts('ponto-fila.js');
-var CACHE = 'aratan-pops-v20';
+var CACHE = 'aratan-pops-v21';
 var ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'ponto-fila.js', '../assets/icon-192.png', '../assets/icon-512.png', '../assets/logo-horizontal-branco.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));
@@ -13,6 +13,19 @@ self.addEventListener('activate', function (e) {
 // A internet voltou: manda os pontos guardados, mesmo com o app fechado (Android). Se falhar, o navegador tenta de novo.
 self.addEventListener('sync', function (e) {
   if (e.tag === FILA_TAG) e.waitUntil(filaEnviar().then(function (r) { if (r.falhou) throw new Error('Tentar de novo'); }));
+});
+// Aviso de ponto para a diretoria. Todo aviso recebido tem de aparecer, senão o iPhone retira a permissão.
+self.addEventListener('push', function (e) {
+  var d = {}; try { d = e.data.json(); } catch (x) { /* sem texto: aviso genérico */ }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Novo ponto registrado', { body: d.corpo || 'Abra o app da ARATAN para ver.', tag: d.tag, lang: 'pt-BR', icon: '../assets/icon-192.png', badge: '../assets/aviso-96.png', data: { url: './#diretoria' } }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = new URL((e.notification.data || {}).url || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(function (cs) {
+    var c = cs.filter(function (x) { return x.url === url; })[0];
+    return c ? c.focus() : self.clients.openWindow(url);
+  }));
 });
 // Rede primeiro (sempre a versão mais nova); cache quando estiver sem internet ou com sinal tão fraco que não responde em 4 segundos
 self.addEventListener('fetch', function (e) {
