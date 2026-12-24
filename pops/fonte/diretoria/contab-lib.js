@@ -41,6 +41,32 @@ export function porMes(todos, periodo = '') {
   return r.filter((x) => x.mes.startsWith(periodo));
 }
 
+// Saldo no fim de cada dia com movimento, do começo ao fim do período. O primeiro ponto traz o saldo que já existia.
+export function porDia(todos, periodo, hoje) {
+  const caixa = todos.filter(noCaixa).sort((a, b) => a.data.localeCompare(b.data)); if (!caixa.length) return [];
+  const ini = periodo ? `${periodo}${periodo.length === 4 ? '-01' : ''}-01` : caixa[0].data, ult = caixa[caixa.length - 1].data;
+  const fimP = periodo ? new Date(Date.UTC(Number(periodo.slice(0, 4)), periodo.length === 4 ? 12 : Number(periodo.slice(5, 7)), 0)).toISOString().slice(0, 10) : '9999', fim = [fimP, ult > hoje ? ult : hoje].sort()[0];
+  const r = []; let saldo = caixa.filter((l) => l.data < ini).reduce((s, l) => s + NAT[l.natureza].sinal * cent(l.valor), 0);
+  if (periodo) r.push({ data: ini, saldo });
+  caixa.filter((l) => l.data >= ini && l.data <= fim).forEach((l) => { saldo += NAT[l.natureza].sinal * cent(l.valor); const u = r[r.length - 1]; if (u && u.data === l.data) u.saldo = saldo; else r.push({ data: l.data, saldo }); });
+  if (fim > (r[r.length - 1]?.data || '')) r.push({ data: fim, saldo });
+  return r;
+}
+
+// De onde veio o dinheiro do período: cada investidor, a diretoria (quem não é investidor) e o que a empresa recebeu.
+export function porOrigem(todos, periodo, socios) {
+  const ls = todos.filter((l) => noCaixa(l) && l.data.startsWith(periodo)), ap = ls.filter((l) => l.natureza === 'aporte'), dos = new Set(socios.map((s) => s.id));
+  return [...socios.map((s, i) => ({ tipo: 'socio', i, nome: s.nome, total: somar(ap.filter((l) => l.socio_id === s.id)) })),
+    { tipo: 'diretoria', nome: 'Diretoria', total: somar(ap.filter((l) => !dos.has(l.socio_id))) }, { tipo: 'receita', nome: 'Receita da empresa', total: somar(ls.filter((l) => l.natureza === 'receita')) }].filter((x) => x.total);
+}
+
+// Cada projeto, desde o começo: quanto os sócios pagaram, quanto falta e quanto já foi gasto.
+export function porProjeto(todos) {
+  const n = (p, f) => somar(todos.filter((l) => l.projeto === p && !l.em_bens && f(l)));
+  return [...new Set(todos.map((l) => l.projeto).filter(Boolean))].map((p) => ({ projeto: p, pago: n(p, (l) => l.natureza === 'aporte' && l.pago), falta: n(p, (l) => l.natureza === 'aporte' && !l.pago),
+    gasto: n(p, (l) => l.pago && ['despesa', 'investimento'].includes(l.natureza)) })).filter((x) => x.pago || x.falta || x.gasto).sort((a, b) => (b.falta > 0) - (a.falta > 0) || b.pago + b.gasto - a.pago - a.gasto);
+}
+
 export function porCategoria(todos, periodo = '') {
   const g = new Map();
   todos.filter((l) => noCaixa(l) && l.data.startsWith(periodo) && ['despesa', 'investimento'].includes(l.natureza)).forEach((l) => {
