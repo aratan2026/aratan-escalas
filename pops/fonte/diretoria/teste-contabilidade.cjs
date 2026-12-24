@@ -51,11 +51,12 @@ const mes = (n) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()
   });
   const pg = await ctx.newPage(), erros = []; pg.on('pageerror', (e) => erros.push(e.message));
   const foto = async (n) => { await pg.waitForTimeout(250); await pg.screenshot({ path: `${OUT}/${n}.png`, fullPage: true }); }, sub = async (k) => { await pg.click(`[data-sub=${k}]`); await pg.waitForSelector(`.ctT-${k}`); }, largura = () => pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  sql("insert into fin_socios (nome) values ('Ana <b>Teste</b>'),('Bruno Exemplo')");   // o cadastro pela tela está em teste-acesso-socio.cjs
   await pg.goto('http://localhost:8772/pops/#diretoria'); await pg.waitForSelector('#dir .opcao'); chk('tela de escolha com as duas áreas', (await pg.locator('#dir .opcao b').allTextContents()).join() === 'Diretoria Operacional,Acesso Sócio Investidor'); await foto('k0-escolha'); await pg.click('.opcao[href="#diretoria-contabilidade"]'); await foto('k0-login'); await pg.fill('#dEmail', 'diretoria@aratan.com'); await pg.fill('#dSenha', 'x'); await pg.click('#dEntrar'); await pg.waitForTimeout(800); const cv = pg.locator('.bio-convite .ghost'); if (await cv.count()) await cv.last().click();
   await pg.waitForSelector('.ctVazio'); chk('começa vazia, sem inventar números', !/R\$/.test(await pg.textContent('.ctC')));
   // Sócios
-  await sub('socios'); for (const n of ['Ana <b>Teste</b>', 'Bruno Exemplo']) { const g = pg.locator('.ctSForm').last(); if (!await g.isVisible()) await pg.locator('summary:has-text("Cadastrar sócio")').click(); await g.locator('[name=nome]').fill(n); await g.locator('.primary').click(); await pg.waitForSelector(`.ctAviso:has-text("${n}")`); }
-  chk('cadastra sócios, HTML como texto', sql('select count(*) from fin_socios') === '2' && (await pg.locator('.ctC h2 b').count()) === 0);
+  await sub('socios');
+  chk('sócios na tela, HTML como texto', sql('select count(*) from fin_socios') === '2' && (await pg.locator('.ctC h2 b').count()) === 0);
   // Lançamentos pelo formulário
   const lancar = async (n, v, desc, o = {}) => {
     await pg.goto(`http://localhost:8772/pops/#diretoria-contabilidade/novo/${n}`); const g = pg.locator('.ctForm'); await pg.waitForSelector(`.ctT-novo [name=nat][value=${n}]`, { state: 'attached' }); if (o.proj || o.rep || o.link || o.condo || o.bens) await g.locator('.ctExtra summary').click();
@@ -81,7 +82,6 @@ const mes = (n) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()
   await pg.click('.ctPdf'); await pg.waitForSelector('#compr .ctLogo'); await pg.pdf({ path: `${OUT}/k-relatorio.pdf`, preferCSSPageSize: true, printBackground: false }); await pg.click('[data-fecha]');
   await pg.locator('[data-pagar]').first().click(); await pg.waitForSelector('.ctAviso:has-text("Baixado")'); chk('marcar como pago', sql("select count(*) from fin_lancamentos where descricao='Contador' and pago") === '1');
   await sub('socios'); chk('largura dos sócios', await largura()); chk('onde investiu', /Implantação/.test(await pg.textContent('[data-s]')) && /8\.450,90 já usados/.test(await pg.textContent('[data-s]'))); await foto('k3-socios');
-  await pg.locator('[data-s] summary:has-text("Editar sócio")').first().click(); const ex1 = pg.locator('.ctSExc').first(); await ex1.click(); await ex1.click(); await pg.waitForSelector('text=Este sócio tem lançamentos'); chk('sócio com lançamentos não é excluído', sql('select count(*) from fin_socios') === '2');
   await sub('entenda'); await foto('k4-entenda');
   // Editar, excluir e histórico
   await sub('resumo'); await pg.click('.ctAcoes a:has-text("Investi")'); await pg.waitForSelector('.ctSug button'); await pg.click('.ctSug button:has-text("Uniformes")'); chk('sugestão preenche a categoria', (await pg.inputValue('[name=cat]')) === 'Uniformes'); await foto('k5-form'); chk('largura do formulário', await largura()); await sub('lancamentos'); await pg.fill('.ctQ', 'computad'); chk('pesquisa', (await pg.locator('.ctL .ctIt').count()) === 1);

@@ -10,7 +10,8 @@ import { abaLeitura } from './leitura-admin.js';
 import { abaProvas } from './prova-admin.js';
 import { abaProfissionais } from './prof-admin.js';
 import { abrirContabilidade, contabRota } from './contab-admin.js';
-import { abaNotificacoes, confirmar, desligar } from './notificacoes.js';
+import { abaSocios, avisoEntradas } from './socio-admin.js';
+import { abaNotificacoes, confirmar, desligar, desligarSocio } from './notificacoes.js';
 import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
 import { travaMontar, travar, travaDono } from './trava.js';
 export { coordenadasDe };
@@ -18,9 +19,10 @@ export { coordenadasDe };
 let sb, raiz, opts, aba = 'registros', novoCondo = null;
 const ABAS = {
   registros: [ic('relogio') + 'Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
-  notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe: chegada, almoço, volta e fim do serviço.'],
+  notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe e quando um sócio investidor abrir a contabilidade.'],
   desvios: [ic('grafico') + 'Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
   colaboradores: [ic('equipe') + 'Colaboradores', 'Cadastre a equipe: nome, usuário, senha, condomínio e jornada de trabalho. O mesmo login serve para o ponto e para a leitura de POPs.'],
+  socios: [ic('carteira') + 'Sócios investidores', 'Cadastre o sócio, dê o acesso à contabilidade com a senha padrão e veja quando cada um abriu o painel.'],
   avisos: [ic('alerta') + 'Avisos do ponto', 'Tentativas de registrar fora do posto e registros que merecem conferência, como sinais de GPS falso.'],
   regras: [ic('ajustes') + 'Regras do horário', 'Defina a tolerância em minutos e o texto dos avisos que o colaborador lê quando bate ponto fora do horário.'],
   leitura: [ic('livro') + 'Leitura de POPs', 'Cada colaborador lê um POP por dia e dá o ciente. Veja quem leu, quem falta e abra os comprovantes.'],
@@ -52,7 +54,8 @@ export function montar(el, o) {
 // Chamada a cada mudança de endereço (#diretoria, #diretoria-operacional, #diretoria-contabilidade/...).
 export function rota(h) {
   const nova = Object.keys(AREAS).find((k) => h.startsWith(`#diretoria-${k}`)) || null;
-  if (nova && nova === area) { if (area === 'contabilidade') contabRota(); return; }
+  const sub = nova === 'operacional' && h.split('/')[1]; if (ABAS[sub]) aba = sub;   // #diretoria-operacional/socios abre direto na aba
+  if (nova && nova === area) { if (area === 'contabilidade') contabRota(); else if (ABAS[sub] && raiz.querySelector('#dConteudo')) carregar(); return; }
   if (document.body.classList.contains('travado')) aberto = null;
   area = nova; travaDono(null);
   if (area) { raiz.innerHTML = '<div class="card">Carregando…</div>'; iniciar(); } else telaEscolha();
@@ -69,7 +72,7 @@ async function iniciar(comSenha, entrou) {
   const { data } = await sb.auth.getSession(); if (mudou()) return;
   if (!data.session) return telaLogin();
   const { email, app_metadata: marca } = data.session.user;
-  if (marca?.papel === 'socio') return iniciarSocio(email);   // marca gravada só pelo servidor (socio-acesso)
+  if (marca?.papel === 'socio') return iniciarSocio(email, comSenha);   // marca gravada só pelo servidor (socio-acesso)
   // Abriu o app com o acesso já aberto: antes de mostrar qualquer coisa, confere quem é.
   if (!comSenha && !entrou && aberto !== email) return travar(email, (usouSenha) => iniciar(usouSenha, true));
   const { data: adm, error } = await sb.rpc('is_admin'); if (mudou()) return;
@@ -86,8 +89,8 @@ function semRede(deNovo) {
 }
 
 // Sócio: login próprio, que só lê a contabilidade. Quem garante isso é o banco (fin_leitor); aqui só se monta a tela.
-async function iniciarSocio(email) {
-  const minha = area; travaDono(null);
+async function iniciarSocio(email, comSenha) {
+  const minha = area; travaDono(null); desligarSocio(sb);
   if (area === 'operacional') {
     raiz.innerHTML = `<section class="hero"><div class="kicker">Diretoria Operacional</div><h1>Esta área é só da diretoria</h1><div class="rule"></div><p class="lead">Você entrou como <b>${esc(email)}</b>, um acesso de sócio investidor. O seu lugar é o Acesso Sócio Investidor.</p><div class="row"><a class="primary btnlink" href="#diretoria-contabilidade">Ir para o meu acesso</a><button class="ghost" id="dOutro" type="button">Entrar com outro e-mail</button></div></section>`;
     raiz.querySelector('#dOutro').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); telaLogin(); }; return;
@@ -95,7 +98,7 @@ async function iniciarSocio(email) {
   const { data: leitor, error } = await sb.rpc('fin_leitor'); if (area !== minha) return;
   if (error) return semRede(() => iniciar());
   if (leitor !== true) { await sb.auth.signOut({ scope: 'local' }); return telaLogin('Seu acesso foi desligado ou a senha mudou. Fale com a diretoria.'); }
-  abrirContabilidade(raiz, sb, { leitor: true, email, sair: async () => { await sb.auth.signOut(); telaLogin(); } });
+  abrirContabilidade(raiz, sb, { leitor: true, email, comSenha, sair: async () => { await sb.auth.signOut(); telaLogin(); } });
 }
 
 function telaLogin(msg = '') {
@@ -128,11 +131,13 @@ async function telaPainel(email) {
   raiz.innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Gerência e Supervisão</div><h1>Diretoria Operacional</h1></div>
     <div class="dir-user"><span>${esc(email)}</span><a class="ghost btnlink" href="#diretoria">Trocar de área</a><button class="ghost" id="dBio" type="button" hidden></button><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
     <p class="lead" style="margin-bottom:0">Escolha uma aba. Cada uma cuida de um assunto.</p></section>
-    <div id="dSino"></div><div class="abas" role="tablist">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</div><p class="aba-exp" id="dExp"></p>
+    <div id="dEnt"></div><div id="dSino"></div><div class="abas" role="tablist">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</div><p class="aba-exp" id="dExp"></p>
     <div id="dConteudo"></div>`;
   raiz.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; carregar(); }; });
   raiz.querySelector('#dSair').onclick = sair;
   confirmar(sb).then(convidar);
+  const ent = raiz.querySelector('#dEnt'), olhar = () => { if (!document.hidden && ent.isConnected && aba !== 'socios') avisoEntradas(ent, sb, () => { ent.innerHTML = ''; aba = 'socios'; carregar(); raiz.querySelector('#dExp').scrollIntoView(); }); };
+  olhar(); const vez = setInterval(() => (ent.isConnected ? olhar() : clearInterval(vez)), 60e3);   // com o painel aberto, o aviso chega em até 1 minuto
   // O acesso da diretoria se renova sozinho: pega o atual na hora de usar.
   const acesso = async () => (await sb.auth.getSession()).data.session?.access_token;
   bioAjuste(raiz.querySelector('#dBio'), 'diretoria', acesso, email, async () => { const a = await acesso(); if (!a) return telaLogin(); bioConvidar(raiz, 'diretoria', a, email, () => telaPainel(email), true); });
@@ -148,7 +153,7 @@ async function telaPainel(email) {
 // Enquanto este aparelho não recebe os avisos, o painel lembra no alto da tela.
 function convidar(ligado) {
   const el = raiz.querySelector('#dSino'); if (!el) return;
-  el.innerHTML = ligado || aba === 'notificacoes' ? '' : `<button class="instalar" type="button">${ic('sino')}<span><b>Ativar notificações do ponto</b><small>Saiba na hora quem chegou, foi almoçar, voltou e encerrou.</small></span></button>`;
+  el.innerHTML = ligado || aba === 'notificacoes' ? '' : `<button class="instalar" type="button">${ic('sino')}<span><b>Ativar notificações</b><small>Saiba na hora cada ponto da equipe e cada acesso de sócio.</small></span></button>`;
   if (el.firstChild) el.firstChild.onclick = () => { aba = 'notificacoes'; el.innerHTML = ''; carregar(); };
 }
 
@@ -165,6 +170,7 @@ async function carregar() {
   if (minha === 'desvios') return abaDesvios(alvo, sb);
   if (minha === 'regras') return abaRegras(alvo, sb);
   if (minha === 'leitura') return abaLeitura(alvo, sb, opts);
+  if (minha === 'socios') { raiz.querySelector('#dEnt').innerHTML = ''; return abaSocios(alvo, sb); }
   if (minha === 'provas') return abaProvas(alvo, sb);
   if (minha === 'profissionais') return abaProfissionais(alvo, sb);
   const [c, d, k] = await Promise.all([

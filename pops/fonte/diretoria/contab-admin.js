@@ -27,15 +27,24 @@ const iniciais = (n) => n.split(/\s+/).filter((x) => /^\p{Lu}/u.test(x)).map((x)
 const E = { periodo: '', busca: '', nat: '', mes: '', y: 0, sub: '' };   // guarda onde a pessoa estava
 let D = null, X = null;   // dados e contexto da tela aberta
 
-export async function abrirContabilidade(el, sb, { leitor = false, email = '', sair }) {
+export async function abrirContabilidade(el, sb, { leitor = false, email = '', sair, comSenha = false }) {
   X = { el, sb, leitor, email, sair, aviso: '' }; D = null; Object.assign(E, { periodo: '', busca: '', nat: '', mes: '', y: 0, sub: '' });
   el.innerHTML = '<div class="card">Carregando…</div>';
-  if (await ler()) moldura();
+  if (leitor) await registrar();
+  if (!await ler()) return;
+  if (X.padrao && comSenha) return telaSenhaPadrao();
+  moldura();
 }
+// Conta à diretoria que o sócio abriu o painel (o banco junta aberturas em menos de 30 minutos) e diz se ele ainda usa a senha padrão.
+async function registrar() {
+  const x = X, ap = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone ou iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computador';
+  const { data } = await x.sb.rpc('fin_entrar', { p_aparelho: ap }); if (data) x.padrao = data.senha_padrao;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && X?.leitor && X.el.isConnected && X.el.querySelector('.ct') && location.hash.startsWith(BASE)) registrar(); });
 async function ler() {
   const { el, sb, leitor } = X, x = X;
   const todos = async () => { const r = []; for (;;) { const { data, error } = await sb.from('fin_lancamentos').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).order('id').range(r.length, r.length + 999); if (error) return { error }; r.push(...data); if (data.length < 1000) return { data: r }; } };
-  const [l, s, c, a] = await Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id, email')]);
+  const [l, s, c, a] = await Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id')]);
   if (x !== X || !el.isConnected) return false;
   const erro = l.error || s.error || c.error || a.error;
   if (erro) {
@@ -44,7 +53,7 @@ async function ler() {
     el.querySelector('.ctDeNovo').onclick = async () => { if (await ler()) moldura(); }; return false;
   }
   // O banco entrega ao sócio só o próprio acesso: é assim que a tela sabe quem entrou.
-  D = { lanc: l.data, socios: s.data, condos: c.data || [], leitor, acessos: new Map(a.data.map((y) => [y.socio_id, y.email])), eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
+  D = { lanc: l.data, socios: s.data, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
   return true;
 }
 function moldura() {
@@ -109,7 +118,7 @@ function telaGeral(c) {
   const pagar = prev.filter((l) => NAT[l.natureza].sinal < 0).reduce((s, l) => s + cent(l.valor), 0), receber = prev.filter((l) => NAT[l.natureza].sinal > 0 && !l.em_bens).reduce((s, l) => s + cent(l.valor), 0);
   const cats = porCategoria(D.lanc, E.periodo), maior = Math.max(1, ...cats.map((x) => x.total)), cds = porCondominio(D.lanc, E.periodo, D.condos), hoje = hojeISO(), [socio, condo] = nomes();
   const lucro = r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', eu = D.eu && porSocio(D.lanc, D.socios).find((s) => s.id === D.eu.id), ult = D.lanc.filter((l) => l.pago && l.data.startsWith(E.periodo)).slice(0, 5);
-  c.innerHTML = `<section class="ctSaldo"><div class="ctTopo"><span>${E.periodo ? `Saldo no fim de ${E.periodo.length === 4 ? E.periodo : mesTxt(E.periodo)}` : 'Saldo em caixa hoje'}</span>${seletorPeriodo()}</div>
+  c.innerHTML = `${X.padrao ? `<a class="instalar ctPadrao" href="${url('conta')}">${ic('chave')}<span><b>Troque a sua senha</b><small>Você ainda usa a senha padrão. Crie uma só sua.</small></span></a>` : ''}<section class="ctSaldo"><div class="ctTopo"><span>${E.periodo ? `Saldo no fim de ${E.periodo.length === 4 ? E.periodo : mesTxt(E.periodo)}` : 'Saldo em caixa hoje'}</span>${seletorPeriodo()}</div>
       <strong>${reais(r.saldo)}</strong><span class="tag ${cls}">${sit}</span>
       ${r.saldo < 0 ? '<p>Foi gasto mais do que entrou até aqui. Alguém pagou do próprio bolso, ou falta lançar uma entrada.</p>' : ''}
       <dl class="ctFluxo"><div>${ic('desce')}<dt>Entrou</dt><dd>${reais(r.entrou)}</dd></div><div>${ic('sobe')}<dt>Saiu</dt><dd>${reais(r.saiu)}</dd></div></dl></section>
@@ -132,7 +141,7 @@ function telaGeral(c) {
     pronto(aviso('Baixado com a data de hoje', 'Se foi em outro dia, corrija no lançamento.'), 'resumo'); }; });
   c.querySelector('.ctPdf').onclick = () => relatorio(E.periodo); c.querySelector('.ctCsv').onclick = () => baixarCsv(E.periodo); c.querySelector('.ctEnv').onclick = () => enviar(textoResumo(E.periodo));
 }
-async function enviar(text) { try { if (navigator.share) return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; } window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); }
+export async function enviar(text) { try { if (navigator.share) return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; } window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); }
 const nomeNat = (l) => NAT[l.natureza].nome + (l.em_bens ? ' em bens' : '');
 const sinal = (l) => (l.em_bens ? '' : NAT[l.natureza].sinal > 0 ? '+ ' : '− ') + reais(cent(l.valor));
 
@@ -268,7 +277,7 @@ function ligarForm(tela) {
     const n = c.nat.value, doSocio = ['aporte', 'retirada'].includes(n), valor = lerValor(c.valor.value), arq = c.arq.files[0], link = c.link.value.trim();
     if (!valor) return erro('Confira o valor. Escreva como 1.500,00.');
     if (!c.desc.value.trim()) return erro('Escreva a descrição.');
-    if (doSocio && !c.socio.value) return erro(D.socios.length ? 'Escolha o sócio.' : 'Cadastre o sócio primeiro, na tela Sócios.');
+    if (doSocio && !c.socio.value) return erro(D.socios.length ? 'Escolha o sócio.' : 'Cadastre o sócio primeiro, na Diretoria Operacional.');
     if (link && !/^https:\/\//.test(link)) return erro('O link do comprovante precisa começar com https://');
     if (arq && (arq.size > 10485760 || !/^(image\/|application\/pdf)/.test(arq.type))) return erro('O comprovante precisa ser foto ou PDF, com até 10 MB.');
     const v = { data: c.data.value, natureza: n, descricao: c.desc.value.trim(), categoria: n === 'aporte' ? '' : c.cat.value.trim(), projeto: n === 'retirada' ? '' : c.proj.value.trim(), valor, socio_id: doSocio ? c.socio.value : null,
@@ -303,50 +312,14 @@ function ligarComprovantes(raiz, sb, erro) {
 const destino = (d) => `<div class="ctDes"><div class="ctLin"><span>${d.projeto ? esc(d.projeto) : 'Caixa geral da empresa'}</span><b>${reais(d.colocou)}</b></div>${d.usado == null ? '' : `<div class="l-barra"><i style="width:${Math.min(100, d.usado / d.colocou * 100)}%"></i></div><div class="muted">${reais(d.usado)} já usados · ${d.usado >= d.colocou ? 'nada sobrando' : `sobram ${reais(d.colocou - d.usado)}`}</div>`}</div>`;
 function telaSocios(c) {
   const ss = porSocio(D.lanc, D.socios).sort((a, b) => (b.id === D.eu?.id) - (a.id === D.eu?.id)), total = ss.reduce((s, x) => s + x.total, 0), bens = ss.reduce((s, x) => s + x.bens, 0);
-  const form = (s) => `<form class="dir-form ctSForm" data-id="${s ? s.id : ''}"><label>Nome do sócio<input name="nome" required maxlength="120" value="${esc(s?.nome)}"></label><label>Observação (opcional)<input name="obs" maxlength="300" placeholder="Ex.: sócio investidor" value="${esc(s?.observacao)}"></label><button class="primary" type="submit">${s ? 'Salvar' : 'Cadastrar sócio'}</button>${s ? `<button class="ghost ctSExc" type="button">${ic('lixo')}Excluir sócio</button>` : ''}<div class="ctMsg" role="status"></div></form>`;
   c.innerHTML = `<section class="ctSaldo"><div class="ctTopo"><span>Total colocado pelos sócios, em dinheiro</span></div><strong>${reais(total)}</strong>${bens ? `<p>Mais ${reais(bens)} em bens.</p>` : ''}</section>
     <div class="ctGrade">${ss.map((s) => `<section class="card" data-s="${s.id}"><div class="ctQuemE"><span class="ctAv">${esc(iniciais(s.nome))}</span><div><h2>${esc(s.nome)}${s.id === D.eu?.id ? ' <span class="tag gold">Você</span>' : ''}</h2>${s.observacao ? `<p class="muted">${esc(s.observacao)}</p>` : ''}</div></div>
       <b class="ctGrande">${reais(s.total)}</b>${total ? `<div class="l-barra ctParte"><i style="width:${s.parte * 100}%"></i></div>` : ''}
       <p>${s.total ? `${(s.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro colocado pelos sócios.` : 'Nenhum aporte em dinheiro.'}${s.bens ? ` Colocou ${reais(s.bens)} em bens.` : ''}${s.recebeu ? ` Já recebeu de volta ${reais(s.recebeu)}.` : ''}${s.previsto ? ` Combinado e ainda não pago: ${reais(s.previsto)}.` : ''}</p>
       ${s.destinos.length ? `<h3>Onde investiu</h3>${s.destinos.map(destino).join('')}` : ''}
-      ${s.aportes.length ? `<details><summary>Ver ${plural(s.aportes.length, 'movimento', 'movimentos')}</summary>${s.aportes.map((l) => linha(l, new Map([[s.id, nomeNat(l)]]), new Map())).join('')}</details>` : ''}
-      ${D.leitor ? '' : `<details class="ctAc"><summary>${D.acessos.has(s.id) ? `${ic('ok')}Acesso à plataforma: ligado` : 'Dar acesso à plataforma'}</summary><div style="margin-top:12px">${formAcesso(s)}</div></details>
-      <details><summary>Editar sócio</summary><div style="margin-top:12px">${form(s)}</div></details>`}</section>`).join('')}
-    ${D.leitor ? '' : `<section class="card"><details${ss.length ? '' : ' open'}><summary>${ic('mais')}Cadastrar sócio</summary><div style="margin-top:12px">${form(null)}</div></details></section>`}</div>
+      ${s.aportes.length ? `<details><summary>Ver ${plural(s.aportes.length, 'movimento', 'movimentos')}</summary>${s.aportes.map((l) => linha(l, new Map([[s.id, nomeNat(l)]]), new Map())).join('')}</details>` : ''}</section>`).join('')}
+    ${D.leitor ? '' : `<a class="instalar" href="#diretoria-operacional/socios">${ic('equipe')}<span><b>Cadastrar sócio ou dar acesso</b><small>Fica na Diretoria Operacional.</small></span></a>`}</div>
     <p class="muted">A porcentagem mostra quanto cada um colocou em dinheiro. Ela não define a parte de cada sócio na empresa: isso é o contrato social que diz.</p>`;
-  c.querySelectorAll('.ctAForm').forEach(ligarAcesso);
-  c.querySelectorAll('.ctSForm').forEach((f) => {
-    const id = f.dataset.id, msg = f.querySelector('.ctMsg'), erro = (e) => { msg.innerHTML = `<div class="conv-erro">${esc(e.code === '23505' ? 'Já existe um sócio com este nome.' : e.code === '23503' ? D.acessos.has(id) ? 'Este sócio tem acesso à plataforma. Desligue o acesso antes de excluir.' : 'Este sócio tem lançamentos. Exclua ou corrija os lançamentos dele antes.' : e.message)}</div>`; };
-    f.onsubmit = async (e) => { e.preventDefault(); const v = { nome: f.elements.nome.value.trim(), observacao: f.elements.obs.value.trim() }; if (!v.nome) return erro({ message: 'Escreva o nome.' });
-      const { error } = id ? await X.sb.from('fin_socios').update(v).eq('id', id) : await X.sb.from('fin_socios').insert(v); if (error) return erro(error); pronto(aviso(id ? 'Alterado' : 'Cadastrado', esc(v.nome)), 'socios'); };
-    if (id) f.querySelector('.ctSExc').onclick = async (e) => { if (!e.target.dataset.sim) { e.target.dataset.sim = 1; e.target.textContent = 'Toque de novo para excluir'; return; } const { error } = await X.sb.from('fin_socios').delete().eq('id', id); if (error) return erro(error); pronto(aviso('Sócio excluído', ''), 'socios'); };
-  });
-}
-
-// ---------- Acesso do sócio ----------
-const LINK = 'https://aratan2026.github.io/aratan-escalas/pops/#diretoria-contabilidade';
-const senhaNova = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(10)); return [...r].map((n) => a[n % a.length]).join(''); };
-function formAcesso(s) {
-  const email = D.acessos.get(s.id);
-  return `<form class="dir-form ctAForm" data-id="${s.id}"><p class="muted">${email ? `Entra com <b>${esc(email)}</b> e só vê a Contabilidade. Para dar uma senha nova, preencha de novo: a antiga para de funcionar.` : 'O sócio entra com o próprio e-mail e vê toda a Contabilidade, com os comprovantes. Não lança, não altera e não vê o restante do painel.'}</p>
-    <label>E-mail do sócio<input name="email" type="email" required maxlength="200" autocomplete="off" value="${esc(email)}"></label><label>Senha<input name="senha" required minlength="8" maxlength="72" autocomplete="off" value="${senhaNova()}"><span class="muted">Sugestão pronta. Pode trocar.</span></label>
-    <button class="primary" type="submit">${email ? 'Salvar senha nova' : 'Criar acesso'}</button>${email ? '<button class="ghost ctADes" type="button">Desligar acesso</button>' : ''}<div class="ctAMsg" role="status"></div></form>`;
-}
-function ligarAcesso(f) {
-  const s = D.socios.find((x) => x.id === f.dataset.id), msg = f.querySelector('.ctAMsg'), des = f.querySelector('.ctADes');
-  const pedir = async (dados) => {
-    f.querySelectorAll('button').forEach((b) => { b.disabled = true; }); msg.innerHTML = '<div class="muted">Salvando…</div>';
-    const { data, error } = await X.sb.functions.invoke('socio-acesso', { body: { ...dados, socio: s.id } });
-    if (!error && data?.ok) return true;
-    f.querySelectorAll('button').forEach((b) => { b.disabled = false; }); msg.innerHTML = `<div class="conv-erro">${esc(data?.erro || 'Não consegui concluir. Verifique a internet e tente de novo.')}</div>`; return false;
-  };
-  f.onsubmit = async (e) => {
-    e.preventDefault(); const email = f.elements.email.value.trim().toLowerCase(), senha = f.elements.senha.value;
-    if (!await pedir({ acao: 'criar', email, senha })) return;
-    pronto(aviso(`Acesso de ${esc(s.nome)} pronto`, `E-mail: ${esc(email)}<br>Senha: <strong>${esc(senha)}</strong><br>Anote ou envie agora: a senha não aparece de novo.<div class="row"><button class="primary p-peq ctAEnv" type="button">Enviar ao sócio</button></div>`), 'socios',
-      (el) => { el.querySelector('.ctAEnv').onclick = () => enviar(`*ARATAN · Acesso Sócio Investidor*\nSeu acesso está pronto.\n\nLink: ${LINK}\nE-mail: ${email}\nSenha: ${senha}\n\nPara trocar a senha, toque nas suas iniciais, no alto da tela.`); });
-  };
-  if (des) des.onclick = async () => { if (!des.dataset.sim) { des.dataset.sim = 1; des.textContent = 'Toque de novo para desligar'; return; } if (await pedir({ acao: 'desligar' })) pronto(aviso('Acesso desligado', `${esc(s.nome)} não entra mais na plataforma.`), 'socios'); };
 }
 
 // ---------- Entenda ----------
@@ -368,17 +341,29 @@ function telaEntenda(c) {
 }
 
 // ---------- Minha conta ----------
+function formSenha(el, trocou) {
+  el.innerHTML = `<form id="dNova" class="dir-form"><input type="email" autocomplete="username" value="${esc(X.email)}" hidden><label>Senha nova, com pelo menos 8 caracteres<input id="dNovaSenha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><label>Repita a senha nova<input id="dNovaSenha2" type="password" autocomplete="new-password" required></label><button class="primary" type="submit">Salvar senha nova</button><div id="dNovaMsg" role="status"></div></form>`;
+  el.querySelector('form').onsubmit = async (e) => {
+    e.preventDefault(); const s = el.querySelector('#dNovaSenha').value, m = el.querySelector('#dNovaMsg'), b = e.target.querySelector('button'), erro = (t) => { m.innerHTML = `<div class="conv-erro">${t}</div>`; };
+    if (s !== el.querySelector('#dNovaSenha2').value) return erro('As duas senhas estão diferentes. Digite de novo.');
+    b.disabled = true; const { error: er } = await X.sb.auth.updateUser({ password: s }); b.disabled = false;
+    if (er) return erro(er.code === 'same_password' ? 'A senha nova precisa ser diferente da atual.' : er.code === 'weak_password' ? 'Senha fraca. Use letras e números.' : 'Não consegui trocar a senha. Saia, entre de novo e tente outra vez.');
+    X.padrao = false; await X.sb.rpc('fin_trocou'); trocou();
+  };
+}
+// Logo depois de entrar com a senha padrão. É uma recomendação: "Agora não" abre o painel, e o lembrete continua no Resumo.
+function telaSenhaPadrao() {
+  X.el.innerHTML = `<section class="hero bio-convite ctCria"><div class="bio-icone">${ic('chave')}</div><h1>Crie a sua senha</h1><p class="lead">Você entrou com a senha padrão. Recomendamos trocar agora por uma que só você saiba.</p><div class="ctSen"></div><button class="ghost" id="ctDepois" type="button">Agora não</button></section>`;
+  formSenha(X.el.querySelector('.ctSen'), () => { X.aviso = aviso('Senha trocada', 'Use a nova na próxima vez que entrar.'); moldura(); });
+  X.el.querySelector('#ctDepois').onclick = moldura; window.scrollTo(0, 0);
+}
 function telaConta(c) {
   c.innerHTML = `<h2 class="ctTit">Minha conta</h2><section class="card"><div class="ctQuemE"><span class="ctAv">${esc(iniciais(D.eu?.nome || X.email))}</span><div><h2>${esc(D.eu?.nome || 'Diretoria')}</h2><p class="muted">${esc(X.email)}</p></div></div>
-      <p>${X.leitor ? 'Você vê toda a contabilidade da empresa. Quem lança e corrige é a diretoria.' : 'Você lança, corrige e dá acesso aos sócios.'}</p>
-      ${X.leitor ? `<details><summary>Trocar minha senha</summary><form id="dNova" class="dir-form" style="margin-top:12px"><input type="email" autocomplete="username" value="${esc(X.email)}" hidden><label>Senha nova, com pelo menos 8 caracteres<input id="dNovaSenha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><button class="primary" type="submit">Salvar senha nova</button><div id="dNovaMsg" role="status"></div></form></details>` : `<a class="ghost btnlink" href="#diretoria-operacional">Ir para a Diretoria Operacional</a>`}
+      <p>${X.leitor ? 'Você vê toda a contabilidade da empresa. Quem lança e corrige é a diretoria.' : 'Você lança e corrige. O cadastro e o acesso dos sócios ficam na Diretoria Operacional.'}</p>
+      ${X.leitor ? `<details${X.padrao ? ' open' : ''}><summary>Trocar minha senha</summary><div class="ctSen" style="margin-top:12px"></div></details>` : `<a class="ghost btnlink" href="#diretoria-operacional">Ir para a Diretoria Operacional</a>`}
       <button class="ghost" id="dSair" type="button">Sair</button></section>`;
   c.querySelector('#dSair').onclick = X.sair;
-  if (X.leitor) c.querySelector('#dNova').onsubmit = async (e) => {
-    e.preventDefault(); const s = c.querySelector('#dNovaSenha'), m = c.querySelector('#dNovaMsg'), b = e.target.querySelector('button'); b.disabled = true;
-    const { error: er } = await X.sb.auth.updateUser({ password: s.value }); b.disabled = false; if (!er) s.value = '';
-    m.innerHTML = er ? `<div class="conv-erro">${er.code === 'same_password' ? 'A senha nova precisa ser diferente da atual.' : er.code === 'weak_password' ? 'Senha fraca. Use letras e números.' : 'Não consegui trocar a senha. Saia, entre de novo e tente outra vez.'}</div>` : aviso('Senha trocada', 'Use a nova na próxima vez que entrar.');
-  };
+  if (X.leitor) formSenha(c.querySelector('.ctSen'), () => { c.querySelector('.ctSen').innerHTML = aviso('Senha trocada', 'Use a nova na próxima vez que entrar.'); });
 }
 
 // ---------- Relatório, planilha e resumo em texto ----------

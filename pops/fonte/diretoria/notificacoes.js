@@ -19,11 +19,14 @@ export async function confirmar(sb) {
 }
 
 // Ao sair da diretoria ou desligar: o aparelho para de receber.
-export async function desligar(sb) {
+export async function desligar(sb, rpc = 'push_desativar') {
   const s = await inscricao().catch(() => null); if (!s) return;
-  await sb.rpc('push_desativar', { p_endpoint: s.endpoint }).then(() => {}, () => {});
+  await sb.rpc(rpc, { p_endpoint: s.endpoint }).then(() => {}, () => {});
   await s.unsubscribe().catch(() => {});
 }
+
+// Sócio investidor nunca recebe: se este aparelho já foi da diretoria, os avisos param aqui.
+export const desligarSocio = (sb) => desligar(sb, 'fin_sem_avisos').catch(() => {});
 
 async function ligar(sb, chave) {
   // A permissão tem de ser pedida logo no toque: o iPhone recusa se houver espera antes.
@@ -50,14 +53,14 @@ export async function abaNotificacoes(alvo, sb, mudou) {
   else if (!suporta()) corpo = ios && !instalado()
     ? `<div class="alert info"><b>No iPhone, primeiro coloque o app na Tela de Início</b><ol><li>Toque em <b>Compartilhar</b> ${ic('partilhar')} no navegador.</li><li>Escolha <b>Adicionar à Tela de Início</b> ${ic('mais')}.</li><li>Abra a ARATAN pelo ícone novo, entre na diretoria e volte nesta aba.</li></ol>Precisa do iOS 16.4 ou mais novo.</div>`
     : '<div class="alert amber"><b>Este navegador não recebe notificações</b>Abra o link no Chrome do celular ou instale o aplicativo da ARATAN.</div>';
-  else if (ligado) corpo = `<div class="alert green"><b>${ic('ok')} Ligadas neste aparelho</b>Você recebe um aviso a cada ponto, mesmo com o app fechado.</div>
+  else if (ligado) corpo = `<div class="alert green"><b>${ic('ok')} Ligadas neste aparelho</b>Você recebe um aviso a cada ponto e quando um sócio abre a contabilidade, mesmo com o app fechado.</div>
     <div class="row"><button class="primary" type="button" id="nTeste">Enviar aviso de teste</button><button class="ghost" type="button" id="nDesligar">Desligar neste aparelho</button></div>`;
   else if (Notification.permission === 'denied') corpo = BLOQUEADA;
   else corpo = `<div class="row"><button class="primary" type="button" id="nLigar">${ic('sino')}Ativar notificações</button></div><p class="muted">O celular vai perguntar se permite. Toque em <b>Permitir</b>.</p>`;
-  alvo.innerHTML = `<section class="card"><div class="kicker">Avisos no celular</div><h3>Cada ponto da equipe, na hora</h3>
-    <ul class="nEx"><li><b>Bruna Lima chegou ao condomínio</b><span>Residencial Jardins · 07:02</span></li><li><b>Bruna Lima foi almoçar</b><span>Residencial Jardins · 12:00</span></li><li><b>Bruna Lima voltou do almoço</b><span>Residencial Jardins · 13:01</span></li><li><b>Bruna Lima encerrou o serviço</b><span>Residencial Jardins · 17:24</span></li></ul>
+  alvo.innerHTML = `<section class="card"><div class="kicker">Avisos no celular</div><h3>Cada ponto da equipe e cada acesso de sócio, na hora</h3>
+    <ul class="nEx"><li><b>Bruna Lima chegou ao condomínio</b><span>Residencial Jardins · 07:02</span></li><li><b>Bruna Lima foi almoçar</b><span>Residencial Jardins · 12:00</span></li><li><b>Bruna Lima voltou do almoço</b><span>Residencial Jardins · 13:01</span></li><li><b>Bruna Lima encerrou o serviço</b><span>Residencial Jardins · 17:24</span></li><li><b>Carlos Souza abriu a contabilidade</b><span>Acesso Sócio Investidor · 18:10</span></li></ul>
     ${corpo}<div id="nMsg" role="status"></div>
-    <p class="muted" style="margin-bottom:0">Ative em cada celular da diretoria que deve receber. Quem sai da diretoria no app deixa de receber. Se o colaborador estiver sem internet, o aviso chega quando o ponto dele for enviado, com a hora certa.</p></section>`;
+    <p class="muted" style="margin-bottom:0">Ative em cada celular da diretoria que deve receber. Quem sai da diretoria no app deixa de receber, e o sócio investidor nunca recebe. Se o colaborador estiver sem internet, o aviso chega quando o ponto dele for enviado, com a hora certa.</p></section>`;
   const msg = (h) => { const m = alvo.querySelector('#nMsg'); if (m) m.innerHTML = h; };
   const testar = async (endpoint) => { const { error: e } = await sb.rpc('push_testar', { p_endpoint: endpoint }); msg(e ? `<div class="conv-erro">${esc(e.message)}</div>` : '<p class="muted">Aviso de teste enviado. Ele chega em alguns segundos.</p>'); };
   const no = (id, f) => { const b = alvo.querySelector(id); if (b) b.onclick = async () => { b.disabled = true; try { await f(); } finally { b.disabled = false; } }; };
