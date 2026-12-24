@@ -6,6 +6,7 @@ const bioB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/
 const bioBytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 const bioChave = u => String(u || "").normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");   // como ponto_chave
 const bioIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let bioUsando = false;   // a janela da biometria está aberta: esconder a página agora não é sair do app
 let bioPronto = null;   // desafio buscado antes do toque: o iPhone recusa a biometria se houver muita espera depois dele
 
 // O que este aparelho tem ativado: { id, usuario, nome }.
@@ -38,25 +39,27 @@ function bioFalha(e, texto){ return new Error(["NotAllowedError", "AbortError", 
 async function bioAtivar(area, acesso){
   const o = await bioPreparar("ativar:" + area + acesso, { acao: "ativar", area, acesso }); bioPronto = null;
   if (!o.ok) throw new Error("Seu acesso expirou. Entre de novo com a senha para ativar a biometria.");
-  let c;
+  let c; bioUsando = true;
   try {
     c = await navigator.credentials.create({ publicKey: { challenge: bioBytes(o.desafio), rp: { id: location.hostname, name: "ARATAN" }, user: { id: bioBytes(o.pessoa.id), name: o.pessoa.usuario, displayName: o.pessoa.nome },
       pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], timeout: 60000, attestation: "none",
       authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged", requireResidentKey: false } } });
   } catch (e) { throw bioFalha(e, "A biometria não foi ativada. Você pode tentar de novo ou continuar usando a senha."); }
+  finally { bioUsando = false; }
   const r = await bioChamar({ acao: "salvar", area, acesso, aparelho: bioIos ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "Computador",
     resposta: { id: c.id, rawId: bioB64(c.rawId), type: c.type, clientExtensionResults: {}, response: { clientDataJSON: bioB64(c.response.clientDataJSON), attestationObject: bioB64(c.response.attestationObject) } } });
   if (!r.ok) throw new Error("Não consegui ativar a biometria. Tente de novo ou continue usando a senha.");
   localStorage.setItem(BIO_KEY(area), JSON.stringify({ id: c.id, usuario: r.usuario, nome: r.nome })); localStorage.removeItem(BIO_NAO(area));
 }
 
-// Devolve a resposta do servidor: { token } para o colaborador, { codigo } para a diretoria.
-async function bioEntrar(area){
+// Devolve a resposta do servidor: { token } para o colaborador, { codigo } para a diretoria. "destravar" só confere a pessoa, sem abrir outro acesso.
+async function bioEntrar(area, destravar){
   const b = bioLocal(area), o = await bioPreparar("entrar:" + area, { acao: "desafio", area }); bioPronto = null;
-  let c;
+  let c; bioUsando = true;
   try { c = await navigator.credentials.get({ publicKey: { challenge: bioBytes(o.desafio), rpId: location.hostname, userVerification: "required", timeout: 60000, allowCredentials: [{ type: "public-key", id: bioBytes(b.id), transports: ["internal"] }] } }); }
-  catch (e) { throw bioFalha(e, "Não consegui ler sua biometria. Tente de novo ou entre com a senha."); }
-  const r = await bioChamar({ acao: "entrar", area, resposta: { id: c.id, rawId: bioB64(c.rawId), type: c.type, clientExtensionResults: {}, response: { clientDataJSON: bioB64(c.response.clientDataJSON), authenticatorData: bioB64(c.response.authenticatorData), signature: bioB64(c.response.signature) } } });
+  catch (e) { throw bioFalha(e, "Não consegui ler sua biometria. Tente de novo ou use a senha."); }
+  finally { bioUsando = false; }
+  const r = await bioChamar({ acao: "entrar", area, destravar: !!destravar, resposta: { id: c.id, rawId: bioB64(c.rawId), type: c.type, clientExtensionResults: {}, response: { clientDataJSON: bioB64(c.response.clientDataJSON), authenticatorData: bioB64(c.response.authenticatorData), signature: bioB64(c.response.signature) } } });
   if (r.ok) return r;
   if (r.erro === "revogada") { bioEsquecer(area); throw Object.assign(new Error("A biometria deste celular foi desligada, porque a senha ou o cadastro mudou. Entre com a senha e ative de novo."), { revogada: true }); }
   throw new Error("Não consegui confirmar sua biometria. Tente de novo ou entre com a senha.");

@@ -68,6 +68,7 @@ Deno.serve(async (req) => {
       if (!v.verified || !quando) return nao("assinatura");
       const r = await banco("bio_usar", { p_id: id, p_area: area, p_contador: v.authenticationInfo.newCounter, p_desafio: quando });
       if (!r.ok) return nao("assinatura");
+      if (area === "diretoria" && p.destravar) return resposta({ ok: true }); // painel travado: o acesso já está aberto, basta conferir
       if (area === "ponto") return resposta({ ok: true, token: r.token });
       // Diretoria: código de uso único do Supabase Auth. Não envia e-mail; o painel troca pelo acesso normal.
       const g = await fetch(`${URL_SB}/auth/v1/admin/generate_link`, { method: "POST", headers: { apikey: CHAVE, Authorization: `Bearer ${CHAVE}`, "Content-Type": "application/json" }, body: JSON.stringify({ type: "magiclink", email: r.email }) });

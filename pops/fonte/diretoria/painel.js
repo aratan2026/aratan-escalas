@@ -9,6 +9,7 @@ import { abaLeitura } from './leitura-admin.js';
 import { abaProvas } from './prova-admin.js';
 import { abaNotificacoes, confirmar, desligar } from './notificacoes.js';
 import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
+import { travaMontar, travar, travaDono } from './trava.js';
 export { coordenadasDe };
 
 let sb, raiz, opts, aba = 'registros', novoCondo = null;
@@ -31,22 +32,33 @@ const SEM_TABELAS = 'O banco ainda não tem as tabelas das convenções. Rode o 
 
 
 export function montar(el, o) {
-  raiz = el; opts = o;
+  raiz = document.createElement('div'); el.replaceChildren(raiz); opts = o;
   sb = createClient(o.url, o.key, { auth: { persistSession: true, storageKey: 'aratan-pops-diretoria' } });
+  travaMontar(sb, raiz, sair);
   iniciar();
 }
 
-async function iniciar(comSenha) {
+async function sair() { await desligar(sb); await sb.auth.signOut(); telaLogin(); }
+
+async function iniciar(comSenha, entrou) {
   const { data } = await sb.auth.getSession();
   if (!data.session) return telaLogin();
-  const { data: adm, error } = await sb.rpc('is_admin');
-  if (error || adm !== true) { await sb.auth.signOut(); return telaLogin('Este acesso é só da diretoria. Entre com um e-mail cadastrado como diretoria.'); }
   const { email } = data.session.user;
+  // Abriu o app com o acesso já aberto: antes de mostrar qualquer coisa, confere quem é.
+  if (!comSenha && !entrou) return travar(email, (usouSenha) => iniciar(usouSenha, true));
+  const { data: adm, error } = await sb.rpc('is_admin');
+  if (error) {   // falha de conexão não encerra o acesso
+    raiz.innerHTML = '<section class="hero"><div class="alert amber" style="margin:0"><b>Não consegui abrir o painel</b>Verifique a internet e tente de novo.</div><div class="row"><button class="primary" id="dDeNovo" type="button">Tentar de novo</button></div></section>';
+    raiz.querySelector('#dDeNovo').onclick = () => iniciar(comSenha, true); travaDono(email); return;
+  }
+  if (adm !== true) { await sb.auth.signOut(); return telaLogin('Este acesso é só da diretoria. Entre com um e-mail cadastrado como diretoria.'); }
+  travaDono(email);
   if (comSenha) return bioConvidar(raiz, 'diretoria', data.session.access_token, email, () => telaPainel(email));
   telaPainel(email);
 }
 
 function telaLogin(msg = '') {
+  travaDono(null);
   raiz.innerHTML = `<section class="hero dir-login">
     <div class="kicker">Gerência e Supervisão</div><h1>Acesso Diretoria</h1><div class="rule"></div>
     <p class="lead">Entre com o e-mail e a senha da diretoria.</p>
@@ -60,7 +72,7 @@ function telaLogin(msg = '') {
   bioLigarBotao(raiz, 'diretoria', async (r) => {
     const { error } = await sb.auth.verifyOtp({ token_hash: r.codigo, type: 'email' });
     if (error) throw new Error('Não consegui concluir a entrada. Tente de novo ou entre com a senha.');
-    return iniciar();
+    return iniciar(false, true);
   });
   raiz.querySelector('#dLogin').onsubmit = async (e) => {
     e.preventDefault();
@@ -78,7 +90,7 @@ async function telaPainel(email) {
     <div id="dSino"></div><div class="abas" role="tablist">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</div><p class="aba-exp" id="dExp"></p>
     <div id="dConteudo"></div>`;
   raiz.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; carregar(); }; });
-  raiz.querySelector('#dSair').onclick = async () => { await desligar(sb); await sb.auth.signOut(); telaLogin(); };
+  raiz.querySelector('#dSair').onclick = sair;
   confirmar(sb).then(convidar);
   // O acesso da diretoria se renova sozinho: pega o atual na hora de usar.
   const acesso = async () => (await sb.auth.getSession()).data.session?.access_token;
