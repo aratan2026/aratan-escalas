@@ -12,7 +12,7 @@ const CONV = { modo: "", login: null, codigo: localStorage.getItem("ara_codigo")
 async function convRpc(fn, args){
   const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
   const j = await r.json().catch(() => null);
-  if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; throw e; }
+  if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; e.status = r.status; throw e; }
   return j;
 }
 function distM(a, b, c, d){ const R = 6371000, t = x => x * Math.PI / 180; const h = Math.sin(t(c - a) / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(t(d - b) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
@@ -86,7 +86,7 @@ function convPintarLogin(el){
       <div class="conv-s">Olá, ${esc(CONV.login.colaborador || "")}. ${docs ? "Uso: " + esc(docs) + " + Regulamento ARATAN." : "Este condomínio ainda não tem convenção enviada; uso o Regulamento ARATAN."}</div>
       ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
       <button class="conv-sair" type="button" id="convSair">Sair</button></div>`;
-    document.getElementById("convSair").onclick = () => { const t = convToken(); if (t) convRpc("ponto_sair", { p_token: t }).catch(() => {}); convLimparLogin(); Object.assign(CONV, { login: null, condo: null, trechos: null, erro: "" }); convPintar(); if (window.__ultimoResultado && $("#out").innerHTML) render(); };
+    document.getElementById("convSair").onclick = () => { const t = convToken(); if (t) pontoEncerrar(t); convLimparLogin(); Object.assign(CONV, { login: null, condo: null, trechos: null, erro: "" }); convPintar(); if (window.__ultimoResultado && $("#out").innerHTML) render(); };
     return;
   }
   el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do seu condomínio</div><div class="conv-s">Entre com o seu usuário e senha (os mesmos do ponto) para ver, junto do POP, os artigos da convenção e do regimento do seu condomínio e do Regulamento ARATAN. O POP aparece mesmo sem entrar.</div>
@@ -103,6 +103,7 @@ function convPintarLogin(el){
       if (!r.ok) { CONV.erro = r.mensagem || "Usuário ou senha incorretos."; return convPintar(); }
       if (typeof PONTO !== "undefined") PONTO.token = r.token;
       localStorage.setItem("ara_ponto", r.token);
+      if (typeof pontoAtualizar !== "undefined") pontoAtualizar().catch(() => {}); // deixa o ponto pronto para funcionar sem internet
       convIniciar();
     } catch (e) { CONV.erro = e instanceof TypeError ? "Sem internet. Tente de novo." : e.message; convPintar(); }
   };

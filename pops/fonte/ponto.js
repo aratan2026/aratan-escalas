@@ -4,6 +4,9 @@ const PONTO_TIPOS = { entrada: "Entrada", almoco_saida: "Saída para o almoço",
 const PONTO_CURTO = { entrada: "Entrada", almoco_saida: "Almoço", almoco_volta: "Volta", saida: "Saída" };
 const pontoFeito = `<svg class="p-ok" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/><path d="M25 41.5 36 52l20-23"/></svg>`;
 const pontoRadar = `<div class="radar" aria-hidden="true"><i></i><i></i><i></i>${ic("local")}</div>`;
+// Situação guardada no aparelho: é com ela que o ponto abre e confere o posto sem internet. Só vale para o acesso atual.
+const PONTO_CACHE = "ara_ponto_sit";
+function pontoCache(){ try { const c = JSON.parse(localStorage.getItem(PONTO_CACHE)); return c && c.token === PONTO.token && c.sit.posto ? c : null; } catch (e) { return null; } }
 const PONTO = { token: localStorage.getItem("ara_ponto") || "", sit: null, vez: 0, destino: "ponto" };
 const pontoEl = () => document.getElementById("ponto");
 const pontoHora = iso => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
@@ -11,12 +14,16 @@ const pontoDia = iso => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "A
 function pontoAparelho(){ let a = localStorage.getItem("ara_aparelho"); if (!a) { a = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join(""); localStorage.setItem("ara_aparelho", a); } return a; }
 
 async function pontoRpc(fn, args){
-  try { return await convRpc(fn, args); }
+  let t;
+  try {
+    if (navigator.onLine === false) throw new TypeError("sem rede");
+    return await Promise.race([convRpc(fn, args), new Promise((_, falha) => { t = setTimeout(() => falha(new TypeError("demorou")), 10000); })]);
+  }
   catch (e) {
     if (e.codigo === "PGRST202") throw new Error("O ponto ainda está sendo ativado pela diretoria. Tente mais tarde.");
-    if (e instanceof TypeError) throw new Error("Sem internet. O ponto só é registrado com internet: verifique a conexão e tente de novo.");
+    if (e instanceof TypeError || e.status >= 500) throw Object.assign(new Error("Não consegui conectar. Para entrar, o celular precisa de internet. Depois de entrar, o ponto funciona normalmente."), { semRede: true });
     throw e;
-  }
+  } finally { clearTimeout(t); }
 }
 function pontoParar(){ PONTO.vez++; }
 function pontoSessaoCaiu(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); pontoLogin("Seu acesso expirou. Entre de novo."); }
@@ -28,12 +35,74 @@ async function pontoAbrir(){
   pontoEl().innerHTML = `<section class="hero">Carregando seu ponto…</section>`;
   const vez = PONTO.vez;
   try {
-    const s = await pontoRpc("ponto_situacao", { p_token: PONTO.token });
-    if (vez !== PONTO.vez) return;
-    if (!s.ok) return pontoSessaoCaiu();
-    PONTO.sit = s; PONTO.relogio = s.agora ? new Date(s.agora) - Date.now() : 0; pontoTela();
+    const s = await pontoAtualizar(); if (vez !== PONTO.vez) return;
+    if (!s) return pontoSessaoCaiu();
+    PONTO.sit = s; pontoTela();
   } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, pontoAbrir); }
 }
+
+// Manda o que estiver guardado e busca a situação. Sem conexão, monta a situação com o que está no aparelho. Nulo = acesso expirado.
+async function pontoAtualizar(){
+  const c = pontoCache(); let itens = await pontoGuardados(), rede = true;
+  if (itens.some(filaFalta)) rede = navigator.onLine !== false && !(await filaEnviar()).falhou;
+  try {
+    if (!rede && c) throw Object.assign(new Error(), { semRede: true });
+    const token = PONTO.token, s = await pontoRpc("ponto_situacao", { p_token: token });
+    if (!s.ok) return null;
+    PONTO.relogio = s.agora ? new Date(s.agora) - Date.now() : 0;
+    if (token === PONTO.token) {
+      localStorage.setItem(PONTO_CACHE, JSON.stringify({ token, relogio: PONTO.relogio, sit: s }));
+      try {
+        await filaMetaGuardar("servidor", { url: SB_URL, chave: SB_KEY }); await filaMetaGuardar("acesso", { numero: s.numero, token });
+        for (const i of itens) if (i.enviado) await filaApagar(i.n);
+      } catch (e) {}
+    }
+    itens = (await pontoGuardados(s.numero)).filter(i => !i.invalido); if (itens.some(filaFalta)) pontoSincronizar();
+    return pontoJuntar(s, itens);
+  } catch (e) {
+    if (!e.semRede || !c) throw e;
+    PONTO.relogio = c.relogio;
+    return pontoJuntar({ ...c.sit, agora: new Date(Date.now() + c.relogio).toISOString() }, (await pontoGuardados()).filter(i => !i.invalido), true);
+  }
+}
+async function pontoGuardados(numero){
+  const c = pontoCache(), n = numero || (c && c.sit.numero);
+  try { return (await filaLer()).filter(i => i.numero === n); } catch (e) { return []; }
+}
+// Soma os pontos guardados aos que o servidor conhece e refaz a próxima marcação (mesma regra de ponto_jornada_aberta).
+function pontoJuntar(s, itens, local){
+  if (!itens.length && !local) return s;
+  const regs = [...s.registros], ini = j => new Date(regs.find(r => r.jornada === j).momento).getTime();
+  const aberta = quando => { const u = regs[regs.length - 1]; return u && !regs.some(r => r.jornada === u.jornada && r.tipo === "saida") && ini(u.jornada) > quando - 20 * 3600e3 ? u.jornada : null; };
+  itens.forEach(i => {
+    const q = new Date(i.dados.em).getTime() + i.dados.relogio_ms;
+    if (regs.some(r => r.tipo === i.dados.tipo && Math.abs(new Date(r.momento) - q) < 5 * 6e4)) return;
+    regs.push({ id: "c" + i.n, tipo: i.dados.tipo, momento: new Date(q).toISOString(), jornada: (i.dados.tipo !== "entrada" && aberta(q)) || "c" + i.n });
+  });
+  const u = aberta(Date.now() + PONTO.relogio) != null ? regs[regs.length - 1].tipo : "";
+  return { ...s, registros: regs, proximo: { entrada: "almoco_saida", almoco_saida: "almoco_volta", almoco_volta: "saida" }[u] || "entrada" };
+}
+// Encerra o acesso. Com ponto guardado, ou sem conexão, o acesso no servidor só é encerrado depois do envio.
+async function pontoEncerrar(token){
+  localStorage.removeItem(PONTO_CACHE);
+  try {
+    await filaMetaGuardar("acesso", null); await filaMetaGuardar("servidor", { url: SB_URL, chave: SB_KEY });
+    await filaMetaGuardar("sair", [...((await filaMeta("sair")) || []), token]); pontoSincronizar();
+  } catch (e) { convRpc("ponto_sair", { p_token: token }).catch(() => {}); }
+}
+// Tenta mandar agora e pede ao navegador para mandar quando a conexão voltar, mesmo com o app fechado (onde houver suporte).
+async function pontoSincronizar(){
+  try {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.sync && r.sync.register(FILA_TAG)).catch(() => {});
+    if (navigator.onLine !== false) await filaEnviar();
+  } catch (e) {}
+}
+async function pontoVerFila(){ try { if ((await filaLer()).some(filaFalta) || ((await filaMeta("sair")) || []).length) pontoSincronizar(); } catch (e) {} }
+window.addEventListener("online", pontoVerFila);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pontoVerFila(); });
+setInterval(pontoVerFila, 60000);
+// Ao abrir o app conectado, deixa a situação guardada para o caso de faltar internet na hora do ponto.
+if (PONTO.token && location.hash !== "#ponto") pontoAtualizar().catch(() => {}); else pontoVerFila();
 
 function pontoLogin(msg){
   const ler = PONTO.destino === "leitura"; leituraParar();
@@ -91,12 +160,20 @@ function pontoTela(){
       <p class="muted">Esteja no posto e uniformizado. O app confere sua localização e registra a hora. Ligue a localização do celular e permita quando ele pedir.</p></section>
     <section class="card"><div class="kicker">Meus últimos 15 dias</div>${grupos.length ? grupos.reverse().map(g => `<div class="p-dia"><b>${pontoDia(g.r[0].momento)}</b><div>${g.r.map(r => `<span>${PONTO_TIPOS[r.tipo]} <b>${pontoHora(r.momento)}</b></span>`).join("")}</div></div>`).join("") : `<p class="muted">Seus registros vão aparecer aqui.</p>`}</section>
     <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">${ic("chave")}Trocar minha senha</button></section>
-    <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento, o horário e, se for o caso, o aviso de horário com o seu ciente, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência.</p></details></section>`;
+    <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento, o horário e, se for o caso, o aviso de horário com o seu ciente, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência. Se o celular estiver sem internet, o registro fica guardado nele e é enviado depois, com essa informação.</p></details></section>`;
   const vez = PONTO.vez, rel = setInterval(() => vez === PONTO.vez && document.getElementById("pLembrete") ? pontoLembrete() : clearInterval(rel), 15000); pontoLembrete(); relogioTique();
   leituraAviso(document.getElementById("pLeitura"));
   pontoEl().querySelectorAll("[data-ponto]").forEach(b => b.onclick = () => pontoComecar(b.dataset.ponto));
   document.getElementById("pSenha").onclick = pontoSenha;
-  document.getElementById("pSair").onclick = () => { pontoRpc("ponto_sair", { p_token: PONTO.token }).catch(() => {}); PONTO.token = ""; localStorage.removeItem("ara_ponto"); pontoLogin(); };
+  document.getElementById("pSair").onclick = () => { pontoSair(); };
+}
+function pontoSair(certeza){
+  if (navigator.onLine === false && !certeza) {
+    pontoParar();
+    pontoEl().innerHTML = `<section class="hero"><h1>Quer mesmo sair?</h1><p class="lead">Você pode não conseguir entrar de novo agora. Para continuar registrando o ponto, fique conectado.</p><div class="row"><button class="primary" id="pFicar" type="button">Continuar conectado</button><button class="ghost" id="pSairJa" type="button">Sair mesmo assim</button></div></section>`;
+    document.getElementById("pFicar").onclick = pontoAbrir; document.getElementById("pSairJa").onclick = () => pontoSair(true); return;
+  }
+  pontoEncerrar(PONTO.token); PONTO.token = ""; localStorage.removeItem("ara_ponto"); pontoLogin();
 }
 
 // Troca da própria senha. Vale também para a leitura de POPs e as regras do condomínio, que usam o mesmo login.
@@ -142,12 +219,12 @@ function pontoErro(msg, denovo){
 function pontoGps(ms){
   return new Promise((ok, falha) => {
     if (!navigator.geolocation) return falha(new Error("Este aparelho não informa a localização."));
-    const l = []; let id, fim = false;
+    const l = []; let id, fim = false, dif = null;
     const parar = () => { if (fim) return; fim = true; navigator.geolocation.clearWatch(id); clearTimeout(t1); clearTimeout(t2);
       if (!l.length) return falha(new Error("Não consegui a localização. Ligue a localização do celular, vá para um lugar aberto e tente de novo."));
-      const m = l.reduce((a, b) => b[2] < a[2] ? b : a); ok({ lat: m[0], lng: m[1], prec: m[2], leituras: l.slice(-60) }); };
-    const t1 = setTimeout(() => { if (l.length) parar(); }, ms), t2 = setTimeout(parar, 25000);
-    id = navigator.geolocation.watchPosition(p => { const c = p.coords; l.push([c.latitude, c.longitude, c.accuracy, c.altitude]); if (performance.now() - t0 > ms) parar(); },
+      const m = l.reduce((a, b) => b[2] < a[2] ? b : a); ok({ lat: m[0], lng: m[1], prec: m[2], leituras: l.slice(-60), dif }); };
+    const t1 = setTimeout(() => { if (l.length) parar(); }, ms), t2 = setTimeout(parar, navigator.onLine === false ? 60000 : 25000);   // sem internet, o GPS demora mais para achar os satélites
+    id = navigator.geolocation.watchPosition(p => { const c = p.coords; dif = Math.round(p.timestamp - Date.now()); l.push([c.latitude, c.longitude, c.accuracy, c.altitude]); if (performance.now() - t0 > ms) parar(); },
       e => { if (e.code === 1) { fim = true; navigator.geolocation.clearWatch(id); clearTimeout(t1); clearTimeout(t2); falha(new Error("A localização está bloqueada. Toque no cadeado ao lado do endereço do site, em Permissões, e permita a Localização.")); } },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     const t0 = performance.now();
@@ -159,13 +236,38 @@ async function pontoComecar(tipo){
   pontoEl().innerHTML = `<section class="hero p-espera">${pontoRadar}<div class="kicker">${PONTO_TIPOS[tipo]}</div><h1>Conferindo sua localização…</h1><p class="lead">Aguarde alguns segundos. Se o celular perguntar, permita a localização.</p></section>`;
   try {
     const g = await pontoGps(3000); if (vez !== PONTO.vez) return;
-    const r = await pontoRpc("ponto_checar", { p_token: PONTO.token, p_tipo: tipo, p_lat: g.lat, p_lng: g.lng, p_precisao: g.prec });
+    let r;
+    try { r = await pontoRpc("ponto_checar", { p_token: PONTO.token, p_tipo: tipo, p_lat: g.lat, p_lng: g.lng, p_precisao: g.prec }); }
+    catch (e) { if (!e.semRede || !pontoCache()) throw e; r = pontoChecarLocal(tipo, g); }
     if (vez !== PONTO.vez) return;
     if (r.erro === "sessao") return pontoSessaoCaiu();
     if (!r.ok) return pontoErro(r.mensagem, () => pontoComecar(tipo));
     pontoConfirmar(tipo, r, g.leituras);
   } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoComecar(tipo)); }
 }
+
+// Mesma conferência do servidor (ponto_conferir_local e ponto_avisar), com o posto, a jornada e os textos guardados no aparelho.
+function pontoChecarLocal(tipo, g){
+  const s = PONTO.sit, p = s.posto, d = distM(g.lat, g.lng, p.lat, p.lng), n = x => String(x).replace(".", ",");
+  if (d > p.raio + g.prec || (g.prec <= 150 && d > p.raio)) return { ok: false, erro: "fora", mensagem: `Você está fora da área do ${s.condominio} (a cerca de ${d >= 1000 ? n((d / 1000).toFixed(1)) + " km" : Math.round(d) + " m"}). O ponto só pode ser registrado no posto.` };
+  if (g.prec > 150) return { ok: false, erro: "impreciso", mensagem: `A localização do celular está imprecisa (margem de ${Math.round(g.prec)} m). Ligue a "localização precisa", vá para um lugar aberto do condomínio e tente de novo.` };
+  const v = pontoDesvio(tipo), r = { ok: true, local: true, condominio: s.condominio };
+  if (v && v.sit) {
+    const de = { marcacao: { entrada: "a entrada", almoco_saida: "a saída para o almoço", almoco_volta: "a volta do almoço", saida: "a saída" }[tipo], hora: v.agora, previsto: v.prev, diferenca: pontoTempo(v.min) };
+    r.aviso = { situacao: v.sit, texto: s.textos[(tipo === "entrada" || tipo === "almoco_volta" ? "inicio_" : "fim_") + v.sit].replace(/\{(marcacao|hora|previsto|diferenca)\}/g, (_, k) => de[k]) };
+  }
+  return r;
+}
+async function pontoGuardar(tipo, g, leituras, ciente){
+  const c = pontoCache();
+  await filaMetaGuardar("servidor", { url: SB_URL, chave: SB_KEY });
+  await filaGuardar({ numero: c.sit.numero, token: PONTO.token, dados: { chave: pontoChave(), tipo, em: new Date().toISOString(), relogio_ms: PONTO.relogio, visto: c.sit.agora, gps_dif_ms: g.dif,
+    lat: g.lat, lng: g.lng, prec: g.prec, aparelho: pontoAparelho(), leituras: leituras.concat(g.leituras).slice(-60), ciente: ciente ? { texto: ciente.texto, motivo: ciente.motivo } : null } });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  pontoSincronizar();
+  return { ok: true, tipo, momento: new Date(Date.now() + PONTO.relogio).toISOString() };
+}
+const pontoChave = () => { const h = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); return h.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-"); };
 
 // Um toque de confirmação evita marcação errada, que não pode ser apagada.
 // Fora do horário, o aviso aparece aqui e o registro só segue com o ciente. A hora gravada é sempre a real.
@@ -179,28 +281,33 @@ function pontoConfirmar(tipo, local, leituras){
       <div class="row"><button class="primary p-grande" id="pOk" type="button" disabled>Dar ciente e registrar ${PONTO_TIPOS[tipo].toLowerCase()}</button><button class="ghost" id="pCancel" type="button">Voltar sem registrar</button></div>
       <p class="muted">Este aviso, o seu ciente e o motivo ficam gravados. O horário registrado é sempre o real.</p></section>`;
     const c = document.getElementById("pCiente"), ok = document.getElementById("pOk"); c.onchange = () => { ok.disabled = !c.checked; };
-    ok.onclick = () => pontoEnviar(tipo, leituras, { aviso: a.id, motivo: document.getElementById("pMotivo").value });
+    ok.onclick = () => pontoEnviar(tipo, leituras, { aviso: a.id, texto: a.texto, motivo: document.getElementById("pMotivo").value }, local.local);
     document.getElementById("pCancel").onclick = pontoAbrir; window.scrollTo(0, 0); return;
   }
   pontoEl().innerHTML = `<section class="hero"><div class="kicker">${ic(tipo)}${PONTO_TIPOS[tipo]}</div><h1>Confirma o registro?</h1><p class="lead">${ic("local")}Você está no ${esc(local.condominio)}. Sua localização e a hora vão ser registradas agora.</p>
     <div class="row"><button class="primary p-grande" id="pOk" type="button">Registrar ${PONTO_TIPOS[tipo].toLowerCase()}</button><button class="ghost" id="pCancel" type="button">Cancelar</button></div></section>`;
-  document.getElementById("pOk").onclick = () => pontoEnviar(tipo, leituras);
+  document.getElementById("pOk").onclick = () => pontoEnviar(tipo, leituras, null, local.local);
   document.getElementById("pCancel").onclick = pontoAbrir;
 }
 
-async function pontoEnviar(tipo, leituras, ciente){
+async function pontoEnviar(tipo, leituras, ciente, local){
   pontoParar(); const vez = PONTO.vez;
   pontoEl().innerHTML = `<section class="hero p-espera">${pontoRadar}<div class="kicker">${PONTO_TIPOS[tipo]}</div><h1>Registrando…</h1><p class="lead">Não feche esta tela.</p></section>`;
   const enviar = async () => {
     const g = await pontoGps(2500);
-    return pontoRpc("ponto_registrar", { ...(ciente ? { p_ciente: ciente } : {}), p_token: PONTO.token, p_tipo: tipo, p_lat: g.lat, p_lng: g.lng, p_precisao: g.prec, p_aparelho: pontoAparelho(), p_leituras: leituras.concat(g.leituras).slice(-60) });
+    // Ponto guardado vai antes, para a ordem das marcações ficar certa.
+    if (!local && (await pontoGuardados()).some(filaFalta)) local = (await filaEnviar()).faltam > 0;
+    if (!local) try { return await pontoRpc("ponto_registrar", { ...(ciente ? { p_ciente: ciente } : {}), p_token: PONTO.token, p_tipo: tipo, p_lat: g.lat, p_lng: g.lng, p_precisao: g.prec, p_aparelho: pontoAparelho(), p_leituras: leituras.concat(g.leituras).slice(-60) }); }
+    catch (e) { if (!e.semRede || !pontoCache()) throw e; }
+    const r = pontoChecarLocal(tipo, g);
+    return !r.ok ? r : r.aviso && !ciente ? { ...r, ok: false, erro: "ciente" } : pontoGuardar(tipo, g, leituras, ciente);
   };
   try {
     const r = await enviar(); if (vez !== PONTO.vez) return;
     if (r.erro === "sessao") return pontoSessaoCaiu();
     if (r.erro === "ciente") return pontoConfirmar(tipo, r, leituras);   // passou da tolerância enquanto confirmava
     if (!r.ok) return pontoErro(r.mensagem, () => pontoComecar(tipo));
-    pontoEl().innerHTML = `<section class="hero" role="status">${pontoFeito}<h1 style="text-align:center">${r.repetido ? "Já estava registrado" : "Ponto registrado"}</h1><p class="lead" style="text-align:center"><b>${PONTO_TIPOS[r.tipo]}</b> · ${pontoDia(r.momento)} às <b>${pontoHora(r.momento)}</b><br>Registro nº ${r.id}</p><div id="pLeitura"></div><button class="primary p-grande" id="pFim" type="button">Concluir</button></section>`;
+    pontoEl().innerHTML = `<section class="hero" role="status">${pontoFeito}<h1 style="text-align:center">${r.repetido ? "Já estava registrado" : "Ponto registrado"}</h1><p class="lead" style="text-align:center"><b>${PONTO_TIPOS[r.tipo]}</b> · ${pontoDia(r.momento)} às <b>${pontoHora(r.momento)}</b>${r.id ? `<br>Registro nº ${r.id}` : ""}</p><div id="pLeitura"></div><button class="primary p-grande" id="pFim" type="button">Concluir</button></section>`;
     document.getElementById("pFim").onclick = pontoAbrir; leituraAviso(document.getElementById("pLeitura"));
-  } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoEnviar(tipo, leituras, ciente)); }
+  } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoEnviar(tipo, leituras, ciente, local)); }
 }

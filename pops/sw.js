@@ -1,6 +1,7 @@
 /* Service worker do assistente de POPs: funciona offline e busca a versão nova quando há internet */
-var CACHE = 'aratan-pops-v14';
-var ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', '../assets/icon-192.png', '../assets/icon-512.png', '../assets/logo-horizontal-branco.png'];
+importScripts('ponto-fila.js');
+var CACHE = 'aratan-pops-v15';
+var ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'ponto-fila.js', '../assets/icon-192.png', '../assets/icon-512.png', '../assets/logo-horizontal-branco.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));
 });
@@ -9,12 +10,18 @@ self.addEventListener('activate', function (e) {
     return Promise.all(ks.filter(function (k) { return k.indexOf('aratan-pops-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
-// Rede primeiro (sempre a versão mais nova); cache quando estiver sem internet
+// A internet voltou: manda os pontos guardados, mesmo com o app fechado (Android). Se falhar, o navegador tenta de novo.
+self.addEventListener('sync', function (e) {
+  if (e.tag === FILA_TAG) e.waitUntil(filaEnviar().then(function (r) { if (r.falhou) throw new Error('Tentar de novo'); }));
+});
+// Rede primeiro (sempre a versão mais nova); cache quando estiver sem internet ou com sinal tão fraco que não responde em 4 segundos
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return; // Supabase e outros sites: sempre direto na rede
-  e.respondWith(fetch(e.request).then(function (r) {
-    var copia = r.clone();
-    caches.open(CACHE).then(function (c) { c.put(e.request, copia); });
+  var guardado = function () { return caches.match(e.request); };
+  var rede = fetch(e.request).then(function (r) {
+    if (r.ok) { var copia = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copia); }); }
     return r;
-  }).catch(function () { return caches.match(e.request); }));
+  });
+  var demorou = new Promise(function (ok) { setTimeout(ok, 4000); }).then(guardado).then(function (r) { return r || rede; });
+  e.respondWith(Promise.race([rede, demorou]).catch(function () { return guardado().then(function (r) { return r || Response.error(); }); }));
 });

@@ -77,7 +77,9 @@ alter table public.ponto_colaboradores add column if not exists numero int gener
 
 -- Retrato do momento do registro: se a jornada mudar depois, o que foi gravado não muda. "momento" é sempre a hora real.
 alter table public.ponto_registros add column if not exists previsto time, add column if not exists desvio_min int, add column if not exists situacao text,
-  add column if not exists cargo text;   -- vazio nos registros feitos antes de existir o cargo
+  add column if not exists cargo text,   -- vazio nos registros feitos antes de existir o cargo
+  -- Feito com o celular sem internet: "momento" é a hora do ponto e "recebido_em" a hora em que chegou aqui. A chave impede duplicar.
+  add column if not exists offline boolean not null default false, add column if not exists recebido_em timestamptz, add column if not exists chave_offline uuid unique;
 
 create table if not exists public.ponto_regras (
   id int primary key default 1 check (id = 1),
@@ -203,7 +205,7 @@ begin
   update public.ponto_colaboradores set falhas = 0, bloqueado_ate = null where id = c.id;
   delete from public.ponto_sessoes where expira_em < now();
   v_token := encode(gen_random_bytes(32), 'hex');
-  insert into public.ponto_sessoes values (encode(digest(v_token, 'sha256'), 'hex'), c.id, now() + interval '16 hours');
+  insert into public.ponto_sessoes values (encode(digest(v_token, 'sha256'), 'hex'), c.id, now() + interval '90 days');   -- longo para o ponto funcionar sem internet; Sair, senha nova ou bloqueio encerram
   return jsonb_build_object('ok', true, 'token', v_token);
 end $$;
 
@@ -241,14 +243,16 @@ language sql immutable set search_path = public as $$
 $$;
 
 -- Jornada em aberto: a última, se começou há menos de 20 horas e ainda não teve saída (atende turno da noite).
-create or replace function public.ponto_jornada_aberta(p_colab uuid) returns bigint
+create or replace function public.ponto_jornada_aberta_em(p_colab uuid, p_quando timestamptz) returns bigint
 language sql stable security definer set search_path = public as $$
   select j.jornada from (select r.jornada, min(r.momento) ini, bool_or(r.tipo = 'saida') fim
     from public.ponto_registros r
-    where r.jornada = (select u.jornada from public.ponto_registros u where u.colaborador_id = p_colab order by u.id desc limit 1)
+    where r.jornada = (select u.jornada from public.ponto_registros u where u.colaborador_id = p_colab and u.momento <= p_quando order by u.momento desc, u.id desc limit 1)
     group by r.jornada) j
-  where not j.fim and j.ini > now() - interval '20 hours';
+  where not j.fim and j.ini > p_quando - interval '20 hours';
 $$;
+create or replace function public.ponto_jornada_aberta(p_colab uuid) returns bigint
+language sql stable security definer set search_path = public as $$ select public.ponto_jornada_aberta_em(p_colab, now()); $$;
 
 create or replace function public.ponto_situacao(p_token text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -256,25 +260,30 @@ declare v_id uuid := public.ponto_sessao(p_token); v_j bigint; v_ult text;
 begin
   if v_id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
   v_j := public.ponto_jornada_aberta(v_id);
-  select tipo into v_ult from public.ponto_registros where jornada = v_j order by id desc limit 1;
+  select tipo into v_ult from public.ponto_registros where jornada = v_j order by momento desc, id desc limit 1;
   return jsonb_build_object('ok', true,
     'nome', (select nome from public.ponto_colaboradores where id = v_id), 'numero', (select numero from public.ponto_colaboradores where id = v_id), 'agora', now(), 'tolerancia', (select tolerancia_min from public.ponto_regras where id = 1),
     'jornada', (select public.ponto_jornada_json(c) from public.ponto_colaboradores c where c.id = v_id),
     'condominio', (select co.nome from public.ponto_colaboradores p join public.condominios co on co.id = p.condominio_id where p.id = v_id),
+    -- Para o celular conferir o posto e mostrar o aviso de horário quando estiver sem internet.
+    'posto', (select jsonb_build_object('lat', co.latitude, 'lng', co.longitude, 'raio', co.raio_m) from public.ponto_colaboradores p join public.condominios co on co.id = p.condominio_id where p.id = v_id and co.ativo and co.latitude is not null and co.longitude is not null),
+    'textos', (select textos from public.ponto_regras where id = 1),
     'proximo', case v_ult when 'entrada' then 'almoco_saida' when 'almoco_saida' then 'almoco_volta' when 'almoco_volta' then 'saida' else 'entrada' end,
-    'registros', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'jornada', r.jornada, 'tipo', r.tipo, 'momento', r.momento) order by r.id)
+    'registros', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'jornada', r.jornada, 'tipo', r.tipo, 'momento', r.momento) order by r.momento, r.id)
       from public.ponto_registros r where r.colaborador_id = v_id and r.momento > now() - interval '15 days'), '[]'::jsonb));
 end $$;
 
--- Compara a hora de agora (Brasília) com a jornada. Funciona com turno que passa da meia-noite. Nulo = sem jornada cadastrada.
-create or replace function public.ponto_desvio(p_colab uuid, p_tipo text) returns jsonb
+-- Compara uma hora (Brasília) com a jornada. Funciona com turno que passa da meia-noite. Nulo = sem jornada cadastrada.
+create or replace function public.ponto_desvio_em(p_colab uuid, p_tipo text, p_quando timestamptz) returns jsonb
 language sql stable security definer set search_path = public as $$
   with a as (select case p_tipo when 'entrada' then c.j_entrada when 'almoco_saida' then c.j_almoco_saida when 'almoco_volta' then c.j_almoco_volta when 'saida' then c.j_saida end previsto,
-      (now() at time zone 'America/Sao_Paulo')::time agora from public.ponto_colaboradores c where c.id = p_colab),
+      (p_quando at time zone 'America/Sao_Paulo')::time agora from public.ponto_colaboradores c where c.id = p_colab),
     b as (select previsto, mod((extract(hour from agora)::int * 60 + extract(minute from agora)::int) - (extract(hour from previsto)::int * 60 + extract(minute from previsto)::int) + 2160, 1440) - 720 d from a where previsto is not null)
   select jsonb_build_object('previsto', to_char(previsto, 'HH24:MI'), 'minutos', d, 'tolerancia', g.tolerancia_min,
     'situacao', case when abs(d) <= g.tolerancia_min then null when d < 0 then 'antecipado' else 'atrasado' end) from b, public.ponto_regras g where g.id = 1;
 $$;
+create or replace function public.ponto_desvio(p_colab uuid, p_tipo text) returns jsonb
+language sql stable security definer set search_path = public as $$ select public.ponto_desvio_em(p_colab, p_tipo, now()); $$;
 
 -- Grava e devolve o aviso a mostrar, ou nulo se estiver no horário.
 create or replace function public.ponto_avisar(p_colab uuid, p_tipo text) returns jsonb
@@ -351,6 +360,52 @@ begin
   if v_jornada is null then update public.ponto_registros set jornada = id where id = v_reg; end if;
   if v_aviso is not null then update public.ponto_avisos set registro_id = v_reg, ciente_em = now(), motivo = left(trim(coalesce(p_ciente->>'motivo', '')), 300) where id = v_aviso; end if;
   return jsonb_build_object('ok', true, 'id', v_reg, 'tipo', p_tipo, 'momento', now(), 'condominio', v_loc->>'condominio');
+end $$;
+
+-- Ponto feito com o celular sem internet, enviado depois. O celular já conferiu o posto; aqui nada é recusado em silêncio: o que não bater fica marcado para a diretoria.
+-- p_agora é o relógio do celular no envio. Assim a hora certa sai do servidor (agora menos o tempo que passou), mesmo com o relógio do celular adiantado ou atrasado.
+create or replace function public.ponto_registrar_offline(p_token text, p_dados jsonb, p_agora timestamptz) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid := public.ponto_sessao(p_token); v_tipo text := p_dados->>'tipo'; v_chave uuid; v_em timestamptz; v_mom timestamptz; v_lat double precision; v_lng double precision; v_prec double precision;
+  c record; v_dist double precision; v_al text[]; v_ap text := left(coalesce(p_dados->>'aparelho', ''), 60); v_ant text; v_jornada bigint; v_reg bigint; v_dv jsonb; v_txt text := left(trim(coalesce(p_dados->'ciente'->>'texto', '')), 2000);
+begin
+  if v_id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
+  begin
+    v_chave := (p_dados->>'chave')::uuid; v_em := (p_dados->>'em')::timestamptz; v_lat := (p_dados->>'lat')::double precision; v_lng := (p_dados->>'lng')::double precision; v_prec := (p_dados->>'prec')::double precision;
+  exception when others then v_chave := null;
+  end;
+  if v_chave is null or v_em is null or p_agora is null or coalesce(v_tipo, '') not in ('entrada','almoco_saida','almoco_volta','saida')
+    or v_lat is null or v_lng is null or v_prec is null or not (v_lat between -90 and 90) or not (v_lng between -180 and 180) or not (v_prec between 0 and 1000000) then
+    return jsonb_build_object('ok', false, 'erro', 'dados');
+  end if;
+  perform 1 from public.ponto_colaboradores where id = v_id for update;
+  v_mom := least(now(), v_em + (now() - p_agora));
+  -- Já chegou antes (mesma chave), ou o registro com internet foi gravado e só a resposta se perdeu.
+  select id into v_reg from public.ponto_registros where chave_offline = v_chave or (colaborador_id = v_id and tipo = v_tipo and abs(extract(epoch from momento - v_mom)) < 300) order by id limit 1;
+  if v_reg is not null then return jsonb_build_object('ok', true, 'repetido', true, 'id', v_reg); end if;
+
+  select co.id, co.latitude, co.longitude, co.raio_m, p.cargo into c from public.ponto_colaboradores p join public.condominios co on co.id = p.condominio_id where p.id = v_id;
+  v_dist := public.ponto_distancia(v_lat, v_lng, c.latitude, c.longitude);
+  v_al := public.ponto_sinais_gps(v_id, v_lat, v_lng, v_prec, p_dados->'leituras');
+  if v_dist is null or v_dist > c.raio_m + v_prec or (v_prec <= 150 and v_dist > c.raio_m) then v_al := v_al || 'fora_da_area'::text; end if;
+  -- Relógio mexido: mudou desde a última conversa com o servidor, não bate com a hora do GPS, ou o ponto ficou antes dessa conversa.
+  if abs(extract(epoch from now() - p_agora) * 1000 - coalesce((p_dados->>'relogio_ms')::numeric, 0)) > 120000 or least(abs(coalesce((p_dados->>'gps_dif_ms')::numeric, 0)), abs(coalesce((p_dados->>'gps_dif_ms')::numeric, 0) - coalesce((p_dados->>'relogio_ms')::numeric, 0))) > 120000
+    or v_mom < (p_dados->>'visto')::timestamptz - interval '2 minutes' then v_al := v_al || 'relogio'::text; end if;
+  select aparelho into v_ant from public.ponto_registros where colaborador_id = v_id order by id desc limit 1;
+  if v_ant <> v_ap then v_al := v_al || 'aparelho_diferente'::text; end if;
+
+  v_dv := public.ponto_desvio_em(v_id, v_tipo, v_mom);
+  if v_tipo <> 'entrada' then v_jornada := public.ponto_jornada_aberta_em(v_id, v_mom); end if;
+  insert into public.ponto_registros (jornada, colaborador_id, condominio_id, tipo, momento, latitude, longitude, precisao_m, distancia_m, aparelho, alertas, previsto, desvio_min, situacao, cargo, offline, recebido_em, chave_offline)
+  values (coalesce(v_jornada, 0), v_id, c.id, v_tipo, v_mom, v_lat, v_lng, round(v_prec), coalesce(round(v_dist), 0), v_ap, v_al, (v_dv->>'previsto')::time, (v_dv->>'minutos')::int, v_dv->>'situacao', c.cargo, true, now(), v_chave)
+  returning id into v_reg;
+  if v_jornada is null then update public.ponto_registros set jornada = id where id = v_reg; end if;
+  -- O aviso foi mostrado no celular: guarda o texto que a pessoa leu e o ciente dado na hora.
+  if v_dv->>'situacao' is not null and v_txt <> '' then
+    insert into public.ponto_avisos (colaborador_id, tipo, situacao, previsto, tolerancia_min, texto, mostrado_em, registro_id, ciente_em, motivo)
+    values (v_id, v_tipo, v_dv->>'situacao', (v_dv->>'previsto')::time, (v_dv->>'tolerancia')::int, v_txt, v_mom, v_reg, v_mom, left(trim(coalesce(p_dados->'ciente'->>'motivo', '')), 300));
+  end if;
+  return jsonb_build_object('ok', true, 'id', v_reg, 'momento', v_mom);
 end $$;
 
 -- ---------- Diretoria ----------
@@ -467,7 +522,7 @@ begin
         from public.ponto_dias(p_colaborador) d group by 1) x join public.ponto_colaboradores c on c.id = x.colaborador_id where x.dias > 0 and c.excluido_em is null), '[]'::jsonb),
     'registros', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'jornada', r.jornada, 'colaborador_id', r.colaborador_id, 'colaborador', c.nome, 'cargo', r.cargo, 'condominio', co.nome, 'tipo', r.tipo, 'momento', r.momento,
         'latitude', r.latitude, 'longitude', r.longitude, 'precisao', r.precisao_m, 'distancia', r.distancia_m, 'alertas', r.alertas,
-        'previsto', to_char(r.previsto, 'HH24:MI'), 'desvio', r.desvio_min, 'situacao', r.situacao, 'aviso', a.texto, 'ciente_em', a.ciente_em, 'motivo', a.motivo) order by r.id)
+        'previsto', to_char(r.previsto, 'HH24:MI'), 'desvio', r.desvio_min, 'situacao', r.situacao, 'aviso', a.texto, 'ciente_em', a.ciente_em, 'motivo', a.motivo, 'offline', r.offline, 'recebido_em', r.recebido_em) order by r.momento, r.id)
       from public.ponto_registros r join public.ponto_registros j on j.id = r.jornada join public.ponto_colaboradores c on c.id = r.colaborador_id join public.condominios co on co.id = r.condominio_id
       left join public.ponto_avisos a on a.registro_id = r.id
       where j.momento >= v_de and j.momento < v_ate and (p_colaborador is null or r.colaborador_id = p_colaborador)), '[]'::jsonb),
@@ -478,14 +533,14 @@ end $$;
 
 -- ---------- Quem pode chamar o quê ----------
 revoke all on function public.ponto_chave(text), public.ponto_distancia(double precision, double precision, double precision, double precision), public.ponto_sessao(text),
-  public.ponto_conferir_local(uuid, text, double precision, double precision, double precision), public.ponto_jornada_aberta(uuid), public.ponto_exigir_diretoria(),
+  public.ponto_conferir_local(uuid, text, double precision, double precision, double precision), public.ponto_jornada_aberta(uuid), public.ponto_jornada_aberta_em(uuid, timestamptz), public.ponto_desvio_em(uuid, text, timestamptz), public.ponto_exigir_diretoria(),
   public.ponto_sinais_gps(uuid, double precision, double precision, double precision, jsonb),
   public.ponto_avisos_travar(), public.ponto_dias(uuid), public.ponto_desvio(uuid, text), public.ponto_avisar(uuid, text), public.ponto_jornada_json(public.ponto_colaboradores), public.ponto_ler_regras(), public.ponto_salvar_regras(int, jsonb), public.ponto_excluir_colaborador(uuid),
   public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean, jsonb, text), public.ponto_consultar(date, date, uuid)
   from public, anon, authenticated;
 grant execute on function public.ponto_listar_colaboradores(), public.ponto_salvar_colaborador(uuid, text, text, text, uuid, boolean, jsonb, text), public.ponto_consultar(date, date, uuid), public.ponto_ler_regras(), public.ponto_salvar_regras(int, jsonb), public.ponto_excluir_colaborador(uuid) to authenticated;
-revoke all on function public.ponto_trocar_senha(text, text, text) from public;
-grant execute on function public.ponto_entrar(text, text), public.ponto_sair(text), public.ponto_trocar_senha(text, text, text), public.ponto_situacao(text),
+revoke all on function public.ponto_trocar_senha(text, text, text), public.ponto_registrar_offline(text, jsonb, timestamptz) from public;
+grant execute on function public.ponto_entrar(text, text), public.ponto_sair(text), public.ponto_trocar_senha(text, text, text), public.ponto_registrar_offline(text, jsonb, timestamptz), public.ponto_situacao(text),
   public.ponto_checar(text, text, double precision, double precision, double precision),
   public.ponto_registrar(text, text, double precision, double precision, double precision, text, jsonb, jsonb) to anon, authenticated;
 

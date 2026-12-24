@@ -136,6 +136,7 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   await pg.goto('http://localhost:8765/pops/?v=3#pops'); await pg.waitForFunction(() => /Olá, João/.test(document.querySelector('#conv').textContent));
   chk('login: continua entrado ao reabrir (mesmo login do ponto)', true);
   await pg.click('#convSair'); await pg.waitForSelector('#convLogin');
+  for (let i = 0; i < 20 && !log.rpc.some((x) => x[0] === 'sair'); i++) await pg.waitForTimeout(100);
   chk('login: sair volta a pedir login', log.rpc.some((x) => x[0] === 'sair'));
   await pg.evaluate(() => localStorage.setItem('ara_ponto', 'tok-velho')); await pg.goto('http://localhost:8765/pops/?v=4#pops'); await pg.waitForSelector('#conv .conv-erro');
   chk('login: sessão vencida/desativado pede para entrar de novo', /expirou/.test(await pg.locator('#conv .conv-erro').textContent()) && !(await pg.evaluate(() => localStorage.getItem('ara_ponto'))));
