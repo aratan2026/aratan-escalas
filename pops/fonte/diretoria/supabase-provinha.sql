@@ -58,16 +58,28 @@ language sql stable security definer set search_path = public as $$
     and (exists (select 1 from public.prova_provas p where p.ciente_id = u.id) or (select count(*) from public.prova_perguntas q where q.code = u.code and q.ativa) >= 5);
 $$;
 
--- Pontos somados desde o começo, só de quem está ativo. Empate nos pontos: vale o melhor aproveitamento.
-create or replace function public.prova_placar() returns table (id uuid, nome text, condominio_id uuid, condominio text, pontos bigint, provas bigint, aproveitamento int, geral bigint, local bigint)
+-- Pontos somados a partir de um dia (nulo = desde o começo), só de quem está ativo. Vale o dia do POP lido: no máximo uma provinha por dia,
+-- mesmo no turno da noite. Empate nos pontos: vale o melhor aproveitamento.
+create or replace function public.prova_placar_desde(p_de date) returns table (id uuid, nome text, condominio_id uuid, condominio text, pontos bigint, provas bigint, aproveitamento int, geral bigint, local bigint)
 language sql stable security definer set search_path = public as $$
   with s as (select c.id, c.nome, c.condominio_id, co.nome condominio, coalesce(sum(p.pontos), 0) pontos, count(p.id) provas,
       coalesce(round(100.0 * sum(p.acertos) / nullif(sum(p.total), 0)), 0)::int ap
     from public.ponto_colaboradores c join public.condominios co on co.id = c.condominio_id
-    left join public.prova_provas p on p.colaborador_id = c.id and p.corrigida_em is not null
+    left join (public.prova_provas p join public.leitura_cientes l on l.id = p.ciente_id) on p.colaborador_id = c.id and p.corrigida_em is not null and (p_de is null or l.dia >= p_de)
     where c.ativo group by c.id, c.nome, c.condominio_id, co.nome)
   select s.id, s.nome, s.condominio_id, s.condominio, s.pontos, s.provas, s.ap,
     rank() over (order by s.pontos desc, s.ap desc), rank() over (partition by s.condominio_id order by s.pontos desc, s.ap desc) from s;
+$$;
+create or replace function public.prova_placar() returns table (id uuid, nome text, condominio_id uuid, condominio text, pontos bigint, provas bigint, aproveitamento int, geral bigint, local bigint)
+language sql stable security definer set search_path = public as $$ select * from public.prova_placar_desde(null); $$;
+
+-- Os quatro rankings: hoje, semana (começa na segunda), mês e geral. Nos três primeiros só entra quem fez provinha no período.
+create or replace function public.prova_rankings(p_eu uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_object_agg(k.nome, coalesce((select jsonb_agg(jsonb_build_object('nome', x.nome, 'condominio', x.condominio, 'pontos', x.pontos, 'provas', x.provas,
+      'aproveitamento', x.aproveitamento, 'geral', x.geral, 'eu', x.id is not distinct from p_eu) order by x.geral, x.nome)
+      from public.prova_placar_desde(k.de) x where k.de is null or x.provas > 0), '[]'::jsonb))
+  from (values ('hoje', public.leitura_hoje()), ('semana', date_trunc('week', public.leitura_hoje())::date), ('mes', date_trunc('month', public.leitura_hoje())::date), ('geral', null)) k(nome, de);
 $$;
 
 create or replace function public.prova_resultado(p public.prova_provas) returns jsonb
@@ -141,13 +153,11 @@ end $$;
 
 create or replace function public.prova_ranking(p_token text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
-declare v_id uuid := public.ponto_sessao(p_token); v_condo uuid;
+declare v_id uuid := public.ponto_sessao(p_token); r jsonb;
 begin
   if v_id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
-  select condominio_id into v_condo from public.ponto_colaboradores where id = v_id;
-  return jsonb_build_object('ok', true, 'condominio', (select nome from public.condominios where id = v_condo),
-    'lista', (select jsonb_agg(jsonb_build_object('nome', x.nome, 'condominio', x.condominio, 'pontos', x.pontos, 'provas', x.provas, 'aproveitamento', x.aproveitamento,
-      'geral', x.geral, 'local', case when x.condominio_id = v_condo then x.local end, 'eu', x.id = v_id) order by x.geral, x.nome) from public.prova_placar() x));
+  r := public.prova_rankings(v_id);
+  return jsonb_build_object('ok', true, 'lista', r->'geral', 'rankings', r);
 end $$;
 
 -- ---------- Diretoria ----------
@@ -157,6 +167,7 @@ begin
   perform public.ponto_exigir_diretoria();
   return jsonb_build_object(
     'ranking', coalesce((select jsonb_agg(to_jsonb(x) order by x.geral, x.nome) from public.prova_placar() x), '[]'::jsonb),
+    'rankings', public.prova_rankings(null),
     'provas', coalesce((select jsonb_agg(jsonb_build_object('nome', l.nome, 'condominio', l.condominio, 'code', l.code, 'dia', l.dia, 'corrigida_em', p.corrigida_em, 'acertos', p.acertos, 'total', p.total, 'pontos', p.pontos) order by l.id desc)
       from public.leitura_cientes l left join public.prova_provas p on p.ciente_id = l.id where l.dia between p_de and p_ate), '[]'::jsonb),
     'perguntas', coalesce((select jsonb_agg(to_jsonb(q) - 'texto_hash' || jsonb_build_object('titulo', v.titulo, 'mudou', q.texto_hash is distinct from v.hash, 'vezes', coalesce(e.n, 0), 'acertos', coalesce(e.a, 0)) order by v.ordem, q.id)
@@ -187,7 +198,7 @@ exception when unique_violation then raise exception 'Já existe esta pergunta n
 end $$;
 
 -- ---------- Quem pode chamar o quê ----------
-revoke all on function public.prova_travar(), public.prova_ciente(uuid), public.prova_placar(), public.prova_resultado(public.prova_provas),
+revoke all on function public.prova_travar(), public.prova_ciente(uuid), public.prova_placar(), public.prova_placar_desde(date), public.prova_rankings(uuid), public.prova_resultado(public.prova_provas),
   public.prova_situacao(text), public.prova_abrir(text), public.prova_corrigir(text, bigint, jsonb), public.prova_ranking(text),
   public.prova_painel(date, date), public.prova_salvar_pergunta(bigint, text, text, text, jsonb, text, boolean) from public, anon, authenticated;
 grant execute on function public.prova_situacao(text), public.prova_abrir(text), public.prova_corrigir(text, bigint, jsonb), public.prova_ranking(text) to anon, authenticated;
