@@ -17,7 +17,7 @@ export { coordenadasDe };
 let sb, raiz, opts, aba = 'registros', novoCondo = null;
 const ABAS = {
   registros: [ic('relogio') + 'Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
-  contabilidade: [ic('grafico') + 'Contabilidade', 'O dinheiro da empresa: saldo, entradas e saídas, o que cada sócio investiu e em quê, lucro ou prejuízo. Só a diretoria vê.'],
+  contabilidade: [ic('grafico') + 'Contabilidade', 'O dinheiro da empresa: saldo, entradas e saídas, o que cada sócio investiu e em quê, lucro ou prejuízo. Só a diretoria lança e altera; o sócio com acesso próprio apenas vê.'],
   notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe: chegada, almoço, volta e fim do serviço.'],
   desvios: [ic('grafico') + 'Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
   colaboradores: [ic('equipe') + 'Colaboradores', 'Cadastre a equipe: nome, usuário, senha, condomínio e jornada de trabalho. O mesmo login serve para o ponto e para a leitura de POPs.'],
@@ -47,7 +47,8 @@ async function sair() { await desligar(sb); await sb.auth.signOut(); telaLogin()
 async function iniciar(comSenha, entrou) {
   const { data } = await sb.auth.getSession();
   if (!data.session) return telaLogin();
-  const { email } = data.session.user;
+  const { email, app_metadata: papel } = data.session.user;
+  if (papel?.papel === 'socio') return iniciarSocio(email);   // marca gravada só pelo servidor (socio-acesso)
   // Abriu o app com o acesso já aberto: antes de mostrar qualquer coisa, confere quem é.
   if (!comSenha && !entrou) return travar(email, (usouSenha) => iniciar(usouSenha, true));
   const { data: adm, error } = await sb.rpc('is_admin');
@@ -61,11 +62,34 @@ async function iniciar(comSenha, entrou) {
   telaPainel(email);
 }
 
+// Sócio: login próprio, que só lê a contabilidade. Quem garante isso é o banco (fin_leitor); aqui só se monta a tela.
+async function iniciarSocio(email) {
+  travaDono(null);
+  const { data: leitor, error } = await sb.rpc('fin_leitor');
+  if (error) {
+    raiz.innerHTML = '<section class="hero"><div class="alert amber" style="margin:0"><b>Não consegui abrir a contabilidade</b>Verifique a internet e tente de novo.</div><div class="row"><button class="primary" id="dDeNovo" type="button">Tentar de novo</button></div></section>';
+    raiz.querySelector('#dDeNovo').onclick = () => iniciar(); return;
+  }
+  if (leitor !== true) { await sb.auth.signOut({ scope: 'local' }); return telaLogin('Seu acesso foi desligado ou a senha mudou. Fale com a diretoria.'); }
+  raiz.innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Acesso do sócio</div><h1>Contabilidade</h1></div>
+    <div class="dir-user"><span>${esc(email)}</span><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
+    <p class="lead" style="margin-bottom:0">O dinheiro da empresa, sempre atualizado: saldo, entradas e saídas, o que cada sócio investiu e em quê.</p></section>
+    <div id="dConteudo"><div class="card">Carregando…</div></div>
+    <section class="card"><details><summary>Trocar minha senha</summary><form id="dNova" class="dir-form" style="margin-top:12px"><input type="email" autocomplete="username" value="${esc(email)}" hidden><label>Senha nova, com pelo menos 8 caracteres<input id="dNovaSenha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><button class="primary" type="submit">Salvar senha nova</button><div id="dNovaMsg" role="status"></div></form></details></section>`;
+  raiz.querySelector('#dSair').onclick = async () => { await sb.auth.signOut(); telaLogin(); };
+  raiz.querySelector('#dNova').onsubmit = async (e) => {
+    e.preventDefault(); const c = raiz.querySelector('#dNovaSenha'), m = raiz.querySelector('#dNovaMsg'), b = e.target.querySelector('button'); b.disabled = true;
+    const { error: er } = await sb.auth.updateUser({ password: c.value }); b.disabled = false; if (!er) c.value = '';
+    m.innerHTML = er ? `<div class="conv-erro">${er.code === 'same_password' ? 'A senha nova precisa ser diferente da atual.' : er.code === 'weak_password' ? 'Senha fraca. Use letras e números.' : 'Não consegui trocar a senha. Saia, entre de novo e tente outra vez.'}</div>` : '<div class="alert green"><b>Senha trocada</b>Use a nova na próxima vez que entrar.</div>';
+  };
+  await abaContabilidade(raiz.querySelector('#dConteudo'), sb, '', true);
+}
+
 function telaLogin(msg = '') {
   travaDono(null);
   raiz.innerHTML = `<section class="hero dir-login">
     <div class="kicker">Gerência e Supervisão</div><h1>Acesso Diretoria</h1><div class="rule"></div>
-    <p class="lead">Entre com o e-mail e a senha da diretoria.</p>
+    <p class="lead">Entre com o e-mail e a senha da diretoria. Se você é sócio, use o acesso que a diretoria criou para você.</p>
     ${msg ? `<div class="alert red" style="margin:0 0 12px"><b>Não entrou</b>${esc(msg)}</div>` : ''}
     ${bioBotao('diretoria')}<form id="dLogin" class="dir-form">
       <label>E-mail<input id="dEmail" type="email" autocomplete="username" required></label>

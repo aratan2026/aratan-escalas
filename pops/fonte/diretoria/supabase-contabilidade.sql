@@ -1,7 +1,7 @@
 -- ============================================================
 -- ARATAN · Contabilidade (controle gerencial) · projeto Supabase "Aratan Pops"
 -- Precisa do supabase-pops.sql já rodado (is_admin e condominios). Pode rodar de novo sem perder dados.
--- Só a diretoria lê e escreve. Valores, nomes de sócios e comprovantes ficam só no banco: NUNCA coloque aqui, o repositório é público.
+-- Só a diretoria escreve; quem lê é a diretoria e o sócio com acesso (fim do arquivo). Valores, nomes de sócios e comprovantes ficam só no banco: NUNCA coloque aqui, o repositório é público.
 -- ============================================================
 create table if not exists public.fin_socios (
   id uuid primary key default gen_random_uuid(),
@@ -84,3 +84,39 @@ begin
 end $$;
 revoke all on function public.fin_ler_planilha(text) from public, anon, authenticated;
 do $$ begin grant execute on function public.fin_ler_planilha(text) to service_role; exception when undefined_object then null; end $$;
+
+-- ---------- Acesso do sócio (só para ver) ----------
+-- Cada sócio pode ter um login próprio, que lê a contabilidade e nada mais. Quem cria e desliga é a diretoria, pela função "socio-acesso".
+-- Sócio com acesso ligado não pode ser excluído: primeiro desligue o acesso.
+create table if not exists public.fin_acessos (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  socio_id uuid not null unique references public.fin_socios(id) on delete restrict,
+  email text not null,
+  criado_em timestamptz not null default now()
+);
+alter table public.fin_acessos enable row level security;
+revoke all on public.fin_acessos from public, anon, authenticated;
+grant select on public.fin_acessos to authenticated;
+do $$ begin grant select, insert, delete on public.fin_acessos to service_role; grant select on public.fin_socios, public.admins to service_role; exception when undefined_object then null; end $$;
+
+create or replace function public.fin_leitor() returns boolean
+language sql stable security definer set search_path = '' as $$ select exists (select 1 from public.fin_acessos where user_id = (select auth.uid())); $$;
+-- O sócio vê só o nome dos condomínios, sem endereço nem localização.
+create or replace function public.fin_condominios() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when public.fin_leitor() then coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nome', nome, 'ativo', ativo) order by nome) from public.condominios), '[]'::jsonb) end;
+$$;
+revoke all on function public.fin_leitor(), public.fin_condominios() from public, anon;
+grant execute on function public.fin_leitor(), public.fin_condominios() to authenticated;
+do $$ begin
+  create policy admin_le on public.fin_acessos for select to authenticated using ((select public.is_admin()));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy socio_le on public.fin_socios for select to authenticated using ((select public.fin_leitor()));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy socio_le on public.fin_lancamentos for select to authenticated using ((select public.fin_leitor()));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy socio_le_comprovante on storage.objects for select to authenticated using (bucket_id = 'documentos' and name like 'financeiro/%' and (select public.fin_leitor()));
+exception when duplicate_object then null; end $$;
