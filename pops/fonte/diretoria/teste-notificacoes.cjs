@@ -52,7 +52,7 @@ const CHAVE = require('crypto').createECDH('prime256v1').generateKeys('base64url
   await pg.click('#dSino button'); await pg.waitForSelector('#nLigar'); await foto('n2-ativar');
   await pg.click('#nLigar'); await pg.waitForSelector('text=Aviso de teste enviado'); await foto('n3-ligado');
   chk('ativou e mandou o teste para este aparelho', sql('select ativo from push_aparelhos') === 't' && saida()[0].body.teste === 'https://push.teste/abc'); chk('largura', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await pg.reload(); await pg.waitForSelector('[data-aba=notificacoes]'); await pg.waitForTimeout(800); chk('já ligado: o lembrete some', (await pg.locator('#dSino button').count()) === 0);
+  await pg.reload(); await pg.fill('#tSenha', 'x'); await pg.click('#tEntrar'); await pg.waitForSelector('[data-aba=notificacoes]'); await pg.waitForTimeout(800); chk('já ligado: o lembrete some', (await pg.locator('#dSino button').count()) === 0);
 
   // As quatro marcações
   limpar(); for (const t of ['entrada', 'almoco_saida', 'almoco_volta', 'saida']) bater(t);
