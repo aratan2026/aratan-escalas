@@ -49,7 +49,7 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   const pg = await ctx.newPage(); const erros = []; pg.on('pageerror', (e) => erros.push(e.message));
   const pdf = await ctx.newPage(); await pdf.setContent([1,2,3,4,5].map((n) => `<p>Art. ${n}. ${'É dever do condômino conservar as partes comuns do edifício. '.repeat(8)}</p>`).join('')); await pdf.pdf({ path: '/tmp/ghtest/conv.pdf' }); await pdf.close();
   await pg.goto('http://localhost:8765/pops/');
-  chk('início mostra as quatro opções', await pg.locator('.opcao').count() === 4 && !(await pg.locator('#relato').isVisible()));
+  chk('início mostra as cinco opções', await pg.locator('.opcao').count() === 5 && !(await pg.locator('#relato').isVisible()));
   await pg.click('.opcao[href="#pops"]');
   await pg.waitForSelector('#convCod'); chk('pede código da equipe', await pg.locator('#convCod').isVisible());
   await pg.fill('#convCod', 'errado'); await pg.click('#convForm button');

@@ -286,6 +286,24 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 .rk b{color:var(--navy);display:block;line-height:1.25;overflow-wrap:anywhere}.rk small{color:var(--grey);font-size:13px}.rk strong{color:var(--navy);font-size:20px;font-weight:900;text-align:right;line-height:1.1;font-variant-numeric:tabular-nums}.rk strong small{display:block;font-weight:400}
 .rk .eu{background:var(--goldl);border-radius:14px;margin:0 -10px;padding:12px 10px;border-top-color:transparent}.rk .eu+li{border-top-color:transparent}
 
+/* Profissionais validados */
+.pf-topo .kicker{color:rgba(255,255,255,.8);font-weight:400;padding-top:8px}
+.pf-q{position:relative;display:block;margin-top:14px}.pf-q .ic{position:absolute;left:16px;top:50%;transform:translateY(-50%);margin:0;color:var(--gold);font-size:18px}
+.pf-q input{width:100%;height:56px;border:0;border-radius:18px;padding:0 16px 0 50px;font:inherit;font-size:17px;color:var(--text);background:#fff}
+.pf-areas{display:flex;gap:8px;overflow-x:auto;margin:14px -14px 0;padding:2px 14px 8px;scrollbar-width:none}.pf-areas::-webkit-scrollbar{display:none}
+.pf-areas button{flex:none;background:#fff;color:var(--navy);padding:8px 14px;min-height:44px;font-size:14px;box-shadow:var(--sombra)}.pf-areas b{color:var(--grey);font-weight:400;margin-left:4px}
+.pf-areas [aria-pressed=true]{background:var(--navy);color:#fff}.pf-areas [aria-pressed=true] b{color:var(--gold)}
+.pf-n{margin:10px 2px}.pf-rel{margin-top:8px}.pf-rel .conv-sair{display:block;color:inherit;min-height:36px}
+.pfs{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.pf{background:#fff;border-radius:var(--r);padding:16px;box-shadow:var(--sombra)}.pf>.muted{margin:8px 0 0}
+#profRelato .pf{box-shadow:none;border:1.5px solid var(--line)}
+.pf-t{display:flex;gap:12px;align-items:center}.pf-t i{width:48px;height:48px;flex:none;border-radius:15px;background:var(--navy);color:var(--gold);display:grid;place-items:center;font-style:normal;font-weight:900}
+.pf-t b{display:block;color:var(--navy);font-size:18px;line-height:1.25;overflow-wrap:anywhere}.pf-t small{color:#1E6B3A;font-size:13px}.pf-t small .ic{margin-right:.25em}
+.pf-s{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.pf-s span{background:var(--goldl);color:#6b4f1d;border-radius:8px;padding:3px 10px;font-size:14px}
+.pf-b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.pf-b>*{display:flex;align-items:center;justify-content:center;min-height:46px;padding:8px 6px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font:inherit;font-size:14px;font-weight:700;text-decoration:none;white-space:nowrap}
+.pf-b .pf-zap{grid-column:1/-1;background:#1E6B3A;border-color:#1E6B3A;color:#fff;font-size:16px}.pf-b .pf-zap+button,.pf-b a+a:not(.pf-zap)+a+button{grid-column:1/-1}
+.pf-a{color:var(--navy);margin:18px 0 8px;font-size:15px}.pf-mais{width:100%;margin-top:10px}
+
 /* Diretoria */
 .abas{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
 .abas button{display:flex;align-items:center;gap:10px;text-align:left;line-height:1.2;border:0;box-shadow:var(--sombra);padding:12px;min-height:56px}
@@ -328,6 +346,7 @@ __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.pn
     <a class="opcao" href="#leitura" id="opLeitura"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg></span><span><b>POP do dia</b><small>Leitura obrigatória: um procedimento por dia, com o seu ciente.</small></span></a>
     <a class="opcao" href="#ponto"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg></span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída no posto, com a sua localização.</small></span></a>
     <a class="opcao larga" href="#ranking"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg></span><span><b>Ranking geral da Aratan</b><small>Quem mais pontua nas provinhas: hoje, na semana, no mês e no geral.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
+    <a class="opcao larga" href="#profissionais"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-ferramenta"/></svg></span><span><b>Profissionais validados</b><small>Encanador, vidraceiro, eletricista: ache e chame no WhatsApp. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
   </div>
   <div id="instalarInicio"></div>
 </section>
@@ -542,6 +561,8 @@ function render(){
   const L = r.local;
   if (Object.keys(L).length) h += `<div class="card"><div class="kicker">Local identificado</div><div class="loc">${Object.entries(L).map(([k,v]) => `<span><b>${k}:</b> ${esc(v)}</span>`).join("")}</div></div>`;
 
+  const prof = `<div id="profRelato"></div>`; if (!r.risco.grave) h += prof;   // com risco de vida, primeiro o que fazer
+
   if (!r.principal){
     const sug = r.ord.filter(([_,v]) => v.score >= 1).slice(0,3).map(([c]) => c);
     h += `<div class="alert amber"><b>Não encontrei um POP claro para esse relato</b>Tente descrever com mais detalhes: o que aconteceu, onde, quem está envolvido e se há risco. Na dúvida:
@@ -552,6 +573,7 @@ function render(){
     h += `<section class="card pop-main" id="pop"><span class="tag gold">POP indicado</span>${blocoPOP(p, r.sc[p.code].hits)}</section>`;
     if (r.compl.length) h += `<div class="card"><div class="kicker">Aplicar também</div><div class="mini">${r.compl.map(c => mini(c, r.extra[c] || ("Relacionado: " + r.sc[c].hits.join(", ")))).join("")}</div></div>`;
   }
+  if (r.risco.grave) h += prof;
   if (r.principal && typeof convHtml === "function") h += convHtml(r, orig);
   h += `<div class="card"><div class="kicker">Registro pronto para enviar</div><h3 style="margin-top:4px">Copie e envie à Gerência ou ao grupo da operação</h3>
     <div class="fields"><div><label>Empreendimento</label><input id="emp" value="${esc(localStorage.getItem("ara_emp")||"")}" placeholder="Ex.: Residencial Jardins"></div>
@@ -565,6 +587,7 @@ function render(){
   $("#copiar").onclick = async () => { try { await navigator.clipboard.writeText($("#reg").textContent); $("#copiar").textContent = "Copiado ✓"; } catch(e){ const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($("#reg")); s.removeAllRanges(); s.addRange(rg); $("#copiar").textContent = "Selecionado: use Ctrl+C"; } setTimeout(() => $("#copiar").textContent = "Copiar registro", 2500); };
   $("#out").firstElementChild.scrollIntoView({behavior:"smooth", block:"start"});
   window.__ultimoResultado = r;
+  if (typeof profRelato === "function") profRelato(orig);
   return r;
 }
 function mini(c, why){
