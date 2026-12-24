@@ -1,4 +1,4 @@
-// Função do Supabase "avisar-diretoria": recebe o ponto do gatilho push_ao_registrar e envia a notificação (Web Push)
+// Função do Supabase "avisar-diretoria": recebe o ponto do gatilho push_ao_registrar, ou a entrada de um sócio (fin_avisar_entrada), e envia a notificação (Web Push)
 // para os aparelhos da diretoria. Só aceita chamadas do banco, com o segredo de push_config.
 // Publicar sem verificação de JWT: quem confere o acesso é o segredo.
 import webpush from "npm:web-push@3.6.7";
@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     if (p.preparar) return resposta({ ok: true });
     if (p.registro && !(await banco("push_envios?on_conflict=registro_id", "POST", { registro_id: p.registro }, "return=representation,resolution=ignore-duplicates")).length) return resposta({ ok: true, repetido: true });
     const lista = await banco("push_aparelhos?ativo=is.true&select=endpoint,p256dh,auth" + (p.teste ? `&endpoint=eq.${encodeURIComponent(p.teste)}` : ""));
-    const texto = JSON.stringify({ titulo: p.titulo, corpo: p.corpo, tag: p.registro ? `ponto-${p.registro}` : "teste" });
+    const texto = JSON.stringify({ titulo: p.titulo, corpo: p.corpo, tag: p.registro ? `ponto-${p.registro}` : p.tag ?? "teste", abrir: p.abrir });
     const vapid = { publicKey: c.vapid_publica, privateKey: c.vapid_privada };
     const r = await Promise.all(lista.map((a: { endpoint: string; p256dh: string; auth: string }) => enviar(a, texto, vapid)));
     const entregues = r.filter(Boolean).length, falhas = r.length - entregues;

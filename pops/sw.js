@@ -1,6 +1,6 @@
 /* Service worker do assistente de POPs: funciona offline e busca a versão nova quando há internet */
 importScripts('ponto-fila.js');
-var CACHE = 'aratan-pops-v28';
+var CACHE = 'aratan-pops-v29';
 var ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'ponto-fila.js', '../assets/icon-192.png', '../assets/icon-512.png', '../assets/logo-horizontal-branco.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));
@@ -17,7 +17,7 @@ self.addEventListener('sync', function (e) {
 // Aviso de ponto para a diretoria. Todo aviso recebido tem de aparecer, senão o iPhone retira a permissão.
 self.addEventListener('push', function (e) {
   var d = {}; try { d = e.data.json(); } catch (x) { /* sem texto: aviso genérico */ }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Novo ponto registrado', { body: d.corpo || 'Abra o app da ARATAN para ver.', tag: d.tag, lang: 'pt-BR', icon: '../assets/icon-192.png', badge: '../assets/aviso-96.png', data: { url: './#diretoria-operacional' } }));
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Novo ponto registrado', { body: d.corpo || 'Abra o app da ARATAN para ver.', tag: d.tag, lang: 'pt-BR', icon: '../assets/icon-192.png', badge: '../assets/aviso-96.png', data: { url: './#diretoria-operacional' + (d.abrir === 'socios' ? '/socios' : '') } }));
 });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
