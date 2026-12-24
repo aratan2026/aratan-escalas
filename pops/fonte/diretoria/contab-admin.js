@@ -53,7 +53,10 @@ async function ler() {
     el.querySelector('.ctDeNovo').onclick = async () => { if (await ler()) moldura(); }; return false;
   }
   // O banco entrega ao sócio só o próprio acesso: é assim que a tela sabe quem entrou.
-  D = { lanc: l.data, socios: s.data, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
+  // Quem não é investidor (diretores) fica fora das telas e do relatório: some o aporte em bens, que não passa pelo caixa.
+  // Dinheiro deles que entrou ou saiu do caixa continua na lista, para o saldo fechar, com o nome "Diretoria".
+  const fora = new Set(s.data.filter((y) => y.investidor === false).map((y) => y.id));
+  D = { lanc: l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
   return true;
 }
 function moldura() {
@@ -110,7 +113,8 @@ function recuperar(r) {
 
 
 const linha = (l, socio, condo) => `<a class="ctIt" href="${url('item', l.id)}">${pastilha(l.natureza)}<span class="ctItT"><b>${esc(l.descricao)}</b><small>${dataBR(l.data)} · ${esc(socio.get(l.socio_id) || l.categoria || nomeNat(l))}${condo.get(l.condominio_id) ? ` · ${esc(condo.get(l.condominio_id))}` : ''}</small></span><span class="ctItV"><b>${sinal(l)}</b>${l.pago ? l.em_bens ? '<small>em bens</small>' : '' : '<span class="tag gold">Previsto</span>'}</span></a>`;
-const nomes = () => [new Map(D.socios.map((s) => [s.id, s.nome])), new Map(D.condos.map((x) => [x.id, x.nome]))];
+const nomeSocio = () => new Map(D.todos.map((s) => [s.id, s.investidor === false ? 'Diretoria' : s.nome]));
+const nomes = () => [nomeSocio(), new Map(D.condos.map((x) => [x.id, x.nome]))];
 
 function telaGeral(c) {
   if (!D.lanc.length) { c.innerHTML = `<section class="card ctVazio">${ic('carteira')}<h2>Nenhum lançamento ainda</h2><p class="muted">${D.leitor ? 'Quando a diretoria lançar, o saldo e os gráficos aparecem aqui.' : 'Faça o primeiro lançamento. O saldo e os gráficos aparecem aqui na hora.'}</p>${D.leitor ? '' : `<a class="primary btnlink" href="${url('novo')}">Fazer o primeiro lançamento</a>`}</section>`; return; }
@@ -123,7 +127,7 @@ function telaGeral(c) {
       ${r.saldo < 0 ? '<p>Foi gasto mais do que entrou até aqui. Alguém pagou do próprio bolso, ou falta lançar uma entrada.</p>' : ''}
       <dl class="ctFluxo"><div>${ic('desce')}<dt>Entrou</dt><dd>${reais(r.entrou)}</dd></div><div>${ic('sobe')}<dt>Saiu</dt><dd>${reais(r.saiu)}</dd></div></dl></section>
     ${D.leitor ? '' : `<div class="ctAcoes">${[['receita', 'Recebi'], ['despesa', 'Paguei'], ['investimento', 'Investi'], ['aporte', 'Aporte']].map(([n, t]) => `<a href="${url('novo', n)}">${pastilha(n)}${t}</a>`).join('')}</div>`}
-    ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos sócios</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu de volta ${reais(eu.recebeu)}.</p>` : ''}${eu.previsto ? `<p>Combinado e ainda não pago: ${reais(eu.previsto)}.</p>` : ''}${eu.destinos.map(destino).join('')}</section>` : ''}
+    ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos investidores</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu de volta ${reais(eu.recebeu)}.</p>` : ''}${eu.previsto ? `<p>Combinado e ainda não pago: ${reais(eu.previsto)}.</p>` : ''}${eu.destinos.map(destino).join('')}</section>` : ''}
     <div class="ctNum"><section class="card">${pastilha('investimento')}<span>Investido</span><b>${reais(r.investimento)}</b><small>Não é prejuízo</small></section><section class="card"><span class="ctPas" style="--c:${r.resultado < 0 ? NAT.despesa.cor : NAT.receita.cor}">${ic('grafico')}</span><span>${lucro}</span><b>${reais(r.resultado)}</b><small>Receitas menos despesas</small></section></div>
     <div class="ctGrade">
     <section class="card ctLargo"><h2>Entradas e saídas</h2><div class="ctGraf"></div></section>
@@ -132,7 +136,7 @@ function telaGeral(c) {
     <section class="card"><h2>Últimos lançamentos</h2>${ult.length ? ult.map((l) => linha(l, socio, condo)).join('') : '<p class="muted">Nenhum lançamento neste período.</p>'}<a class="ctMais" href="${url('lancamentos')}">Ver todos${ic('seta')}</a></section>
     <section class="card"><h2>A pagar e a receber</h2>${prev.length ? `<p class="muted">A pagar ${reais(pagar)} · A receber ${reais(receber)}. Ainda não contam no saldo.</p>${prev.map((l) => `<div class="ctPrev"><a href="${url('item', l.id)}"><span class="ctLin"><b>${esc(l.descricao)}</b><b>${sinal(l)}</b></span><small>${cor(l.natureza)}${nomeNat(l)} · ${l.data < hoje ? '<b class="tVerm">venceu em' : '<b>para'} ${dataBR(l.data)}</b></small></a>${D.leitor ? '' : `<button class="ghost p-peq" type="button" data-pagar="${l.id}">${NAT[l.natureza].sinal > 0 ? 'Marcar como recebido' : 'Marcar como pago'}</button>`}</div>`).join('')}` : '<p class="muted">Nada previsto.</p>'}<div class="ctMsg"></div></section>
     ${cds.length ? `<section class="card"><h2>Resultado por condomínio</h2>${cds.map((x) => `<div class="aL"><div class="ctLin"><b>${esc(x.nome)}</b><b>${x.resultado > 0 ? 'Lucro' : x.resultado < 0 ? 'Prejuízo' : 'Zerado'} ${reais(Math.abs(x.resultado))}</b></div><div class="muted">Receita ${reais(x.receita)} · Despesa ${reais(x.despesa)}${x.investimento ? ` · Investimento ${reais(x.investimento)}` : ''}</div></div>`).join('')}</section>` : ''}
-    <section class="card"><h2>Relatório do período</h2><p class="muted">Resumo, gráfico, o que cada sócio colocou e todos os lançamentos.</p><div class="ctRelB"><button class="primary ctPdf" type="button">${ic('doc')}Abrir em PDF</button><button class="ghost ctEnv" type="button">${ic('partilhar')}Enviar</button><button class="ghost ctCsv" type="button">${ic('baixar')}Planilha</button></div></section></div>`;
+    <section class="card"><h2>Relatório do período</h2><p class="muted">Resumo, gráfico, o que cada investidor colocou e todos os lançamentos.</p><div class="ctRelB"><button class="primary ctPdf" type="button">${ic('doc')}Abrir em PDF</button><button class="ghost ctEnv" type="button">${ic('partilhar')}Enviar</button><button class="ghost ctCsv" type="button">${ic('baixar')}Planilha</button></div></section></div>`;
   c.querySelector('.ctPer').onchange = (e) => { E.periodo = e.target.value; E.mes = ''; telaGeral(c); };
   grafico(c.querySelector('.ctGraf'), porMes(D.lanc, E.periodo));
   c.querySelectorAll('[data-pagar]').forEach((b) => { b.onclick = async () => {
@@ -240,11 +244,11 @@ function formLanc(l, n) {
     ${l ? `<label>Tipo<select name="nat">${Object.entries(NAT).map(([k, v]) => op(k, v.nome, k === n)).join('')}</select></label>` : `<input type="hidden" name="nat" value="${n}">`}
     <label class="ctValor">Valor<span><i>R$</i><input name="valor" inputmode="decimal" autocomplete="off" required placeholder="0,00" value="${l ? Number(l.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}"></span></label>
     <label>Descrição<input name="desc" required maxlength="200" placeholder="Ex.: Bordado das camisas" value="${esc(l?.descricao)}"></label>
-    <label class="ctSoc">Qual sócio?<select name="socio"><option value="">Escolha</option>${D.socios.map((s) => op(s.id, s.nome, l?.socio_id === s.id)).join('')}</select></label>
+    <label class="ctSoc">Qual sócio?<select name="socio"><option value="">Escolha</option>${D.todos.map((s) => op(s.id, s.nome, l?.socio_id === s.id)).join('')}</select></label>
     <div class="ctCat"><label>Categoria<input name="cat" maxlength="60" autocomplete="off" placeholder="Toque em uma sugestão ou escreva" value="${esc(l?.categoria)}"></label><div class="ctSug"></div></div>
     <fieldset class="ctSeg"><legend>Já aconteceu?</legend><div><label><input type="radio" name="pago" value="1"${pago ? ' checked' : ''}>Já foi pago</label><label><input type="radio" name="pago" value="0"${pago ? '' : ' checked'}>Está previsto</label></div></fieldset>
     <label>Data<input name="data" type="date" required value="${l?.data || hojeISO()}"></label>
-    ${l ? '' : `<label class="ctQuem">Quem pagou?<select name="quem"><option value="">O caixa da empresa</option>${D.socios.map((s) => op(s.id, `${s.nome}, do próprio bolso`)).join('')}</select></label>`}
+    ${l ? '' : `<label class="ctQuem">Quem pagou?<select name="quem"><option value="">O caixa da empresa</option>${D.todos.map((s) => op(s.id, `${s.nome}, do próprio bolso`)).join('')}</select></label>`}
     <label>Comprovante (foto ou PDF)<input name="arq" type="file" accept="image/*,application/pdf"></label>
     ${l?.comprovante ? `<button class="ghost" type="button" data-comp="${l.id}">${ic('doc')}Ver o comprovante atual</button>` : ''}
     <details class="ctExtra"${extra ? ' open' : ''}><summary>Mais opções</summary><div class="dir-form">
@@ -263,7 +267,7 @@ function ligarForm(tela) {
   const f = tela.querySelector('.ctForm'), l = D.lanc.find((x) => x.id === f.dataset.id), c = f.elements, msg = f.querySelector('.ctMsg'), erro = (t) => { msg.innerHTML = `<div class="conv-erro">${esc(t)}</div>`; };
   const mudar = () => {
     const n = c.nat.value, doSocio = ['aporte', 'retirada'].includes(n), ver = (s, v) => { const x = f.querySelector(s); if (x) x.hidden = !v; };
-    tela.querySelector('.ctDica').textContent = NAT[n].dica; ver('.ctSoc', doSocio); c.socio.required = doSocio; ver('.ctBens', n === 'aporte'); ver('.ctQuem', NAT[n].sinal < 0 && !doSocio && D.socios.length); ver('.ctCond', !doSocio); ver('.ctCat', n !== 'aporte'); ver('.ctPrj', n !== 'retirada');
+    tela.querySelector('.ctDica').textContent = NAT[n].dica; ver('.ctSoc', doSocio); c.socio.required = doSocio; ver('.ctBens', n === 'aporte'); ver('.ctQuem', NAT[n].sinal < 0 && !doSocio && D.todos.length); ver('.ctCond', !doSocio); ver('.ctCat', n !== 'aporte'); ver('.ctPrj', n !== 'retirada');
     f.querySelector('.ctSeg label').lastChild.textContent = NAT[n].sinal > 0 ? 'Já foi recebido' : 'Já foi pago';
     const conta = new Map(); D.lanc.filter((x) => x.natureza === n && x.categoria).forEach((x) => conta.set(x.categoria, (conta.get(x.categoria) || 0) + 1));
     const sug = [...new Set([...[...conta].sort((a, b) => b[1] - a[1]).map((x) => x[0]), ...CATS[n]])].slice(0, 8), box = f.querySelector('.ctSug');
@@ -277,7 +281,7 @@ function ligarForm(tela) {
     const n = c.nat.value, doSocio = ['aporte', 'retirada'].includes(n), valor = lerValor(c.valor.value), arq = c.arq.files[0], link = c.link.value.trim();
     if (!valor) return erro('Confira o valor. Escreva como 1.500,00.');
     if (!c.desc.value.trim()) return erro('Escreva a descrição.');
-    if (doSocio && !c.socio.value) return erro(D.socios.length ? 'Escolha o sócio.' : 'Cadastre o sócio primeiro, na Diretoria Operacional.');
+    if (doSocio && !c.socio.value) return erro(D.todos.length ? 'Escolha o sócio.' : 'Cadastre o sócio primeiro, na Diretoria Operacional.');
     if (link && !/^https:\/\//.test(link)) return erro('O link do comprovante precisa começar com https://');
     if (arq && (arq.size > 10485760 || !/^(image\/|application\/pdf)/.test(arq.type))) return erro('O comprovante precisa ser foto ou PDF, com até 10 MB.');
     const v = { data: c.data.value, natureza: n, descricao: c.desc.value.trim(), categoria: n === 'aporte' ? '' : c.cat.value.trim(), projeto: n === 'retirada' ? '' : c.proj.value.trim(), valor, socio_id: doSocio ? c.socio.value : null,
@@ -312,10 +316,10 @@ function ligarComprovantes(raiz, sb, erro) {
 const destino = (d) => `<div class="ctDes"><div class="ctLin"><span>${d.projeto ? esc(d.projeto) : 'Caixa geral da empresa'}</span><b>${reais(d.colocou)}</b></div>${d.usado == null ? '' : `<div class="l-barra"><i style="width:${Math.min(100, d.usado / d.colocou * 100)}%"></i></div><div class="muted">${reais(d.usado)} já usados · ${d.usado >= d.colocou ? 'nada sobrando' : `sobram ${reais(d.colocou - d.usado)}`}</div>`}</div>`;
 function telaSocios(c) {
   const ss = porSocio(D.lanc, D.socios).sort((a, b) => (b.id === D.eu?.id) - (a.id === D.eu?.id)), total = ss.reduce((s, x) => s + x.total, 0), bens = ss.reduce((s, x) => s + x.bens, 0);
-  c.innerHTML = `<section class="ctSaldo"><div class="ctTopo"><span>Total colocado pelos sócios, em dinheiro</span></div><strong>${reais(total)}</strong>${bens ? `<p>Mais ${reais(bens)} em bens.</p>` : ''}</section>
+  c.innerHTML = `<section class="ctSaldo"><div class="ctTopo"><span>Total colocado pelos sócios investidores, em dinheiro</span></div><strong>${reais(total)}</strong>${bens ? `<p>Mais ${reais(bens)} em bens.</p>` : ''}</section>
     <div class="ctGrade">${ss.map((s) => `<section class="card" data-s="${s.id}"><div class="ctQuemE"><span class="ctAv">${esc(iniciais(s.nome))}</span><div><h2>${esc(s.nome)}${s.id === D.eu?.id ? ' <span class="tag gold">Você</span>' : ''}</h2>${s.observacao ? `<p class="muted">${esc(s.observacao)}</p>` : ''}</div></div>
       <b class="ctGrande">${reais(s.total)}</b>${total ? `<div class="l-barra ctParte"><i style="width:${s.parte * 100}%"></i></div>` : ''}
-      <p>${s.total ? `${(s.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro colocado pelos sócios.` : 'Nenhum aporte em dinheiro.'}${s.bens ? ` Colocou ${reais(s.bens)} em bens.` : ''}${s.recebeu ? ` Já recebeu de volta ${reais(s.recebeu)}.` : ''}${s.previsto ? ` Combinado e ainda não pago: ${reais(s.previsto)}.` : ''}</p>
+      <p>${s.total ? `${(s.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro colocado pelos sócios investidores.` : 'Nenhum aporte em dinheiro.'}${s.bens ? ` Colocou ${reais(s.bens)} em bens.` : ''}${s.recebeu ? ` Já recebeu de volta ${reais(s.recebeu)}.` : ''}${s.previsto ? ` Combinado e ainda não pago: ${reais(s.previsto)}.` : ''}</p>
       ${s.destinos.length ? `<h3>Onde investiu</h3>${s.destinos.map(destino).join('')}` : ''}
       ${s.aportes.length ? `<details><summary>Ver ${plural(s.aportes.length, 'movimento', 'movimentos')}</summary>${s.aportes.map((l) => linha(l, new Map([[s.id, nomeNat(l)]]), new Map())).join('')}</details>` : ''}</section>`).join('')}
     ${D.leitor ? '' : `<a class="instalar" href="#diretoria-operacional/socios">${ic('equipe')}<span><b>Cadastrar sócio ou dar acesso</b><small>Fica na Diretoria Operacional.</small></span></a>`}</div>
@@ -369,10 +373,10 @@ function telaConta(c) {
 // ---------- Relatório, planilha e resumo em texto ----------
 function textoResumo(p) {
   const r = resumo(D.lanc, p), puro = (s) => s.replace(/<\/?b>/g, '*');
-  return `*ARATAN · Contabilidade*\n${perTxt(p)}\n\n*Saldo em caixa: ${reais(r.saldo)}*\n\n${leitura(r).map(puro).join('\n')}${recuperar(r) ? `\n${puro(recuperar(r))}` : ''}\n\n*Colocado por sócio, desde o começo*\n${porSocio(D.lanc, D.socios).filter((s) => s.total || s.bens).map((s) => `${s.nome}: ${[s.total && reais(s.total), s.bens && `${reais(s.bens)} em bens`].filter(Boolean).join(' e ')}`).join('\n')}`;
+  return `*ARATAN · Contabilidade*\n${perTxt(p)}\n\n*Saldo em caixa: ${reais(r.saldo)}*\n\n${leitura(r).map(puro).join('\n')}${recuperar(r) ? `\n${puro(recuperar(r))}` : ''}\n\n*Colocado por sócio investidor, desde o começo*\n${porSocio(D.lanc, D.socios).filter((s) => s.total || s.bens).map((s) => `${s.nome}: ${[s.total && reais(s.total), s.bens && `${reais(s.bens)} em bens`].filter(Boolean).join(' e ')}`).join('\n')}`;
 }
 function csv(p) {
-  const socio = new Map(D.socios.map((s) => [s.id, s.nome])), condo = new Map(D.condos.map((x) => [x.id, x.nome])), v = (l) => Number(l.valor).toFixed(2).replace('.', ',');
+  const socio = nomeSocio(), condo = new Map(D.condos.map((x) => [x.id, x.nome])), v = (l) => Number(l.valor).toFixed(2).replace('.', ',');
   const t = [['Data', 'Tipo', 'Descrição', 'Categoria', 'Projeto', 'Entrada', 'Saída', 'Aporte em bens', 'Sócio', 'Condomínio', 'Situação', 'Comprovante', 'Observação']];
   D.lanc.filter((l) => l.data.startsWith(p)).reverse().forEach((l) => t.push([dataBR(l.data), NAT[l.natureza].nome, l.descricao, l.categoria, l.projeto, !l.em_bens && NAT[l.natureza].sinal > 0 ? v(l) : '', NAT[l.natureza].sinal < 0 ? v(l) : '', l.em_bens ? v(l) : '', socio.get(l.socio_id) || '', condo.get(l.condominio_id) || '', l.pago ? 'Pago' : 'Previsto', l.comprovante.startsWith('https') ? l.comprovante : l.comprovante ? 'Guardado na plataforma' : '', l.observacao]));
   return '\ufeff' + t.map((x) => x.map(cel).join(';')).join('\r\n');
@@ -381,7 +385,7 @@ function baixarCsv(p) { const a = document.createElement('a'); a.href = URL.crea
 
 function relatorio(p) {   // mesmo papel timbrado dos outros relatórios
   document.getElementById('compr')?.remove();
-  const el = document.createElement('div'), tit = document.title, r = resumo(D.lanc, p), ms = porMes(D.lanc, p), socio = new Map(D.socios.map((s) => [s.id, s.nome])), ls = D.lanc.filter((l) => l.pago && l.data.startsWith(p)).reverse(); el.id = 'compr';
+  const el = document.createElement('div'), tit = document.title, r = resumo(D.lanc, p), ms = porMes(D.lanc, p), socio = nomeSocio(), ls = D.lanc.filter((l) => l.pago && l.data.startsWith(p)).reverse(); el.id = 'compr';
   const lin = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
   el.innerHTML = `<div class="cp-acoes"><button class="primary" type="button" data-imp>Imprimir ou salvar em PDF</button><button class="ghost" type="button" data-fecha>Fechar</button></div>
     <article class="cp"><div class="cp-faixa"><b>ARATAN</b><span>GERENCIAMENTO E SUPERVISÃO • CONTABILIDADE</span></div><div class="cp-corpo"><img class="ctLogo" src="../assets/logo-horizontal.png" alt="ARATAN Gerenciamento e Supervisão">
@@ -389,7 +393,7 @@ function relatorio(p) {   // mesmo papel timbrado dos outros relatórios
       <h3>Resumo</h3><table>${lin('Saldo em caixa', `<b>${reais(r.saldo)}</b> (${situacao(r.saldo)[0].toLowerCase()})`)}${lin('Entrou', reais(r.entrou))}${lin('Saiu', reais(r.saiu))}${lin('Investimento', reais(r.investimento))}${lin('Receitas', reais(r.receita))}${lin('Despesas', reais(r.despesa))}${lin(r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', reais(r.resultado))}</table>
       ${leitura(r).map((x) => `<p>${x}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}
       ${ms.length ? `<div class="cp-reg"><h3>Entradas e saídas por mês</h3>${legenda(ms.slice(-12))}<div class="ctSvg">${svgMeses(ms.slice(-12), 640)}</div></div>` : ''}
-      <h3>O que cada sócio colocou, desde o começo</h3><table>${porSocio(D.lanc, D.socios).map((s) => lin(esc(s.nome), `<b>${reais(s.total)}</b> em dinheiro${s.bens ? `, ${reais(s.bens)} em bens` : ''}${s.recebeu ? `, recebeu de volta ${reais(s.recebeu)}` : ''}${s.destinos.map((d) => `<br>${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.colocou)}${d.usado == null ? '' : ` (${reais(d.usado)} já usados)`}`).join('')}`)).join('')}</table>
+      <h3>O que cada sócio investidor colocou, desde o começo</h3><table>${porSocio(D.lanc, D.socios).map((s) => lin(esc(s.nome), `<b>${reais(s.total)}</b> em dinheiro${s.bens ? `, ${reais(s.bens)} em bens` : ''}${s.recebeu ? `, recebeu de volta ${reais(s.recebeu)}` : ''}${s.destinos.map((d) => `<br>${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.colocou)}${d.usado == null ? '' : ` (${reais(d.usado)} já usados)`}`).join('')}`)).join('')}</table>
       <h3>Lançamentos (${ls.length})</h3><table class="ctTab ctRel"><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Valor</th></tr>${ls.map((l) => `<tr><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}${l.socio_id ? ` (${esc(socio.get(l.socio_id))})` : ''}${l.projeto ? `<br><small>${esc(l.projeto)}</small>` : ''}</td><td>${nomeNat(l)}</td><td>${sinal(l)}</td></tr>`).join('')}</table>
       <p class="muted">Controle gerencial dos sócios. Não substitui a contabilidade oficial da empresa.</p><p class="cp-slogan">A excelência de ser bem cuidado, todos os dias.</p></div></article>`;
   document.body.append(el); document.body.classList.add('com-compr'); el.scrollTop = 0;
