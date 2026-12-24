@@ -340,6 +340,8 @@ body.modo-contab #dir{max-width:1120px}body.modo-contab .dock,body.modo-contab #
 .ctGrande{display:block;color:var(--navy);font-size:30px;font-weight:900;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}.ctEu .ctLin{flex-wrap:wrap;gap:2px 14px}.ctParte{margin:8px 0}
 .ctMais{display:inline-flex;align-items:center;min-height:44px;color:var(--navy);font-weight:700;text-decoration:none;margin-top:4px}.ctMais .ic{margin:0 0 0 6px;color:var(--gold)}
 .ctIt{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none}:is(h2,h3,summary)+.ctIt{border-top:0}.ctItT{flex:1;min-width:0}.ctItT b{display:block;color:var(--navy);line-height:1.25;overflow-wrap:anywhere}.ctItT small,.ctItV small,.ctPrev small{color:var(--grey);font-size:13px;line-height:1.3;display:block}.ctItV{text-align:right;flex:none}.ctItV b{display:block;color:var(--navy);white-space:nowrap;font-variant-numeric:tabular-nums}.ct .tag{letter-spacing:0;text-transform:none;font-size:12px}
+.ct{--verde:linear-gradient(90deg,#0A8F5B,#2FD08C)}.ct .l-barra{height:10px;background:#E1EFE8}.ct .l-barra i{background:var(--verde);border-radius:99px}.ct .ctBar i{border-radius:99px}
+.ct .tag.tPago,.ct .tag.tPend{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:3px 10px 3px 8px}.ct .tag.tPago{background:#DDF6E9;color:#086B43}.ct .tag.tPend{background:var(--red);color:#fff}.ct .tag .ic{margin:0;font-size:13px;width:13px;height:13px}.ctFalta .ctLin>*{color:var(--red)}
 .ctPrev{border-top:1px solid var(--line);padding:12px 0}.ctPrev a{display:block;color:var(--text);text-decoration:none;margin-bottom:8px}.ctPrev .ctLin b{color:var(--navy)}
 .ctRelB{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ctRelB>*{flex:1 1 130px;min-width:0;text-align:center}.ctRelB .primary{flex-basis:100%}
 .ctBusca{position:relative;display:block}.ctBusca .ic{position:absolute;left:16px;top:50%;transform:translateY(-50%);margin:0;color:var(--gold);font-size:18px}.ctBusca input{width:100%;height:54px;border:0;border-radius:18px;padding:0 16px 0 48px;font:inherit;background:#fff;box-shadow:var(--sombra)}
@@ -2306,7 +2308,7 @@ function profTela(el, lista){
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=1c2f22adab"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
+    try { painel = await import("./diretoria.js?v=23286c459c"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {
