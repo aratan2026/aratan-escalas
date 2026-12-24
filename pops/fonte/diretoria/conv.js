@@ -9,8 +9,9 @@ const SB_KEY = "__SB_KEY__";
 const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimento interno do condomínio", regulamento: "Regulamento Interno da ARATAN" };
 const CONV = { modo: "", login: null, codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
 
-async function convRpc(fn, args){
-  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+// "sair": o pedido termina mesmo se a tela fechar no meio.
+async function convRpc(fn, args, sair){
+  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args), keepalive: !!sair });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; e.status = r.status; throw e; }
   return j;

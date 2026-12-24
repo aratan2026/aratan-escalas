@@ -18,9 +18,12 @@ create function pg_temp.ler(k int) returns text language plpgsql as $$ declare a
   a := leitura_abrir(tkk); update leitura_pendentes set aberto_em = greatest(now() - interval '5 minutes', date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo') where colaborador_id=(select id from t where n=k);
   set local session_replication_role = replica; update leitura_versoes set conteudo = conteudo where false; set local session_replication_role = origin;
   c := leitura_ciente(tkk,(a->>'versao_id')::bigint,'ap'); if not (c->>'ok')::bool then return c::text; end if; return a->'conteudo'->>'code'; end $$;
-create function pg_temp.fazer(k int, certas int) returns jsonb language plpgsql as $$ declare a jsonb; tkk text := (select tk from t where n=k); r jsonb; begin
-  a := prova_abrir(tkk); select jsonb_agg(case when i <= certas then (e->>'certa')::int else ((e->>'certa')::int+1)%4 end order by i) into r from prova_provas p, jsonb_array_elements(p.questoes) with ordinality x(e,i) where p.id=(a->>'prova')::bigint;
-  return prova_corrigir(tkk,(a->>'prova')::bigint,r); end $$;
+create function pg_temp.fazer(k int, certas int) returns jsonb language plpgsql as $$ declare a jsonb; tkk text := (select tk from t where n=k); c int; begin
+  a := prova_abrir(tkk); a := prova_comecar(tkk,(a->>'prova')::bigint,(a->>'rodada')::int);
+  while a->>'fase' = 'pergunta' loop
+    select (questoes->atual->>'certa')::int into c from prova_provas where id=(a->>'prova')::bigint;
+    a := prova_responder(tkk,(a->>'prova')::bigint,(a->>'rodada')::int,(a->>'n')::int, case when (a->>'n')::int < certas then c else (c+1)%4 end, (a->>'n')::int+1);
+  end loop; return a; end $$;
 -- Tempo mínimo zerado: perto da meia-noite o truque de "abrir antes" não cabe no dia.
 create or replace function public.leitura_minimo(p jsonb) returns int language sql immutable as $$ select 0 $$;
 
@@ -29,15 +32,36 @@ select 'R1 quatro colegas, quatro POPs: ', string_agg(c,' '), count(distinct c)=
 select 'R2 outro condomínio é independente', pg_temp.ler(5)='P1';
 select 'B1 provinha pendente', prova_situacao(tk)->'pendente'->>'code'='P1' from t where n=1;
 set role anon;
-select 'B2 abre 5 perguntas com 4 opções, sem gabarito', jsonb_array_length(a->'questoes')=5 and jsonb_array_length(a->'questoes'->0->'opcoes')=4 and (a->'questoes'->0) - 'pergunta' - 'opcoes' = '{}' from t, prova_abrir(tk) a where n=1;
-\echo '--- esperado ERRO x6: anônimo não lê gabarito nem chama interna'
-select * from prova_perguntas; select * from prova_provas; select prova_placar(); select prova_painel(current_date,current_date); select prova_ciente(null); select prova_salvar_pergunta(null,'P1','a','b','[]','',true);
+select 'B2 abrir mostra só o aviso, sem perguntas', a->>'fase'='aviso' and a->>'total'='5' and not a ? 'questoes' and not a ? 'pergunta' from t, prova_abrir(tk) a where n=1;
+select 'B2b começar traz uma pergunta, sem gabarito', a->>'fase'='pergunta' and a->>'n'='0' and jsonb_array_length(a->'opcoes')=4 and a->'marcada'='null' and not a ? 'certa' and not a ? 'explicacao' from t, prova_comecar(tk,1,1) a where n=1;
+\echo '--- esperado ERRO x7: anônimo não lê gabarito nem chama interna'
+select * from prova_perguntas; select * from prova_provas; select prova_placar(); select prova_painel(current_date,current_date); select prova_ciente(null); select prova_sortear(null,null,'P1','{}'); select prova_salvar_pergunta(null,'P1','a','b','[]','',true);
 reset role;
-select 'B3 reabrir traz as mesmas', prova_abrir(tk)=prova_abrir(tk) from t where n=1;
-select 'B4 incompleta é recusada', prova_corrigir(tk,1,'[0,1]')->>'erro'='falta' and prova_corrigir(tk,1,'[0,1,2,3,null]')->>'erro'='falta' and prova_corrigir(tk,1,'[0,1,2,3,9]')->>'erro'='falta' and prova_corrigir(tk,1,null)->>'erro'='falta' from t where n=1;
-select 'B5 prova de outro', prova_corrigir(tk,1,'[0,0,0,0,0]')->>'erro'='nada' from t where n=2;
+select 'B5 prova de outro', prova_responder(tk,1,1,0,0,1)->>'erro'='nada' and prova_saiu(tk,1,1)->>'erro'='nada' and prova_comecar(tk,1,1)->>'erro'='prazo' from t where n=2;
+create temp table g as select questoes q, code from prova_provas where id=1;
+select 'B6 toque repetido não pula pergunta', prova_responder(tk,1,1,0,0,1)->>'n'='1' and prova_responder(tk,1,1,0,0,1)->>'n'='1' from t where n=1;
+select 'B6b não pula pergunta sem resposta', prova_responder(tk,1,1,1,null,4)->>'n'='1' and prova_responder(tk,1,1,1,null,5)->>'n'='1' and prova_responder(tk,1,1,9,9,9)->>'n'='1' from t where n=1;
+select 'B6c volta e mostra a marcada', a->>'n'='0' and a->>'marcada'='0' and not a ? 'certa' from t, prova_responder(tk,1,1,1,null,0) a where n=1;
+select 'B6d muda a resposta e segue', prova_responder(tk,1,1,0,3,1)->>'n'='1' from t where n=1;
+select 'B6e', respostas='[3,null,null,null,null]' and cardinality(vistas)=2 from prova_provas where id=1;
+select 'B7 1ª saída troca as perguntas', s->>'fase'='aviso' and s->>'saidas'='1' and s->>'rodada'='2' and s->>'code'='P1' from t, prova_saiu(tk,1,1) s where n=1;
+select 'B8 aviso repetido da mesma saída não conta', prova_saiu(tk,1,1)->>'rodada'='2' and prova_abrir(tk)->>'rodada'='2' and prova_responder(tk,1,1,1,0,2)->>'fase'='aviso' from t where n=1;
+select 'B9 as vistas não voltam', not exists (select 1 from prova_provas p, jsonb_array_elements(p.questoes) e where p.id=1 and (e->>'id')::bigint = any (p.vistas)) and cardinality(vistas)=2 from prova_provas where id=1;
+select 'B10 fechar e abrir no meio = 2ª saída: troca o POP', prova_comecar(tk,1,2)->>'n'='0' and (select a->>'fase'='ler' and a->>'code' not in ('P1','P2','P3','P4') and a->'conteudo'->>'code'=a->>'code' and a->>'saidas'='0' from prova_abrir(tk) a) from t where n=1;
+select 'B11 não começa sem ler', prova_comecar(tk,1,3)->>'fase'='ler' and prova_situacao(tk)->'pendente'->>'ler'='true' from t where n=1;
+create or replace function public.leitura_minimo(p jsonb) returns int language sql immutable as $$ select 60 $$;
+select 'B12 ciente cedo recusado', prova_leu(tk,1,3)->>'erro'='cedo' from t where n=1;
+create or replace function public.leitura_minimo(p jsonb) returns int language sql immutable as $$ select 0 $$;
+select 'B13 leu, libera a provinha do POP novo', s->>'fase'='aviso' and s->>'trocado'='true' from t, prova_leu(tk,1,3) s where n=1;
+select 'B14 perguntas são do POP novo', bool_and(q.code=p.code) and count(*)=5 from prova_provas p, jsonb_array_elements(p.questoes) e join prova_perguntas q on q.id=(e->>'id')::bigint where p.id=1;
+select 'B15 sem limite de tempo', prova_comecar(tk,1,3)->>'n'='0' from t where n=1;
+update prova_provas set comecou_em = now() - interval '2 hours' where id=1;
+select 'B16', prova_responder(tk,1,3,0,2,1)->>'n'='1' from t where n=1;
+select 'B17', respostas='[2,null,null,null,null]' from prova_provas where id=1;
+select 'B18 mais duas saídas trocam de novo o POP, sem repetir', prova_saiu(tk,1,3)->>'fase'='aviso' and prova_comecar(tk,1,4)->>'n'='0' and prova_saiu(tk,1,4)->>'fase'='ler' and prova_leu(tk,1,5)->>'fase'='aviso' from t where n=1;
+select 'B19', count(*)=4 and count(novo_code)=2 and count(distinct novo_code)=2 and count(lido_em)=2 from prova_saidas;
 select 'C1 4 certas = 40 pontos', r->'resultado'->>'pontos'='40' and r->>'pontos'='40' and r->'resultado'->'questoes'->0->>'marcada' is not null from pg_temp.fazer(1,4) r;
-select 'C2 segunda correção não muda a nota', prova_corrigir(tk,1,'[0,0,0,0,0]')->'resultado'->>'pontos'='40' from t where n=1;
+select 'C2 responder ou sair depois não muda a nota', prova_responder(tk,1,5,4,0,5)->'resultado'->>'pontos'='40' and prova_saiu(tk,1,5)->>'fase'='fim' and prova_corrigir(tk,1,'[0,0,0,0,0]')->>'erro'='versao' from t where n=1;
 select 'C3 feita não abre de novo', prova_abrir(tk)->>'erro'='nada' and prova_situacao(tk)->'hoje'->>'acertos'='4' from t where n=1;
 \echo '--- esperado ERRO x2: nota não muda'
 update prova_provas set pontos=999 where corrigida_em is not null; delete from prova_provas;
@@ -64,6 +88,7 @@ select prova_abrir(tk)->>'ok' from t where n<=2;
 select 'S1 mesmo POP, nenhuma pergunta igual', count(distinct e->>'id')=10 from prova_provas p, jsonb_array_elements(p.questoes) e where corrigida_em is null;
 set role authenticated;
 select 'P1 painel', jsonb_array_length(p->'perguntas')=150, jsonb_array_length(p->'ranking')=5, p->'perguntas'->0->>'mudou'='false' from prova_painel(current_date-400,current_date) p;
+select 'P1b painel mostra as saídas', max(jsonb_array_length(e->'saidas'))=4 from jsonb_array_elements(prova_painel(current_date-400,current_date)->'provas') e where jsonb_typeof(e->'saidas')='array';
 select 'P2 cria e edita', prova_salvar_pergunta(prova_salvar_pergunta(null,'P1','Nova?','a','["b","c","d"]','',true),'P1','Nova 2?','a','["b","c","e"]','',false)>150;
 \echo '--- esperado ERRO x3: repetida, iguais, vazia'
 select prova_salvar_pergunta(null,'P1','Q1','a','["b","c","d"]','',true); select prova_salvar_pergunta(null,'P1','W','a','["a","c","d"]','',true); select prova_salvar_pergunta(null,'P1','W','a','["","c","d"]','',true);

@@ -271,6 +271,7 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 
 /* Provinha e ranking */
 .pv-q{border:0;margin:0;padding:18px 0 4px;min-width:0;border-top:1px solid var(--line)}.pv-q legend{float:left;width:100%;font-weight:700;color:var(--navy);font-size:17px;line-height:1.35;padding:0;margin:0 0 10px}.pv-q legend small{display:block;color:var(--gold);font-size:13px}
+#pvForm{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#pvForm legend:focus{outline:0}#pvForm .ghost{margin-top:10px}body:has(#pvForm) :is(.dock,#btnDir){visibility:hidden;transition:none!important}
 .pv-o{clear:both;display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 14px;margin:8px 0;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;line-height:1.35;transition:border-color .15s,background .15s}
 .pv-o input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--navy)}.pv-o:has(input:checked){border-color:var(--navy);background:var(--goldl)}.pv-o:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
 .pv-o .ic{margin:0;flex:none}.pv-r .pv-o{cursor:default}.pv-o.certa{border-color:#2E9B57;background:#E7F5EC;color:#1E6B3A;font-weight:700}.pv-o.errada{border-color:var(--red);background:var(--redl);color:var(--red)}.pv-o small{display:block;font-weight:400}
