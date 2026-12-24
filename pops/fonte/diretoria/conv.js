@@ -92,7 +92,11 @@ function convPintarLogin(el){
   }
   el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do seu condomínio</div><div class="conv-s">Entre com o seu usuário e senha (os mesmos do ponto) para ver, junto do POP, os artigos da convenção e do regimento do seu condomínio e do Regulamento ARATAN. O POP aparece mesmo sem entrar.</div>
     ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
-    <form class="conv-f" id="convLogin"><input id="convUsu" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"><input id="convSen" type="password" placeholder="Senha" autocomplete="current-password"><button class="ghost" type="submit" id="convEntrar">Entrar</button></form></div>`;
+    ${bioBotao("ponto")}<form class="conv-f" id="convLogin"><input id="convUsu" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"><input id="convSen" type="password" placeholder="Senha" autocomplete="current-password"><button class="ghost" type="submit" id="convEntrar">Entrar</button></form></div>`;
+  bioLigarBotao(el, "ponto", r => {
+    localStorage.setItem("ara_ponto_usu", bioLocal("ponto").usuario); PONTO.token = r.token; localStorage.setItem("ara_ponto", r.token);
+    pontoAtualizar().catch(() => {}); return convIniciar();
+  });
   document.getElementById("convLogin").onsubmit = async ev => {
     ev.preventDefault();
     const u = document.getElementById("convUsu").value.trim(), s = document.getElementById("convSen").value;
