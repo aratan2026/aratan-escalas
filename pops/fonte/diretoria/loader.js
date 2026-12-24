@@ -1,9 +1,9 @@
-// Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria).
+// Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
-  const TITULOS = { inicio: "Início", pops: "Assistente de POPs", leitura: "POP do dia", ranking: "Ranking", profissionais: "Profissionais", ponto: "Ponto", dir: "Acesso Diretoria" };
+  const TITULOS = { inicio: "Início", pops: "Assistente de POPs", leitura: "POP do dia", ranking: "Ranking", profissionais: "Profissionais", ponto: "Ponto", dir: "Diretoria" };
   const COM_LOGIN = ["ponto", "leitura", "ranking", "profissionais"]; // usam o mesmo login e a mesma área
   let painel = null, atual = "";
   const abrirDir = async () => {
@@ -14,7 +14,9 @@
   };
   const rota = () => {
     const h = location.hash.slice(1), q = new URLSearchParams(location.search);
-    const tela = COM_LOGIN.includes(h) ? h : h === "diretoria" ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
+    const tela = COM_LOGIN.includes(h) ? h : /^diretoria(-|$)/.test(h) ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
+    document.body.classList.toggle("modo-contab", h.startsWith("diretoria-contabilidade"));
+    if (tela === "dir" && painel && painel.rota) painel.rota(location.hash);
     if (tela === atual) return;
     if (COM_LOGIN.includes(atual)) { pontoParar(); leituraParar(); }
     atual = tela;

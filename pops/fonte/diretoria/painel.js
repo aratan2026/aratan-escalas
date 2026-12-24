@@ -1,4 +1,5 @@
-// Acesso Diretoria no link do GitHub: login (e-mail e senha da diretoria no Supabase),
+// Acesso da diretoria no link do GitHub, em duas áreas: Operacional (só a diretoria) e Contabilidade (diretoria e sócios).
+// Login com e-mail e senha no Supabase,
 // código da equipe, localização dos condomínios e envio de convenções/regimentos.
 // bio*: funções de ../biometria.js, que já estão na página (entrada com a biometria).
 // Gera pops/diretoria.js com: npm run build (nesta pasta).
@@ -8,7 +9,7 @@ import { abaColaboradores, abaRegistros, abaAvisos, abaDesvios, abaRegras } from
 import { abaLeitura } from './leitura-admin.js';
 import { abaProvas } from './prova-admin.js';
 import { abaProfissionais } from './prof-admin.js';
-import { abaContabilidade } from './contab-admin.js';
+import { abrirContabilidade, contabRota } from './contab-admin.js';
 import { abaNotificacoes, confirmar, desligar } from './notificacoes.js';
 import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
 import { travaMontar, travar, travaDono } from './trava.js';
@@ -17,7 +18,6 @@ export { coordenadasDe };
 let sb, raiz, opts, aba = 'registros', novoCondo = null;
 const ABAS = {
   registros: [ic('relogio') + 'Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
-  contabilidade: [ic('grafico') + 'Contabilidade', 'O dinheiro da empresa: saldo, entradas e saídas, o que cada sócio investiu e em quê, lucro ou prejuízo. Só a diretoria lança e altera; o sócio com acesso próprio apenas vê.'],
   notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe: chegada, almoço, volta e fim do serviço.'],
   desvios: [ic('grafico') + 'Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
   colaboradores: [ic('equipe') + 'Colaboradores', 'Cadastre a equipe: nome, usuário, senha, condomínio e jornada de trabalho. O mesmo login serve para o ponto e para a leitura de POPs.'],
@@ -35,68 +35,81 @@ const dataBR = (iso) => new Date(iso).toLocaleDateString('pt-BR');
 const SEM_TABELAS = 'O banco ainda não tem as tabelas das convenções. Rode o arquivo supabase-pops.sql no Supabase (SQL Editor) uma vez.';
 
 
+// aberto = quem já confirmou que é a pessoa nesta visita: trocar de área não pede a senha de novo.
+const AREAS = {
+  operacional: { nome: 'Diretoria Operacional', icone: 'equipe', resumo: 'Colaboradores, ponto, POPs, condomínios e profissionais.', entrar: 'Entre com o e-mail e a senha da diretoria.' },
+  contabilidade: { nome: 'Diretoria Contabilidade', icone: 'grafico', resumo: 'Saldo, investimentos, lucro e prejuízo. Para sócios investidores e diretoria.', entrar: 'Entre com o seu e-mail e a sua senha. Quem é sócio usa o acesso que recebeu da diretoria.' },
+};
+let area = null, aberto = null;
+
 export function montar(el, o) {
   raiz = document.createElement('div'); el.replaceChildren(raiz); opts = o;
   sb = createClient(o.url, o.key, { auth: { persistSession: true, storageKey: 'aratan-pops-diretoria' } });
   travaMontar(sb, raiz, sair);
-  iniciar();
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !area && !bioUsando) aberto = null; });   // saiu do app na tela de escolha
+  rota(location.hash);
+}
+// Chamada a cada mudança de endereço (#diretoria, #diretoria-operacional, #diretoria-contabilidade/...).
+export function rota(h) {
+  const nova = Object.keys(AREAS).find((k) => h.startsWith(`#diretoria-${k}`)) || null;
+  if (nova && nova === area) { if (area === 'contabilidade') contabRota(); return; }
+  if (document.body.classList.contains('travado')) aberto = null;
+  area = nova; travaDono(null);
+  if (area) { raiz.innerHTML = '<div class="card">Carregando…</div>'; iniciar(); } else telaEscolha();
+}
+function telaEscolha() {
+  raiz.innerHTML = `<div class="topo dEsc"><h1>Acesso da diretoria</h1><p>Escolha a área que você quer abrir.</p></div>
+    <div class="opcoes">${Object.entries(AREAS).map(([k, a]) => `<a class="opcao larga" href="#diretoria-${k}"><span class="op-i">${ic(a.icone)}</span><span><b>${a.nome}</b><small>${a.resumo}</small></span>${ic('seta').replace('class="ic"', 'class="ic op-s"')}</a>`).join('')}</div>`;
 }
 
-async function sair() { await desligar(sb); await sb.auth.signOut(); telaLogin(); }
+async function sair() { aberto = null; await desligar(sb); await sb.auth.signOut(); telaLogin(); }
 
 async function iniciar(comSenha, entrou) {
-  const { data } = await sb.auth.getSession();
+  const minha = area, mudou = () => area !== minha;
+  const { data } = await sb.auth.getSession(); if (mudou()) return;
   if (!data.session) return telaLogin();
-  const { email, app_metadata: papel } = data.session.user;
-  if (papel?.papel === 'socio') return iniciarSocio(email);   // marca gravada só pelo servidor (socio-acesso)
+  const { email, app_metadata: marca } = data.session.user;
+  if (marca?.papel === 'socio') return iniciarSocio(email);   // marca gravada só pelo servidor (socio-acesso)
   // Abriu o app com o acesso já aberto: antes de mostrar qualquer coisa, confere quem é.
-  if (!comSenha && !entrou) return travar(email, (usouSenha) => iniciar(usouSenha, true));
-  const { data: adm, error } = await sb.rpc('is_admin');
-  if (error) {   // falha de conexão não encerra o acesso
-    raiz.innerHTML = '<section class="hero"><div class="alert amber" style="margin:0"><b>Não consegui abrir o painel</b>Verifique a internet e tente de novo.</div><div class="row"><button class="primary" id="dDeNovo" type="button">Tentar de novo</button></div></section>';
-    raiz.querySelector('#dDeNovo').onclick = () => iniciar(comSenha, true); travaDono(email); return;
-  }
-  if (adm !== true) { await sb.auth.signOut(); return telaLogin('Este acesso é só da diretoria. Entre com um e-mail cadastrado como diretoria.'); }
-  travaDono(email);
-  if (comSenha) return bioConvidar(raiz, 'diretoria', data.session.access_token, email, () => telaPainel(email));
-  telaPainel(email);
+  if (!comSenha && !entrou && aberto !== email) return travar(email, (usouSenha) => iniciar(usouSenha, true));
+  const { data: adm, error } = await sb.rpc('is_admin'); if (mudou()) return;
+  if (error) { travaDono(email); return semRede(() => iniciar(comSenha, true)); }   // falha de conexão não encerra o acesso
+  if (adm !== true) { await sb.auth.signOut(); return telaLogin('Este e-mail não tem acesso. Fale com a diretoria.'); }
+  aberto = email; travaDono(email);
+  const abrir = () => (area === 'contabilidade' ? abrirContabilidade(raiz, sb, { email, sair }) : telaPainel(email));
+  if (comSenha) return bioConvidar(raiz, 'diretoria', data.session.access_token, email, abrir);
+  abrir();
+}
+function semRede(deNovo) {
+  raiz.innerHTML = '<section class="hero"><div class="alert amber" style="margin:0"><b>Não consegui abrir</b>Verifique a internet e tente de novo.</div><div class="row"><button class="primary" id="dDeNovo" type="button">Tentar de novo</button></div></section>';
+  raiz.querySelector('#dDeNovo').onclick = deNovo;
 }
 
 // Sócio: login próprio, que só lê a contabilidade. Quem garante isso é o banco (fin_leitor); aqui só se monta a tela.
 async function iniciarSocio(email) {
-  travaDono(null);
-  const { data: leitor, error } = await sb.rpc('fin_leitor');
-  if (error) {
-    raiz.innerHTML = '<section class="hero"><div class="alert amber" style="margin:0"><b>Não consegui abrir a contabilidade</b>Verifique a internet e tente de novo.</div><div class="row"><button class="primary" id="dDeNovo" type="button">Tentar de novo</button></div></section>';
-    raiz.querySelector('#dDeNovo').onclick = () => iniciar(); return;
+  const minha = area; travaDono(null);
+  if (area === 'operacional') {
+    raiz.innerHTML = `<section class="hero"><div class="kicker">Diretoria Operacional</div><h1>Esta área é só da diretoria</h1><div class="rule"></div><p class="lead">Você entrou como <b>${esc(email)}</b>, um acesso de sócio investidor. O seu lugar é a Diretoria Contabilidade.</p><div class="row"><a class="primary btnlink" href="#diretoria-contabilidade">Ir para a Contabilidade</a><button class="ghost" id="dOutro" type="button">Entrar com outro e-mail</button></div></section>`;
+    raiz.querySelector('#dOutro').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); telaLogin(); }; return;
   }
+  const { data: leitor, error } = await sb.rpc('fin_leitor'); if (area !== minha) return;
+  if (error) return semRede(() => iniciar());
   if (leitor !== true) { await sb.auth.signOut({ scope: 'local' }); return telaLogin('Seu acesso foi desligado ou a senha mudou. Fale com a diretoria.'); }
-  raiz.innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Acesso do sócio</div><h1>Contabilidade</h1></div>
-    <div class="dir-user"><span>${esc(email)}</span><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
-    <p class="lead" style="margin-bottom:0">O dinheiro da empresa, sempre atualizado: saldo, entradas e saídas, o que cada sócio investiu e em quê.</p></section>
-    <div id="dConteudo"><div class="card">Carregando…</div></div>
-    <section class="card"><details><summary>Trocar minha senha</summary><form id="dNova" class="dir-form" style="margin-top:12px"><input type="email" autocomplete="username" value="${esc(email)}" hidden><label>Senha nova, com pelo menos 8 caracteres<input id="dNovaSenha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><button class="primary" type="submit">Salvar senha nova</button><div id="dNovaMsg" role="status"></div></form></details></section>`;
-  raiz.querySelector('#dSair').onclick = async () => { await sb.auth.signOut(); telaLogin(); };
-  raiz.querySelector('#dNova').onsubmit = async (e) => {
-    e.preventDefault(); const c = raiz.querySelector('#dNovaSenha'), m = raiz.querySelector('#dNovaMsg'), b = e.target.querySelector('button'); b.disabled = true;
-    const { error: er } = await sb.auth.updateUser({ password: c.value }); b.disabled = false; if (!er) c.value = '';
-    m.innerHTML = er ? `<div class="conv-erro">${er.code === 'same_password' ? 'A senha nova precisa ser diferente da atual.' : er.code === 'weak_password' ? 'Senha fraca. Use letras e números.' : 'Não consegui trocar a senha. Saia, entre de novo e tente outra vez.'}</div>` : '<div class="alert green"><b>Senha trocada</b>Use a nova na próxima vez que entrar.</div>';
-  };
-  await abaContabilidade(raiz.querySelector('#dConteudo'), sb, '', true);
+  abrirContabilidade(raiz, sb, { leitor: true, email, sair: async () => { await sb.auth.signOut(); telaLogin(); } });
 }
 
 function telaLogin(msg = '') {
-  travaDono(null);
-  raiz.innerHTML = `<section class="hero dir-login">
-    <div class="kicker">Gerência e Supervisão</div><h1>Acesso Diretoria</h1><div class="rule"></div>
-    <p class="lead">Entre com o e-mail e a senha da diretoria. Se você é sócio, use o acesso que a diretoria criou para você.</p>
+  travaDono(null); if (!area) return telaEscolha();
+  const a = AREAS[area];
+  raiz.innerHTML = `<section class="hero dir-login"><span class="op-i">${ic(a.icone)}</span>
+    <h1>${a.nome}</h1><div class="rule"></div>
+    <p class="lead">${a.entrar}</p>
     ${msg ? `<div class="alert red" style="margin:0 0 12px"><b>Não entrou</b>${esc(msg)}</div>` : ''}
     ${bioBotao('diretoria')}<form id="dLogin" class="dir-form">
       <label>E-mail<input id="dEmail" type="email" autocomplete="username" required></label>
       <label>Senha<input id="dSenha" type="password" autocomplete="current-password" required></label>
-      <div class="row"><button class="${bioLocal('diretoria') ? 'ghost' : 'primary'}" type="submit" id="dEntrar">Entrar</button><button class="ghost" type="button" id="dVoltar">Voltar ao início</button></div>
+      <div class="row"><button class="${bioLocal('diretoria') ? 'ghost' : 'primary'}" type="submit" id="dEntrar">Entrar</button><a class="ghost btnlink" href="#diretoria">Trocar de área</a></div>
     </form></section>`;
-  raiz.querySelector('#dVoltar').onclick = opts.voltar;
   bioLigarBotao(raiz, 'diretoria', async (r) => {
     const { error } = await sb.auth.verifyOtp({ token_hash: r.codigo, type: 'email' });
     if (error) throw new Error('Não consegui concluir a entrada. Tente de novo ou entre com a senha.');
@@ -112,8 +125,8 @@ function telaLogin(msg = '') {
 }
 
 async function telaPainel(email) {
-  raiz.innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Gerência e Supervisão</div><h1>Acesso Diretoria</h1></div>
-    <div class="dir-user"><span>${esc(email)}</span><button class="ghost" id="dBio" type="button" hidden></button><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
+  raiz.innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Gerência e Supervisão</div><h1>Diretoria Operacional</h1></div>
+    <div class="dir-user"><span>${esc(email)}</span><a class="ghost btnlink" href="#diretoria">Trocar de área</a><button class="ghost" id="dBio" type="button" hidden></button><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
     <p class="lead" style="margin-bottom:0">Escolha uma aba. Cada uma cuida de um assunto.</p></section>
     <div id="dSino"></div><div class="abas" role="tablist">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</div><p class="aba-exp" id="dExp"></p>
     <div id="dConteudo"></div>`;
@@ -153,7 +166,6 @@ async function carregar() {
   if (minha === 'regras') return abaRegras(alvo, sb);
   if (minha === 'leitura') return abaLeitura(alvo, sb, opts);
   if (minha === 'provas') return abaProvas(alvo, sb);
-  if (minha === 'contabilidade') return abaContabilidade(alvo, sb);
   if (minha === 'profissionais') return abaProfissionais(alvo, sb);
   const [c, d, k] = await Promise.all([
     sb.from('condominios').select('id, nome, endereco, ativo, latitude, longitude, raio_m').order('nome'),

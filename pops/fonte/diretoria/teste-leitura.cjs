@@ -37,7 +37,7 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
   spawnSync('psql', ['-q', '-h', PG, '-p', '5544', '-U', 'postgres', '-d', 'ponto', '-f', path.join(__dirname, 'supabase-leitura.sql'), '-f', path.join(__dirname, 'supabase-leitura.sql')]);
   await pg.goto(U + '#leitura'); await pg.reload(); await pg.waitForSelector('text=ainda não liberou'); chk('antes da aprovação não cobra leitura', true);
   // Diretoria aprova
-  await pg.goto(U + '#diretoria'); await pg.fill('#dEmail', 'd@x.com'); await pg.fill('#dSenha', 'x'); await pg.click('#dEntrar'); await pg.click('[data-aba=leitura]');
+  await pg.goto(U + '#diretoria-operacional'); await pg.fill('#dEmail', 'd@x.com'); await pg.fill('#dSenha', 'x'); await pg.click('#dEntrar'); await pg.click('[data-aba=leitura]');
   await pg.waitForSelector('.lLib'); chk('botão de liberar exige conferência', await pg.locator('.lLib').isDisabled()); await foto('l1-liberar');
   await pg.check('.lConf'); await pg.click('.lLib'); await pg.waitForSelector('text=0 de 2 leram'); chk('libera os 15 POPs', sql('select count(*) from leitura_versoes where vigente') === '15');
   // Colaborador
@@ -55,7 +55,7 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
   await pg.waitForTimeout(700); await pg.click('#lOk'); await pg.waitForSelector('text=Leitura de hoje concluída'); chk('grava o ciente', sql('select code, ciclo, nome from leitura_cientes') === 'POP-ARA-006|1|Roberto Silva'); await foto('l6-feito');
   await pg.click('#btnDir'); await pg.waitForTimeout(400); chk('início sem pendência', (await pg.locator('#opLeitura.l-pend').count()) === 0);
   // Diretoria consulta
-  await pg.goto(U + '#diretoria'); await pg.reload(); await pg.fill('#tSenha', 'x'); await pg.click('#tEntrar'); await pg.click('[data-aba=leitura]'); await pg.waitForSelector('text=1 de 2 leram'); chk('nome com HTML é escapado', /Ana <b>/.test(await txt('.lHoje'))); await foto('l7-diretoria');
+  await pg.goto(U + '#diretoria-operacional'); await pg.reload(); await pg.fill('#tSenha', 'x'); await pg.click('#tEntrar'); await pg.click('[data-aba=leitura]'); await pg.waitForSelector('text=1 de 2 leram'); chk('nome com HTML é escapado', /Ana <b>/.test(await txt('.lHoje'))); await foto('l7-diretoria');
   chk('não estoura a largura', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const [d] = await Promise.all([pg.waitForEvent('download'), pg.click('.lCsv')]); chk('planilha', /POP-ARA-006/.test(fs.readFileSync(await d.path(), 'utf8')));
   await pg.click('[data-compr]'); await pg.waitForSelector('#compr'); chk('comprovante íntegro e com o texto', !/não confere/.test(await txt('#compr')) && /Proteger a própria integridade/.test(await txt('#compr'))); await foto('l8-comprovante', false);

@@ -48,7 +48,7 @@ const CHAVE = require('crypto').createECDH('prime256v1').generateKeys('base64url
   ctx.setDefaultTimeout(8000); const pg = global.PG = await ctx.newPage(); const erros = []; pg.on('pageerror', (e) => erros.push(e.message));
   const foto = (n) => pg.screenshot({ path: `${OUT}/${n}.png`, fullPage: true }), U = 'http://localhost:8771/pops/';
   const entrar = async () => { await pg.fill('#dEmail', 'd@x.com'); await pg.fill('#dSenha', 'x'); await pg.click('#dEntrar'); };
-  await pg.goto(U + '#diretoria'); await entrar(); await pg.waitForSelector('#dSino button'); await foto('n1-painel');
+  await pg.goto(U + '#diretoria-operacional'); await entrar(); await pg.waitForSelector('#dSino button'); await foto('n1-painel');
   await pg.click('#dSino button'); await pg.waitForSelector('#nLigar'); await foto('n2-ativar');
   await pg.click('#nLigar'); await pg.waitForSelector('text=Aviso de teste enviado'); await foto('n3-ligado');
   chk('ativou e mandou o teste para este aparelho', sql('select ativo from push_aparelhos') === 't' && saida()[0].body.teste === 'https://push.teste/abc'); chk('largura', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -69,7 +69,7 @@ const CHAVE = require('crypto').createECDH('prime256v1').generateKeys('base64url
   const cdp = await ctx.newCDPSession(pg); let reg; cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => { reg = e.registrations[0]?.registrationId ?? reg; }); await cdp.send('ServiceWorker.enable'); await pg.waitForTimeout(500);
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: 'http://localhost:8771', registrationId: reg, data: JSON.stringify({ titulo: s[0].body.titulo, corpo: s[0].body.corpo, tag: 'ponto-1' }) }); await pg.waitForTimeout(800);
   const n = await pg.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((x) => [x.title, x.body, x.data.url, x.badge])); console.log(n);
-  chk('notificação aparece no aparelho', n.length === 1 && n[0][0] === 'Bruna Lima chegou ao condomínio' && n[0][2] === './#diretoria');
+  chk('notificação aparece no aparelho', n.length === 1 && n[0][0] === 'Bruna Lima chegou ao condomínio' && n[0][2] === './#diretoria-operacional');
 
   await pg.click('[data-aba=notificacoes]'); await pg.click('#nDesligar'); await pg.waitForSelector('#nLigar'); limpar(); bater('entrada'); chk('desligado: não envia', saida().length === 0);
   await pg.click('#nLigar'); await pg.waitForSelector('#nDesligar'); await pg.click('#dSair'); await pg.waitForSelector('#dLogin'); chk('sair da diretoria desliga este aparelho', sql('select ativo from push_aparelhos') === 'f');
