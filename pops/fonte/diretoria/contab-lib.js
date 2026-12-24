@@ -63,8 +63,10 @@ export function porSocio(todos, socios) {
       const tudo = somar(dinheiro.filter((l) => l.projeto === p)), gasto = somar(pagos.filter((l) => l.projeto === p && ['despesa', 'investimento'].includes(l.natureza)));
       return { projeto: p, colocou, usado: Math.round(Math.min(gasto, tudo) * colocou / tudo) };
     }).sort((a, b) => b.colocou - a.colocou);
-    return { ...s, total: soma, parte: total ? soma / total : 0, destinos, bens: somar(pagos.filter((l) => l.em_bens && l.socio_id === s.id)),
-      recebeu: somar(pagos.filter((l) => l.natureza === 'retirada' && l.socio_id === s.id)), previsto: somar(todos.filter((l) => !l.pago && l.natureza === 'aporte' && l.socio_id === s.id)),
+    const falta = todos.filter((l) => !l.pago && l.natureza === 'aporte' && l.socio_id === s.id);
+    const pendentes = [...new Set(falta.map((l) => l.projeto))].map((p) => ({ projeto: p, valor: somar(falta.filter((l) => l.projeto === p)) }));
+    return { ...s, pendentes, total: soma, parte: total ? soma / total : 0, destinos, bens: somar(pagos.filter((l) => l.em_bens && l.socio_id === s.id)),
+      recebeu: somar(pagos.filter((l) => l.natureza === 'retirada' && l.socio_id === s.id)), previsto: somar(falta),
       aportes: todos.filter((l) => l.socio_id === s.id).sort((a, b) => b.data.localeCompare(a.data)) };
   }).sort((a, b) => b.total - a.total || b.bens - a.bens);
 }
