@@ -6,12 +6,14 @@ import { lerPdf, dividirEmTrechos, pareceEscaneado, TIPOS_DOC } from './docs-lib
 import { abaColaboradores, abaRegistros, abaAvisos, abaDesvios, abaRegras } from './ponto-admin.js';
 import { abaLeitura } from './leitura-admin.js';
 import { abaProvas } from './prova-admin.js';
+import { abaNotificacoes, confirmar, desligar } from './notificacoes.js';
 import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
 export { coordenadasDe };
 
 let sb, raiz, opts, aba = 'registros', novoCondo = null;
 const ABAS = {
   registros: [ic('relogio') + 'Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
+  notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe: chegada, almoço, volta e fim do serviço.'],
   desvios: [ic('grafico') + 'Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
   colaboradores: [ic('equipe') + 'Colaboradores', 'Cadastre a equipe: nome, usuário, senha, condomínio e jornada de trabalho. O mesmo login serve para o ponto e para a leitura de POPs.'],
   avisos: [ic('alerta') + 'Avisos do ponto', 'Tentativas de registrar fora do posto e registros que merecem conferência, como sinais de GPS falso.'],
@@ -65,10 +67,11 @@ async function telaPainel(email) {
   raiz.innerHTML = `<section class="hero"><div class="dir-top"><div><div class="kicker">Gerência e Supervisão</div><h1>Acesso Diretoria</h1></div>
     <div class="dir-user"><span>${esc(email)}</span><button class="ghost" id="dSair" type="button">Sair</button></div></div><div class="rule"></div>
     <p class="lead" style="margin-bottom:0">Escolha uma aba. Cada uma cuida de um assunto.</p></section>
-    <div class="abas" role="tablist">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</div><p class="aba-exp" id="dExp"></p>
+    <div id="dSino"></div><div class="abas" role="tablist">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</div><p class="aba-exp" id="dExp"></p>
     <div id="dConteudo"></div>`;
   raiz.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; carregar(); }; });
-  raiz.querySelector('#dSair').onclick = async () => { await sb.auth.signOut(); telaLogin(); };
+  raiz.querySelector('#dSair').onclick = async () => { await desligar(sb); await sb.auth.signOut(); telaLogin(); };
+  confirmar(sb).then(convidar);
   // Com o login do colaborador ativo no banco (pops_minhas_regras), o código da equipe não é mais usado: some a aba.
   sb.rpc('pops_minhas_regras', { p_token: '' }).then(({ error }) => {
     if (error) return;
@@ -76,6 +79,13 @@ async function telaPainel(email) {
     if (aba === 'codigo') { aba = 'condominios'; carregar(); }
   });
   await carregar();
+}
+
+// Enquanto este aparelho não recebe os avisos, o painel lembra no alto da tela.
+function convidar(ligado) {
+  const el = raiz.querySelector('#dSino'); if (!el) return;
+  el.innerHTML = ligado || aba === 'notificacoes' ? '' : `<button class="instalar" type="button">${ic('sino')}<span><b>Ativar notificações do ponto</b><small>Saiba na hora quem chegou, foi almoçar, voltou e encerrou.</small></span></button>`;
+  if (el.firstChild) el.firstChild.onclick = () => { aba = 'notificacoes'; el.innerHTML = ''; carregar(); };
 }
 
 async function carregar() {
@@ -87,6 +97,7 @@ async function carregar() {
   raiz.querySelector('#dConteudo').replaceChildren(alvo);
   if (minha === 'registros') return abaRegistros(alvo, sb);
   if (minha === 'avisos') return abaAvisos(alvo, sb);
+  if (minha === 'notificacoes') return abaNotificacoes(alvo, sb, convidar);
   if (minha === 'desvios') return abaDesvios(alvo, sb);
   if (minha === 'regras') return abaRegras(alvo, sb);
   if (minha === 'leitura') return abaLeitura(alvo, sb, opts);

@@ -289,6 +289,7 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 /* Diretoria */
 .abas{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
 .abas button{display:flex;align-items:center;gap:10px;text-align:left;line-height:1.2;border:0;box-shadow:var(--sombra);padding:12px;min-height:56px}
+.nEx{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}.nEx li{background:#F4F6FA;border-radius:12px;padding:10px 14px}.nEx b,.nEx span{display:block}.nEx span{color:var(--grey);font-size:14px}#dSino .instalar{margin-top:14px}
 .abas .ic{margin:0;font-size:17px;color:var(--gold)}
 .cEd{border-radius:12px}
 
@@ -342,6 +343,7 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 <symbol id="i-menu" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="5" r="1" /> <circle cx="12" cy="19" r="1" /></symbol>
 <symbol id="i-trofeu" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /> <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /> <path d="M4 22h16" /> <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /> <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /> <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></symbol>
 <symbol id="i-errado" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
+<symbol id="i-sino" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol>
 </svg>
 <header><img class="hdr-logo" src="../assets/logo-horizontal-branco.png" width="1000" height="332" alt="ARATAN Gerenciamento e Supervisão"><div class="hdr-r"><div class="sub" id="subTela">Início</div><button class="hdr-btn" id="btnDir" type="button"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg>Login da Diretoria</button></div></header>
 <section id="inicio" class="tela">
@@ -1898,7 +1900,7 @@ function rankingTela(r, modo){
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=8004890272"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
+    try { painel = await import("./diretoria.js?v=5b779911e4"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {
