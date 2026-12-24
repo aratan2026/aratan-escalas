@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { lerPdf, dividirEmTrechos, pareceEscaneado, TIPOS_DOC } from './docs-lib.js';
 import { abaColaboradores, abaRegistros, abaAvisos, abaDesvios, abaRegras } from './ponto-admin.js';
 import { abaLeitura } from './leitura-admin.js';
+import { abaProvas } from './prova-admin.js';
 import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
 export { coordenadasDe };
 
@@ -16,6 +17,7 @@ const ABAS = {
   avisos: [ic('alerta') + 'Avisos do ponto', 'Tentativas de registrar fora do posto e registros que merecem conferência, como sinais de GPS falso.'],
   regras: [ic('ajustes') + 'Regras do horário', 'Defina a tolerância em minutos e o texto dos avisos que o colaborador lê quando bate ponto fora do horário.'],
   leitura: [ic('livro') + 'Leitura de POPs', 'Cada colaborador lê um POP por dia e dá o ciente. Veja quem leu, quem falta e abra os comprovantes.'],
+  provas: [ic('trofeu') + 'Provinhas e ranking', 'Os pontos de cada colaborador nas provinhas dos POPs, as notas por dia e as perguntas, que você pode editar.'],
   condominios: [ic('local') + 'Condomínios', 'Cadastre os condomínios e a localização. O ponto só é aceito dentro do raio definido aqui; quanto menor o raio, mais rígido.'],
   documentos: [ic('doc') + 'Convenções e regulamento', 'Envie a convenção e o regimento de cada condomínio. O PDF é lido uma vez e cada colaborador, ao entrar com o seu login, vê os artigos do condomínio em que está cadastrado.'],
   codigo: [ic('chave') + 'Código da equipe', 'O código que supervisores e gerentes digitam no Assistente de POPs para ver as regras do condomínio.'],
@@ -88,6 +90,7 @@ async function carregar() {
   if (minha === 'desvios') return abaDesvios(alvo, sb);
   if (minha === 'regras') return abaRegras(alvo, sb);
   if (minha === 'leitura') return abaLeitura(alvo, sb, opts);
+  if (minha === 'provas') return abaProvas(alvo, sb);
   const [c, d, k] = await Promise.all([
     sb.from('condominios').select('id, nome, endereco, ativo, latitude, longitude, raio_m').order('nome'),
     sb.from('documentos').select('*'),

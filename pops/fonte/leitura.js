@@ -1,4 +1,4 @@
-// POP do dia: leitura obrigatória diária, com o mesmo login do ponto.
+// POP do dia: leitura obrigatória diária, com o mesmo login do ponto. Depois do ciente vem a provinha (prova.js).
 // Quem escolhe o POP, conta o ciclo e grava o ciente é o servidor (diretoria/supabase-leitura.sql).
 let leituraTimer = 0;
 const leituraData = iso => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -40,7 +40,9 @@ async function leituraAbrir(){
     const s = await leituraRpc("leitura_situacao"); if (vez !== PONTO.vez) return;
     if (!s.ok) return pontoSessaoCaiu();
     if (!s.ativo) return leituraErro("A diretoria ainda não liberou os POPs para leitura.", leituraAbrir);
-    if (!s.pendente) return leituraFeita(s);
+    const pv = await provaSituacao(); if (vez !== PONTO.vez) return;
+    if (!s.pendente) return leituraFeita(s, pv);
+    if (pv && pv.pendente && !PONTO.pulou) return provaConvite(pv.pendente);
     const r = await leituraRpc("leitura_abrir"); if (vez !== PONTO.vez) return;
     if (r.erro === "sessao") return pontoSessaoCaiu();
     if (!r.ok) return leituraErro(r.mensagem, leituraAbrir);
@@ -85,12 +87,13 @@ function leituraTela(r, s){
   };
 }
 
-function leituraFeita(s){
+function leituraFeita(s, pv){
   const h = s.hoje, fim = s.lidos >= s.total;
   pontoEl().innerHTML = `<section class="hero" role="status">${pontoFeito}<h1 style="text-align:center">Leitura de hoje concluída</h1>
       <p class="lead" style="text-align:center"><b>${esc(h.code)}</b> · ${esc(h.titulo)}<br>Ciente em ${leituraData(h.ciente_em)} às <b>${pontoHora(h.ciente_em)}</b><br><span class="muted">Comprovante nº ${h.id} · ${esc(h.codigo.slice(0, 12))}</span></p>
-      ${leituraBarra(s.lidos, s.total)}<p class="muted" style="text-align:center">${fim ? `Você leu todos os ${s.total} POPs. O próximo dia começa um novo ciclo.` : `${s.lidos} de ${s.total} POPs lidos neste ciclo. Amanhã tem outro.`}</p>
-      <div class="row"><a class="ghost btnlink" href="#ponto">${ic("relogio")}Ir para o ponto</a><a class="ghost btnlink" href="#pops">${ic("pops")}Consultar os POPs</a></div></section>${leituraHist(s)}`;
+      ${provaCartao(pv)}${leituraBarra(s.lidos, s.total)}<p class="muted" style="text-align:center">${fim ? `Você leu todos os ${s.total} POPs. O próximo dia começa um novo ciclo.` : `${s.lidos} de ${s.total} POPs lidos neste ciclo. Amanhã tem outro.`}</p>
+      <div class="row"><a class="ghost btnlink" href="#ponto">${ic("relogio")}Ir para o ponto</a><a class="ghost btnlink" href="#pops">${ic("pops")}Consultar os POPs</a><a class="ghost btnlink" href="#ranking">${ic("trofeu")}Ver o ranking</a></div></section>${leituraHist(s)}`;
+  const ir = document.getElementById("pvIr"); if (ir) ir.onclick = provaAbrir;
   window.scrollTo(0, 0);
 }
 
@@ -99,8 +102,11 @@ async function leituraPendente(){ if (!PONTO.token) return false; try { const s 
 async function leituraInicio(){
   const el = document.getElementById("opLeitura"); el.classList.remove("l-pend");
   const t = el.querySelector("small"); t.textContent = "Leitura obrigatória: um procedimento por dia, com o seu ciente.";
-  if (await leituraPendente()) { el.classList.add("l-pend"); t.textContent = "Você ainda não leu o POP de hoje. Toque para ler e dar o ciente."; }
+  if (await leituraPendente()) { el.classList.add("l-pend"); t.textContent = "Você ainda não leu o POP de hoje. Toque para ler e dar o ciente."; return; }
+  const pv = await provaSituacao();
+  if (pv && pv.pendente) { el.classList.add("l-pend"); t.textContent = `Falta a provinha do ${pv.pendente.code}. Toque para responder e somar pontos.`; }
 }
 async function leituraAviso(el){
   if (el && await leituraPendente()) el.innerHTML = `<div class="alert amber" style="margin:0 0 14px"><b>Falta ler o POP de hoje</b>A leitura é obrigatória e leva poucos minutos.<div class="row"><a class="primary btnlink" href="#leitura">${ic("livro")}Ler agora</a></div></div>`;
+  else if (el) { const pv = await provaSituacao(); if (pv && pv.pendente) el.innerHTML = `<div class="alert info" style="margin:0 0 14px"><b>Falta a provinha do ${esc(pv.pendente.code)}</b>São 5 perguntas e valem até 50 pontos no ranking.<div class="row"><a class="primary btnlink" href="#leitura">${ic("lapis")}Fazer a provinha</a></div></div>`; }
 }

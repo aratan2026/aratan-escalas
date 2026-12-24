@@ -55,6 +55,7 @@ Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou
 - Frase do dia abaixo do "Olá, fulano": lista em `pops/fonte/frases.js`, uma por dia, diferente para cada colaborador (`numero`), sem repetir até passar por todas. Frase com autor só entra com a fonte conferida. Teste: `node pops/fonte/testar-frases.js`.
 - O colaborador troca a própria senha na tela do ponto (`ponto_trocar_senha`): pede a atual e encerra os outros aparelhos.
 - Sem internet, o ponto fica no aparelho (`pops/fonte/fila.js`, IndexedDB) e vai sozinho depois por `ponto_registrar_offline`; o service worker tenta mesmo com o app fechado (Android). O colaborador não vê aviso; a diretoria vê "celular sem internet". Precisa ter entrado uma vez com internet. Teste: `node teste-offline.cjs`.
+- Provinha e ranking (`#ranking`, `pops/fonte/prova.js`, `supabase-provinha.sql`): depois do ciente, o servidor sorteia 5 perguntas do POP lido, corrige uma vez (10 pontos por acerto) e soma sem zerar. Colegas do mesmo condomínio recebem POPs diferentes no dia. **As perguntas e o gabarito ficam só no banco: nunca coloque aqui, o repositório é público.** A diretoria edita na aba Provinhas e ranking. Testes: `teste-provinha.sql` e `node teste-provinha.cjs`.
 - Cargo (Colaborador, Supervisor ou Gerente) só identifica a pessoa; não muda acesso nem regra do ponto.
 - Testes: `sh teste-ponto.sh`; `sh teste-ponto.sh --so-criar && node teste-ponto.cjs`; `node teste-navegador.cjs` (em `pops/fonte/diretoria/`).
 

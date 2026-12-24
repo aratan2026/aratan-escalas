@@ -235,12 +235,12 @@ summary{min-height:28px}
 .dock{display:none}
 @media (max-width:759px){
   body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-  .dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--line);padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid var(--line);padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
   .dock{transition:visibility 0s .4s!important} /* volta com atraso: senão cobre o botão no meio do toque */
   #btn{flex-basis:100%} /* deixa o canto direito livre para o botão de voz */
   .jv-fab{width:56px;height:56px;padding:0!important;justify-content:center;border-radius:18px!important}.jv-fab span{display:none}
   .dock a{display:grid;justify-items:center;gap:3px;text-decoration:none;color:var(--grey);font-size:12px;font-weight:700;padding:2px 0;border-radius:14px}
-  .dock .ic{margin:0;width:56px;height:32px;padding:5px 0;border-radius:12px;transition:background .2s,color .2s}
+  .dock .ic{margin:0;width:48px;height:32px;padding:5px 0;border-radius:12px;transition:background .2s,color .2s}
   .dock [aria-current]{color:var(--navy)}.dock [aria-current] .ic{background:var(--navy);color:var(--gold)}
   body:has(textarea:focus,input:not([type=checkbox]):not([type=file]):focus) .dock{visibility:hidden;transition:none!important}
 }
@@ -267,6 +267,20 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 @keyframes traco{from{stroke-dashoffset:50}to{stroke-dashoffset:0}}
 .l-barra{height:10px}.l-barra i{border-radius:99px}
 #mic.ouvindo{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+/* Provinha e ranking */
+.pv-q{border:0;margin:0;padding:18px 0 4px;min-width:0;border-top:1px solid var(--line)}.pv-q legend{float:left;width:100%;font-weight:700;color:var(--navy);font-size:17px;line-height:1.35;padding:0;margin:0 0 10px}.pv-q legend small{display:block;color:var(--gold);font-size:13px}
+.pv-o{clear:both;display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 14px;margin:8px 0;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;line-height:1.35;transition:border-color .15s,background .15s}
+.pv-o input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--navy)}.pv-o:has(input:checked){border-color:var(--navy);background:var(--goldl)}.pv-o:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.pv-o .ic{margin:0;flex:none}.pv-r .pv-o{cursor:default}.pv-o.certa{border-color:#2E9B57;background:#E7F5EC;color:#1E6B3A;font-weight:700}.pv-o.errada{border-color:var(--red);background:var(--redl);color:var(--red)}.pv-o small{display:block;font-weight:400}
+.pv-nota{text-align:center}.pv-nota b{display:block;color:var(--navy);font-size:64px;font-weight:900;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pv-cta{background:var(--navy);color:#fff;border-radius:16px;padding:16px;margin:4px 0 16px}.pv-cta b{display:block;font-size:18px}.pv-cta .primary{display:block;width:100%;margin-top:12px;background:var(--gold);color:var(--navy);box-shadow:none}
+.pv-meus{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 0;padding:0;text-align:center}.pv-meus div{background:rgba(255,255,255,.08);border-radius:14px;padding:10px 4px}.pv-meus dt{font-size:13px;opacity:.8}.pv-meus dd{margin:0;font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.rk-abas{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--light);border-radius:14px;padding:4px;margin-bottom:8px}.rk-abas button{background:none;color:var(--grey);padding:8px;min-height:44px;border-radius:11px}.rk-abas [aria-pressed=true]{background:#fff;color:var(--navy);box-shadow:var(--sombra)}
+.rk{list-style:none;margin:0;padding:0}.rk li{display:grid;grid-template-columns:38px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.rk li:first-child{border-top:0}
+.rk i{font-style:normal;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--light);color:var(--grey);font-weight:900;font-variant-numeric:tabular-nums}.rk .p1 i{background:var(--navy);color:var(--gold)}.rk .p2 i,.rk .p3 i{background:var(--goldl);color:#6b4f1d}
+.rk b{color:var(--navy);display:block;line-height:1.25;overflow-wrap:anywhere}.rk small{color:var(--grey);font-size:13px}.rk strong{color:var(--navy);font-size:20px;font-weight:900;text-align:right;line-height:1.1;font-variant-numeric:tabular-nums}.rk strong small{display:block;font-weight:400}
+.rk .eu{background:var(--goldl);border-radius:14px;margin:0 -10px;padding:12px 10px;border-top-color:transparent}.rk .eu+li{border-top-color:transparent}
 
 /* Diretoria */
 .abas{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
@@ -322,6 +336,8 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol>
 <symbol id="i-busca" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="5" r="1" /> <circle cx="12" cy="19" r="1" /></symbol>
+<symbol id="i-trofeu" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /> <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /> <path d="M4 22h16" /> <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /> <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /> <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></symbol>
+<symbol id="i-errado" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
 </svg>
 <header><img class="hdr-logo" src="../assets/logo-horizontal-branco.png" width="1000" height="332" alt="ARATAN Gerenciamento e Supervisão"><div class="hdr-r"><div class="sub" id="subTela">Início</div><button class="hdr-btn" id="btnDir" type="button"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg>Login da Diretoria</button></div></header>
 <section id="inicio" class="tela">
@@ -330,6 +346,7 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
     <a class="opcao larga" href="#pops"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-pops"/></svg></span><span><b>Assistente de POPs</b><small>Descreva uma ocorrência e veja o procedimento certo. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
     <a class="opcao" href="#leitura" id="opLeitura"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg></span><span><b>POP do dia</b><small>Leitura obrigatória: um procedimento por dia, com o seu ciente.</small></span></a>
     <a class="opcao" href="#ponto"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg></span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída no posto, com a sua localização.</small></span></a>
+    <a class="opcao larga" href="#ranking"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg></span><span><b>Ranking da equipe</b><small>Os pontos das provinhas dos POPs, no geral e no seu condomínio.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
   </div>
   <div id="instalarInicio"></div>
 </section>
@@ -367,7 +384,7 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
     </details>
   </section>
 </main>
-<nav class="dock" aria-label="Telas do aplicativo"><a href="#" data-tela="inicio"><svg class="ic" aria-hidden="true"><use href="#i-casa"/></svg><span>Início</span></a><a href="#pops" data-tela="pops"><svg class="ic" aria-hidden="true"><use href="#i-pops"/></svg><span>POPs</span></a><a href="#leitura" data-tela="leitura"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg><span>POP do dia</span></a><a href="#ponto" data-tela="ponto"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg><span>Ponto</span></a></nav>
+<nav class="dock" aria-label="Telas do aplicativo"><a href="#" data-tela="inicio"><svg class="ic" aria-hidden="true"><use href="#i-casa"/></svg><span>Início</span></a><a href="#pops" data-tela="pops"><svg class="ic" aria-hidden="true"><use href="#i-pops"/></svg><span>POPs</span></a><a href="#leitura" data-tela="leitura"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg><span>POP do dia</span></a><a href="#ranking" data-tela="ranking"><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg><span>Ranking</span></a><a href="#ponto" data-tela="ponto"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg><span>Ponto</span></a></nav>
 <footer><i>A excelência de ser bem cuidado, todos os dias.</i>POPs em Minuta 0.1, sujeitos à aprovação da Direção (RIC-ARA-001, Art. 571). Este assistente orienta; não substitui o julgamento do profissional nem o acionamento de emergência.</footer>
 
 <script>
@@ -1206,6 +1223,7 @@ function pontoSessaoCaiu(){ PONTO.token = ""; localStorage.removeItem("ara_ponto
 
 async function pontoAbrir(){
   if (PONTO.destino === "leitura") return leituraAbrir();
+  if (PONTO.destino === "ranking") return rankingAbrir();
   pontoParar();
   if (!PONTO.token) return pontoLogin();
   pontoEl().innerHTML = `<section class="hero">Carregando seu ponto…</section>`;
@@ -1281,8 +1299,8 @@ setInterval(pontoVerFila, 60000);
 if (PONTO.token && location.hash !== "#ponto") pontoAtualizar().catch(() => {}); else pontoVerFila();
 
 function pontoLogin(msg){
-  const ler = PONTO.destino === "leitura"; leituraParar();
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
+  const ler = PONTO.destino !== "ponto", rk = PONTO.destino === "ranking"; leituraParar();
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${rk ? "Ranking" : ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${rk ? "Entre para ver o ranking" : ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
     ${msg ? `<div class="alert amber" style="margin:0 0 12px">${esc(msg)}</div>` : ""}
     <form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
@@ -1487,7 +1505,7 @@ async function pontoEnviar(tipo, leituras, ciente, local){
     document.getElementById("pFim").onclick = pontoAbrir; leituraAviso(document.getElementById("pLeitura"));
   } catch (e) { if (vez === PONTO.vez) pontoErro(e.message, () => pontoEnviar(tipo, leituras, ciente, local)); }
 }
-// POP do dia: leitura obrigatória diária, com o mesmo login do ponto.
+// POP do dia: leitura obrigatória diária, com o mesmo login do ponto. Depois do ciente vem a provinha (prova.js).
 // Quem escolhe o POP, conta o ciclo e grava o ciente é o servidor (diretoria/supabase-leitura.sql).
 let leituraTimer = 0;
 const leituraData = iso => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -1529,7 +1547,9 @@ async function leituraAbrir(){
     const s = await leituraRpc("leitura_situacao"); if (vez !== PONTO.vez) return;
     if (!s.ok) return pontoSessaoCaiu();
     if (!s.ativo) return leituraErro("A diretoria ainda não liberou os POPs para leitura.", leituraAbrir);
-    if (!s.pendente) return leituraFeita(s);
+    const pv = await provaSituacao(); if (vez !== PONTO.vez) return;
+    if (!s.pendente) return leituraFeita(s, pv);
+    if (pv && pv.pendente && !PONTO.pulou) return provaConvite(pv.pendente);
     const r = await leituraRpc("leitura_abrir"); if (vez !== PONTO.vez) return;
     if (r.erro === "sessao") return pontoSessaoCaiu();
     if (!r.ok) return leituraErro(r.mensagem, leituraAbrir);
@@ -1574,12 +1594,13 @@ function leituraTela(r, s){
   };
 }
 
-function leituraFeita(s){
+function leituraFeita(s, pv){
   const h = s.hoje, fim = s.lidos >= s.total;
   pontoEl().innerHTML = `<section class="hero" role="status">${pontoFeito}<h1 style="text-align:center">Leitura de hoje concluída</h1>
       <p class="lead" style="text-align:center"><b>${esc(h.code)}</b> · ${esc(h.titulo)}<br>Ciente em ${leituraData(h.ciente_em)} às <b>${pontoHora(h.ciente_em)}</b><br><span class="muted">Comprovante nº ${h.id} · ${esc(h.codigo.slice(0, 12))}</span></p>
-      ${leituraBarra(s.lidos, s.total)}<p class="muted" style="text-align:center">${fim ? `Você leu todos os ${s.total} POPs. O próximo dia começa um novo ciclo.` : `${s.lidos} de ${s.total} POPs lidos neste ciclo. Amanhã tem outro.`}</p>
-      <div class="row"><a class="ghost btnlink" href="#ponto">${ic("relogio")}Ir para o ponto</a><a class="ghost btnlink" href="#pops">${ic("pops")}Consultar os POPs</a></div></section>${leituraHist(s)}`;
+      ${provaCartao(pv)}${leituraBarra(s.lidos, s.total)}<p class="muted" style="text-align:center">${fim ? `Você leu todos os ${s.total} POPs. O próximo dia começa um novo ciclo.` : `${s.lidos} de ${s.total} POPs lidos neste ciclo. Amanhã tem outro.`}</p>
+      <div class="row"><a class="ghost btnlink" href="#ponto">${ic("relogio")}Ir para o ponto</a><a class="ghost btnlink" href="#pops">${ic("pops")}Consultar os POPs</a><a class="ghost btnlink" href="#ranking">${ic("trofeu")}Ver o ranking</a></div></section>${leituraHist(s)}`;
+  const ir = document.getElementById("pvIr"); if (ir) ir.onclick = provaAbrir;
   window.scrollTo(0, 0);
 }
 
@@ -1588,10 +1609,112 @@ async function leituraPendente(){ if (!PONTO.token) return false; try { const s 
 async function leituraInicio(){
   const el = document.getElementById("opLeitura"); el.classList.remove("l-pend");
   const t = el.querySelector("small"); t.textContent = "Leitura obrigatória: um procedimento por dia, com o seu ciente.";
-  if (await leituraPendente()) { el.classList.add("l-pend"); t.textContent = "Você ainda não leu o POP de hoje. Toque para ler e dar o ciente."; }
+  if (await leituraPendente()) { el.classList.add("l-pend"); t.textContent = "Você ainda não leu o POP de hoje. Toque para ler e dar o ciente."; return; }
+  const pv = await provaSituacao();
+  if (pv && pv.pendente) { el.classList.add("l-pend"); t.textContent = `Falta a provinha do ${pv.pendente.code}. Toque para responder e somar pontos.`; }
 }
 async function leituraAviso(el){
   if (el && await leituraPendente()) el.innerHTML = `<div class="alert amber" style="margin:0 0 14px"><b>Falta ler o POP de hoje</b>A leitura é obrigatória e leva poucos minutos.<div class="row"><a class="primary btnlink" href="#leitura">${ic("livro")}Ler agora</a></div></div>`;
+  else if (el) { const pv = await provaSituacao(); if (pv && pv.pendente) el.innerHTML = `<div class="alert info" style="margin:0 0 14px"><b>Falta a provinha do ${esc(pv.pendente.code)}</b>São 5 perguntas e valem até 50 pontos no ranking.<div class="row"><a class="primary btnlink" href="#leitura">${ic("lapis")}Fazer a provinha</a></div></div>`; }
+}
+// Provinha do POP do dia e ranking. Quem sorteia, guarda o gabarito, corrige e soma é o servidor (diretoria/supabase-provinha.sql).
+// O app só recebe as respostas certas depois da correção.
+
+// Situação da provinha, ou null se não der para saber (sem internet ou banco ainda sem a provinha): a leitura segue normal.
+async function provaSituacao(){ if (!PONTO.token) return null; try { const s = await convRpc("prova_situacao", { p_token: PONTO.token }); return s.ok ? s : null; } catch (e) { return null; } }
+async function provaRpc(fn, args){
+  try { return await convRpc(fn, Object.assign({ p_token: PONTO.token }, args)); }
+  catch (e) {
+    if (e.codigo === "PGRST202") throw new Error("Esta parte ainda está sendo ativada pela diretoria. Tente mais tarde.");
+    if (e instanceof TypeError) throw new Error("Sem internet. Verifique a conexão e tente de novo.");
+    throw e;
+  }
+}
+const provaAte = iso => `${leituraData(iso) === leituraData(Date.now()) ? "hoje" : "amanhã"}, às ${pontoHora(iso)}`;
+
+// Trecho da tela "Leitura de hoje concluída" (leituraFeita liga o botão).
+function provaCartao(pv){
+  if (!pv) return "";
+  if (pv.pendente) return `<div class="pv-cta"><b>Agora, a provinha</b>5 perguntas sobre o que você acabou de ler. Cada acerto vale 10 pontos no ranking. Disponível até ${provaAte(pv.pendente.ate)}.<button class="primary" id="pvIr" type="button">Fazer a provinha</button></div>`;
+  if (pv.hoje) return `<p class="lead" style="text-align:center">Provinha feita: <b>${pv.hoje.acertos} de ${pv.hoje.total}</b> certas, <b>${pv.hoje.pontos} pontos</b>.<br>Seu total: <b>${pv.pontos} pontos</b>, ${pv.geral}º no geral.</p>`;
+  return "";
+}
+
+// Virou o dia (turno da noite) com a provinha em aberto: oferece antes da leitura nova.
+function provaConvite(p){
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">${esc(p.code)}</div><h1>Falta a provinha do último POP</h1><p class="lead">${esc(p.titulo)}. Você pode responder até ${provaAte(p.ate)}. Se der o ciente em outro POP antes, esta provinha fecha.</p>
+    <div class="row"><button class="primary" id="pvIr" type="button">Fazer a provinha</button><button class="ghost" id="pvPula" type="button">Ler o POP de hoje</button></div></section>`;
+  document.getElementById("pvIr").onclick = provaAbrir;
+  document.getElementById("pvPula").onclick = () => { PONTO.pulou = true; leituraAbrir(); };
+}
+
+async function provaAbrir(){
+  leituraParar(); pontoParar(); const vez = PONTO.vez;
+  pontoEl().innerHTML = `<section class="hero">Preparando a provinha…</section>`;
+  try {
+    const r = await provaRpc("prova_abrir"); if (vez !== PONTO.vez) return;
+    if (r.erro === "sessao") return pontoSessaoCaiu();
+    if (!r.ok) return leituraErro(r.mensagem, leituraAbrir);
+    provaTela(r);
+  } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, provaAbrir); }
+}
+
+function provaTela(r){
+  const n = r.questoes.length, chave = "ara_prova_" + r.prova; let marc = [];
+  try { marc = JSON.parse(sessionStorage.getItem(chave)) || []; } catch (e) {}
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">Provinha · ${esc(r.code)}</div><h1>${esc(r.titulo)}</h1>
+      <p class="lead">Marque uma resposta em cada pergunta. No fim, toque em corrigir. Você só pode corrigir uma vez.</p>
+      <form id="pvForm">${r.questoes.map((q, i) => `<fieldset class="pv-q"><legend><small>Pergunta ${i + 1} de ${n}</small>${esc(q.pergunta)}</legend>${q.opcoes.map((o, j) => `<label class="pv-o"><input type="radio" name="q${i}" value="${j}"${marc[i] === j ? " checked" : ""}><span>${esc(o)}</span></label>`).join("")}</fieldset>`).join("")}
+      <p class="muted" id="pvFalta" role="status"></p><button class="primary p-grande" id="pvOk" type="submit">Corrigir minha provinha</button><div id="pvErro" role="alert"></div></form></section>`;
+  window.scrollTo(0, 0);
+  const f = document.getElementById("pvForm"), ok = document.getElementById("pvOk");
+  const ler = () => r.questoes.map((_, i) => { const m = f.querySelector(`[name=q${i}]:checked`); return m ? +m.value : null; });
+  const pinta = () => { const falta = ler().filter(x => x === null).length; ok.disabled = falta > 0; document.getElementById("pvFalta").textContent = falta ? `Falta${falta > 1 ? "m" : ""} ${falta} pergunta${falta > 1 ? "s" : ""}.` : "Tudo respondido. Confira antes de corrigir."; };
+  f.onchange = () => { sessionStorage.setItem(chave, JSON.stringify(ler())); pinta(); }; pinta();
+  f.onsubmit = async ev => {
+    ev.preventDefault(); const vez = PONTO.vez, resp = ler(); if (resp.includes(null)) return;
+    ok.disabled = true; ok.textContent = "Corrigindo…"; document.getElementById("pvErro").innerHTML = "";
+    f.querySelectorAll("input").forEach(x => { x.disabled = true; });
+    const volta = t => { f.querySelectorAll("input").forEach(x => { x.disabled = false; }); ok.disabled = false; ok.textContent = "Corrigir minha provinha"; document.getElementById("pvErro").innerHTML = `<div class="conv-erro">${esc(t)}</div>`; };
+    try {
+      const c = await provaRpc("prova_corrigir", { p_prova: r.prova, p_respostas: resp }); if (vez !== PONTO.vez) return;
+      if (c.erro === "sessao") return pontoSessaoCaiu();
+      if (c.erro === "falta") return volta(c.mensagem);
+      if (!c.ok) return leituraErro(c.mensagem, leituraAbrir);
+      sessionStorage.removeItem(chave); provaResultado(c);
+    } catch (e) { if (vez === PONTO.vez) volta(e.message + " Suas respostas continuam marcadas."); }
+  };
+}
+
+function provaResultado(c){
+  const r = c.resultado, p = r.acertos / r.total;
+  pontoEl().innerHTML = `<section class="hero"><div role="status"><div class="pv-nota"><div class="kicker">Provinha corrigida · ${esc(r.code)}</div><b>${r.pontos}</b>pontos</div>
+      <p class="lead" style="text-align:center;margin-top:10px">Você acertou <b>${r.acertos} de ${r.total}</b>. ${p === 1 ? "Gabaritou!" : p >= .6 ? "Bom trabalho." : "Releia o POP para fixar os pontos que faltaram."}<br>Seu total agora: <b>${c.pontos} pontos</b>.</p></div>
+      <div class="row"><a class="primary btnlink" href="#ranking">${ic("trofeu")}Ver o ranking</a><a class="ghost btnlink" href="#ponto">${ic("relogio")}Ir para o ponto</a></div></section>
+    <section class="card pv-r"><div class="kicker">Confira as respostas</div>${r.questoes.map((q, i) => `<div class="pv-q"${i ? "" : ' style="border-top:0"'}><h3 style="margin-top:0">${i + 1}. ${esc(q.pergunta)}</h3>${q.opcoes.map((o, j) => j === q.certa ? `<div class="pv-o certa">${ic("ok")}<span>${esc(o)}<small>${q.marcada === j ? "Você acertou" : "Resposta certa"}</small></span></div>` : j === q.marcada ? `<div class="pv-o errada">${ic("errado")}<span>${esc(o)}<small>Sua resposta</small></span></div>` : "").join("")}${q.explicacao ? `<p class="muted">${esc(q.explicacao)}</p>` : ""}</div>`).join("")}</section>`;
+  window.scrollTo(0, 0);
+}
+
+// ---------- Ranking ----------
+async function rankingAbrir(){
+  leituraParar(); pontoParar(); const vez = PONTO.vez;
+  if (!PONTO.token) return pontoLogin();
+  pontoEl().innerHTML = `<section class="hero">Carregando o ranking…</section>`;
+  try {
+    const r = await provaRpc("prova_ranking"); if (vez !== PONTO.vez) return;
+    if (!r.ok) return pontoSessaoCaiu();
+    rankingTela(r, localStorage.getItem("ara_rk") === "local" ? "local" : "geral");
+  } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, rankingAbrir); }
+}
+function rankingTela(r, modo){
+  const eu = r.lista.find(x => x.eu), l = r.lista.filter(x => modo === "geral" || x.local != null).sort((a, b) => a[modo] - b[modo] || a.nome.localeCompare(b.nome));
+  pontoEl().innerHTML = `<section class="topo" style="margin-bottom:16px"><div class="kicker" style="color:rgba(255,255,255,.8);font-weight:400;padding-top:8px">Ranking dos POPs</div><h1>${eu.provas ? `${esc(eu.nome.split(" ")[0])}, você está em ${eu.geral}º` : "Faça sua primeira provinha"}</h1>
+      <dl class="pv-meus"><div><dt>Seus pontos</dt><dd>${eu.pontos}</dd></div><div><dt>No geral</dt><dd>${eu.geral}º</dd></div><div><dt>No condomínio</dt><dd>${eu.local}º</dd></div></dl></section>
+    <section class="card"><div class="rk-abas"><button type="button" data-rk="geral" aria-pressed="${modo === "geral"}">Geral</button><button type="button" data-rk="local" aria-pressed="${modo === "local"}">Meu condomínio</button></div>
+      <p class="muted">${modo === "geral" ? "Todos os condomínios" : esc(r.condominio)} · ${l.length} ${l.length === 1 ? "pessoa" : "pessoas"}</p>
+      <ol class="rk">${l.map(x => `<li class="${x.eu ? "eu" : ""}${x.provas && x[modo] <= 3 ? ` p${x[modo]}` : ""}"><i>${x[modo]}</i><span><b>${esc(x.nome)}${x.eu ? " (você)" : ""}</b><small>${modo === "geral" ? esc(x.condominio) + " · " : ""}${x.provas ? `${x.provas} ${x.provas === 1 ? "provinha" : "provinhas"}, ${x.aproveitamento}% de acerto` : "ainda sem provinha"}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join("")}</ol></section>
+    <section class="card"><details><summary>Como funciona a pontuação</summary><p class="muted">Depois de ler o POP do dia e dar o ciente, você responde 5 perguntas. Cada acerto vale 10 pontos, até 50 por dia. Os pontos se somam todos os dias, sem zerar. Se houver empate, fica na frente quem tem a maior porcentagem de acerto.</p></details></section>`;
+  pontoEl().querySelectorAll("[data-rk]").forEach(b => { b.onclick = () => { localStorage.setItem("ara_rk", b.dataset.rk); rankingTela(r, b.dataset.rk); pontoEl().querySelector(`[data-rk=${b.dataset.rk}]`).focus(); }; });
 }
 
 // Convite para instalar o app no celular, logo que a pessoa abre o link.
@@ -1649,31 +1772,31 @@ async function leituraAviso(el){
   }, ios ? 600 : 3500); // no Android, dá tempo de o navegador oferecer a instalação automática
 })();
 
-// Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ponto (#ponto) e diretoria (#diretoria).
+// Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), ponto (#ponto) e diretoria (#diretoria).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
-  const TITULOS = { inicio: "Início", pops: "Assistente de POPs", leitura: "POP do dia", ponto: "Ponto", dir: "Acesso Diretoria" };
+  const TITULOS = { inicio: "Início", pops: "Assistente de POPs", leitura: "POP do dia", ranking: "Ranking", ponto: "Ponto", dir: "Acesso Diretoria" };
   let painel = null, atual = "";
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=86f50e5b61"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
+    try { painel = await import("./diretoria.js?v=b7b99a1bcb"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {
     const h = location.hash.slice(1), q = new URLSearchParams(location.search);
-    const tela = h === "ponto" ? "ponto" : h === "leitura" ? "leitura" : h === "diretoria" ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
+    const tela = h === "ponto" ? "ponto" : h === "leitura" || h === "ranking" ? h : h === "diretoria" ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
     if (tela === atual) return;
-    if (atual === "ponto" || atual === "leitura") { pontoParar(); leituraParar(); }
+    if (atual === "ponto" || atual === "leitura" || atual === "ranking") { pontoParar(); leituraParar(); }
     atual = tela;
-    document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + (tela === "leitura" ? "ponto" : tela));
-    PONTO.destino = tela === "leitura" ? "leitura" : "ponto"; // as duas telas usam o mesmo login e a mesma área
+    document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + (tela === "leitura" || tela === "ranking" ? "ponto" : tela));
+    PONTO.destino = tela === "leitura" || tela === "ranking" ? tela : "ponto"; PONTO.pulou = false; // as três telas usam o mesmo login e a mesma área
     sub.textContent = TITULOS[tela]; btn.innerHTML = tela === "inicio" ? ic("cadeado") + "Login da Diretoria" : ic("voltar") + "Início";
     document.querySelectorAll(".dock a").forEach(a => a.dataset.tela === tela ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     window.scrollTo(0, 0); relogioTique();
-    if (tela === "pops") convIniciar(); else if (tela === "ponto" || tela === "leitura") pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
+    if (tela === "pops") convIniciar(); else if (tela === "ponto" || tela === "leitura" || tela === "ranking") pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
   };
   btn.onclick = () => { location.hash = atual === "inicio" ? "diretoria" : ""; if (atual !== "inicio" && !location.hash) rota(); };
   window.addEventListener("hashchange", rota);
