@@ -1,6 +1,6 @@
 /* Service worker do assistente de POPs: funciona offline e busca a versão nova quando há internet */
 importScripts('ponto-fila.js');
-var CACHE = 'aratan-pops-v24';
+var CACHE = 'aratan-pops-v25';
 var ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'ponto-fila.js', '../assets/icon-192.png', '../assets/icon-512.png', '../assets/logo-horizontal-branco.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));

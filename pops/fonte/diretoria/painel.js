@@ -8,6 +8,7 @@ import { abaColaboradores, abaRegistros, abaAvisos, abaDesvios, abaRegras } from
 import { abaLeitura } from './leitura-admin.js';
 import { abaProvas } from './prova-admin.js';
 import { abaProfissionais } from './prof-admin.js';
+import { abaContabilidade } from './contab-admin.js';
 import { abaNotificacoes, confirmar, desligar } from './notificacoes.js';
 import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
 import { travaMontar, travar, travaDono } from './trava.js';
@@ -16,6 +17,7 @@ export { coordenadasDe };
 let sb, raiz, opts, aba = 'registros', novoCondo = null;
 const ABAS = {
   registros: [ic('relogio') + 'Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
+  contabilidade: [ic('grafico') + 'Contabilidade', 'O dinheiro da empresa: saldo, entradas e saídas, o que cada sócio investiu e em quê, lucro ou prejuízo. Só a diretoria vê.'],
   notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe: chegada, almoço, volta e fim do serviço.'],
   desvios: [ic('grafico') + 'Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
   colaboradores: [ic('equipe') + 'Colaboradores', 'Cadastre a equipe: nome, usuário, senha, condomínio e jornada de trabalho. O mesmo login serve para o ponto e para a leitura de POPs.'],
@@ -127,6 +129,7 @@ async function carregar() {
   if (minha === 'regras') return abaRegras(alvo, sb);
   if (minha === 'leitura') return abaLeitura(alvo, sb, opts);
   if (minha === 'provas') return abaProvas(alvo, sb);
+  if (minha === 'contabilidade') return abaContabilidade(alvo, sb);
   if (minha === 'profissionais') return abaProfissionais(alvo, sb);
   const [c, d, k] = await Promise.all([
     sb.from('condominios').select('id, nome, endereco, ativo, latitude, longitude, raio_m').order('nome'),

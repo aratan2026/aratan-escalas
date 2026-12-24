@@ -1,0 +1,77 @@
+// Contas da aba Contabilidade, sem tela: dá para testar com "node teste-contabilidade-contas.mjs".
+// Tudo é somado em centavos, para não sobrar diferença de arredondamento.
+export const NAT = {
+  receita: { nome: 'Receita', curto: 'Receitas', cor: '#2E9B57', sinal: 1, dica: 'Dinheiro que a empresa ganhou trabalhando: mensalidade de condomínio, serviço, curso. É a única entrada que gera lucro.' },
+  aporte: { nome: 'Aporte de sócio', curto: 'Aportes de sócios', cor: '#35609C', sinal: 1, dica: 'Dinheiro que um sócio colocou na empresa. Aumenta o caixa, mas não é lucro.' },
+  investimento: { nome: 'Investimento', curto: 'Investimentos', cor: '#C2963F', sinal: -1, dica: 'Gasto para montar ou fazer a empresa crescer: implantação, uniformes, equipamentos, sistema. Sai do caixa, mas não conta como prejuízo da operação.' },
+  despesa: { nome: 'Despesa', curto: 'Despesas', cor: '#C2372E', sinal: -1, dica: 'Custo para a empresa funcionar no dia a dia: salários, impostos, combustível da rotina, contador. Diminui o lucro.' },
+  retirada: { nome: 'Pagamento a sócio', curto: 'Pagamentos a sócios', cor: '#6F7B88', sinal: -1, dica: 'Lucro distribuído ou aporte devolvido ao sócio. Sai do caixa, mas não é prejuízo. Pró-labore é despesa, não entra aqui.' },
+};
+export const cent = (v) => Math.round(Number(v) * 100);
+export const reais = (c) => (c < 0 ? '−' : '') + 'R$\u00a0' + (Math.abs(c) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function lerValor(t) {
+  let s = String(t).replace(/R\$|\s/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return /^\d+(\.\d{1,2})?$/.test(s) && Number(s) > 0 && Number(s) < 1e10 ? Number(s) : null;
+}
+export const noCaixa = (l) => l.pago && !l.em_bens;
+const somar = (ls) => ls.reduce((s, l) => s + cent(l.valor), 0);
+
+// periodo: '' (tudo), '2026' ou '2026-12'
+export function resumo(todos, periodo = '') {
+  const caixa = todos.filter(noCaixa), noP = caixa.filter((l) => l.data.startsWith(periodo));
+  const t = Object.fromEntries(Object.keys(NAT).map((n) => [n, somar(noP.filter((l) => l.natureza === n))]));
+  const ate = periodo ? caixa.filter((l) => l.data.slice(0, periodo.length) <= periodo) : caixa;
+  const vida = (n) => somar(caixa.filter((l) => l.natureza === n));
+  const resultado = t.receita - t.despesa, lucroVida = vida('receita') - vida('despesa');
+  return { ...t, entrou: t.receita + t.aporte, saiu: t.despesa + t.investimento + t.retirada, resultado,
+    saldo: ate.reduce((s, l) => s + NAT[l.natureza].sinal * cent(l.valor), 0),
+    aRecuperar: Math.max(0, vida('investimento') - lucroVida), investidoVida: vida('investimento'), lucroVida,
+    bens: somar(todos.filter((l) => l.pago && l.em_bens && l.data.startsWith(periodo))) };
+}
+
+const mesSeguinte = (m) => { const [a, b] = m.split('-').map(Number); return b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, '0')}`; };
+export function porMes(todos, periodo = '') {
+  const caixa = todos.filter(noCaixa); if (!caixa.length) return [];
+  const ms = caixa.map((l) => l.data.slice(0, 7)).sort(), r = []; let saldo = 0;
+  for (let m = ms[0]; m <= ms[ms.length - 1]; m = mesSeguinte(m)) {
+    const x = { mes: m }; Object.keys(NAT).forEach((n) => { x[n] = somar(caixa.filter((l) => l.natureza === n && l.data.startsWith(m))); });
+    x.entrou = x.receita + x.aporte; x.saiu = x.despesa + x.investimento + x.retirada; saldo += x.entrou - x.saiu; x.saldo = saldo; x.resultado = x.receita - x.despesa; r.push(x);
+  }
+  return r.filter((x) => x.mes.startsWith(periodo));
+}
+
+export function porCategoria(todos, periodo = '') {
+  const g = new Map();
+  todos.filter((l) => noCaixa(l) && l.data.startsWith(periodo) && ['despesa', 'investimento'].includes(l.natureza)).forEach((l) => {
+    const c = l.categoria || 'Sem categoria', k = `${l.natureza}|${c}`, x = g.get(k) || { natureza: l.natureza, categoria: c, total: 0 }; x.total += cent(l.valor); g.set(k, x); });
+  return [...g.values()].sort((a, b) => b.total - a.total);
+}
+
+export function porCondominio(todos, periodo, condos) {
+  return condos.map((c) => { const ls = todos.filter((l) => noCaixa(l) && l.condominio_id === c.id && l.data.startsWith(periodo)), n = (k) => somar(ls.filter((l) => l.natureza === k));
+    return { nome: c.nome, qtd: ls.length, receita: n('receita'), despesa: n('despesa'), investimento: n('investimento'), resultado: n('receita') - n('despesa') }; }).filter((x) => x.qtd);
+}
+
+// Quanto cada sócio colocou e em que foi usado. Num projeto com vários sócios, o gasto é dividido na proporção do que cada um colocou.
+export function porSocio(todos, socios) {
+  const pagos = todos.filter((l) => l.pago), dinheiro = pagos.filter((l) => l.natureza === 'aporte' && !l.em_bens), total = somar(dinheiro);
+  return socios.map((s) => {
+    const meus = dinheiro.filter((l) => l.socio_id === s.id), soma = somar(meus);
+    const destinos = [...new Set(meus.map((l) => l.projeto))].map((p) => {
+      const colocou = somar(meus.filter((l) => l.projeto === p)); if (!p) return { projeto: '', colocou, usado: null };
+      const tudo = somar(dinheiro.filter((l) => l.projeto === p)), gasto = somar(pagos.filter((l) => l.projeto === p && ['despesa', 'investimento'].includes(l.natureza)));
+      return { projeto: p, colocou, usado: Math.round(Math.min(gasto, tudo) * colocou / tudo) };
+    }).sort((a, b) => b.colocou - a.colocou);
+    return { ...s, total: soma, parte: total ? soma / total : 0, destinos, bens: somar(pagos.filter((l) => l.em_bens && l.socio_id === s.id)),
+      recebeu: somar(pagos.filter((l) => l.natureza === 'retirada' && l.socio_id === s.id)), previsto: somar(todos.filter((l) => !l.pago && l.natureza === 'aporte' && l.socio_id === s.id)),
+      aportes: todos.filter((l) => l.socio_id === s.id).sort((a, b) => b.data.localeCompare(a.data)) };
+  }).sort((a, b) => b.total - a.total || b.bens - a.bens);
+}
+
+// Escala do gráfico: de 3 a 6 linhas, em números redondos.
+export function escala(min, max) {
+  const bruto = Math.max(1, (max - min) / 4), p = 10 ** Math.floor(Math.log10(bruto)), passo = [1, 2, 5, 10].map((x) => x * p).find((x) => x >= bruto), r = [];
+  for (let v = Math.floor(min / passo) * passo; v <= Math.ceil(max / passo) * passo; v += passo) r.push(v);
+  return r;
+}

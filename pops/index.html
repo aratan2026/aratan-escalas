@@ -311,6 +311,25 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 .abas .ic{margin:0;font-size:17px;color:var(--gold)}
 .cEd{border-radius:12px}
 
+/* Contabilidade */
+#dir .ctAbas button{font-size:13px;letter-spacing:-.01em}.ctAbas{background:#fff;margin-top:14px;box-shadow:var(--sombra)}.ctAbas [aria-pressed=true]{background:var(--navy);color:#fff}
+#dir .ctSaldo{background:var(--navy);color:#fff}.ctSaldo strong{display:inline-block;font-size:38px;font-weight:900;line-height:1.1;letter-spacing:-.02em;margin:6px 12px 4px 0;font-variant-numeric:tabular-nums}.ctSaldo .tag{background:rgba(255,255,255,.16);letter-spacing:0;text-transform:none;font-size:13px;vertical-align:8px}.ctSaldo .tag.tBom{background:#1E6B3A}.ctSaldo .tag.tRuim{background:var(--red)}.ctSaldo p{margin:8px 0 0;opacity:.9}
+.ctTopo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}.ctPer{font:inherit;font-size:14px;min-height:44px;border:0;border-radius:12px;padding:8px 10px;background:rgba(255,255,255,.12);color:#fff}.ctPer option{color:var(--text);background:#fff}
+.ctNum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}#dir .ctNum .card{padding:14px;margin:0}.ctNum span,.ctNum small{display:block;color:var(--grey);font-size:13px;line-height:1.3}.ctNum span{color:var(--navy);font-weight:700;font-size:14px}.ctNum b{display:block;color:var(--navy);font-size:19px;font-weight:900;letter-spacing:-.02em;margin:2px 0;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:700px){.ctNum{grid-template-columns:1fr 1fr}}
+#dir .card>p{margin:6px 0}.ctCor{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px;flex:none}.ctTraco{background:var(--navy);height:3px;width:16px;border-radius:2px;vertical-align:4px}
+.ctLeg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;align-items:center;margin:4px 0 8px}.ctLeg>.ctCor{margin-right:-8px}
+.ctSvg svg{display:block;max-width:100%;height:auto}.ctSvg text{font:12px Lato,sans-serif;fill:#5B6775}.ctAlvo{cursor:pointer;outline-offset:-3px}
+.ctDet{background:#F4F6FA;border-radius:14px;padding:12px 14px;margin-top:10px}.ctDet dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:6px 0}.ctDet dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.ctRola{overflow-x:auto}.ctTab{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}.ctTab th,.ctTab td{padding:8px 6px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.ctTab th:first-child{text-align:left}
+.ctBar{list-style:none;margin:0;padding:0}.ctBar li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:12px 0}.ctBar i{grid-column:1/-1;height:12px;border-radius:0 4px 4px 0}.ctBar b,.ctLin>b{font-variant-numeric:tabular-nums}
+.ctLin{display:flex;justify-content:space-between;gap:14px;align-items:baseline}.ctLin>b:last-child{white-space:nowrap;color:var(--navy)}.ctLin>:first-child{min-width:0;overflow-wrap:anywhere}#dir .ctLin h3{font-size:18px}.ctTot{font-size:20px;font-weight:900}
+.ctMes{color:var(--navy);margin:18px 0 0;font-size:15px}.ctItem>summary{list-style:none;min-height:44px}.ctItem>summary::-webkit-details-marker{display:none}.ctItem .muted{font-weight:400}.ctDes{margin-top:8px}.ctDes .l-barra{margin:6px 0 2px}
+.ctNat{border:0;margin:0;padding:0;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.ctNat legend{font-weight:700;color:var(--navy);font-size:14px;padding:0;margin-bottom:6px}.ctNat label{display:flex;align-items:center;gap:0;min-height:48px;padding:8px 10px;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;line-height:1.2}.ctNat input{position:absolute;opacity:0;pointer-events:none}.ctNat label:has(:checked){border-color:var(--navy);background:var(--goldl);box-shadow:inset 0 0 0 1px var(--navy)}.ctNat label:has(:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.ctDica{margin:0}.dir-form span.muted{font-weight:400}.ctForm{max-width:520px}
+#compr .ctLogo{width:210px;height:auto;display:block;margin-bottom:14px}#compr .ctRel{font-size:12px}#compr .ctRel th,#compr .ctRel td{text-align:left;white-space:normal;width:auto;vertical-align:top}#compr .ctRel tr>:last-child{text-align:right;white-space:nowrap}
+@media print{.ctCor,.cp-faixa{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
 /* Entrada com a biometria */
 [hidden]{display:none!important}
 .bio{max-width:420px;margin:14px 0}.bio>.muted{text-align:center;margin:8px 0 0}.bio .ic,.bio-convite .primary .ic{color:var(--gold)}
@@ -2245,7 +2264,7 @@ function profTela(el, lista){
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=dc495e9f4a"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
+    try { painel = await import("./diretoria.js?v=c4a2dece6c"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {
