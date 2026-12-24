@@ -271,6 +271,7 @@ svg.p-ok{display:block;width:96px;height:96px;margin:8px auto 14px;fill:none;str
 
 /* Provinha e ranking */
 .pv-q{border:0;margin:0;padding:18px 0 4px;min-width:0;border-top:1px solid var(--line)}.pv-q legend{float:left;width:100%;font-weight:700;color:var(--navy);font-size:17px;line-height:1.35;padding:0;margin:0 0 10px}.pv-q legend small{display:block;color:var(--gold);font-size:13px}
+#pvForm{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#pvForm legend:focus{outline:0}#pvForm .ghost{margin-top:10px}body:has(#pvForm) :is(.dock,#btnDir){visibility:hidden;transition:none!important}
 .pv-o{clear:both;display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 14px;margin:8px 0;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;line-height:1.35;transition:border-color .15s,background .15s}
 .pv-o input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--navy)}.pv-o:has(input:checked){border-color:var(--navy);background:var(--goldl)}.pv-o:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
 .pv-o .ic{margin:0;flex:none}.pv-r .pv-o{cursor:default}.pv-o.certa{border-color:#2E9B57;background:#E7F5EC;color:#1E6B3A;font-weight:700}.pv-o.errada{border-color:var(--red);background:var(--redl);color:var(--red)}.pv-o small{display:block;font-weight:400}
@@ -778,8 +779,9 @@ const SB_KEY = "sb_publishable_LRITD9Dmv2Uh8mAWPxtNcQ_dlPdnhJI";
 const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimento interno do condomínio", regulamento: "Regulamento Interno da ARATAN" };
 const CONV = { modo: "", login: null, codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
 
-async function convRpc(fn, args){
-  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+// "sair": o pedido termina mesmo se a tela fechar no meio.
+async function convRpc(fn, args, sair){
+  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args), keepalive: !!sair });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; e.status = r.status; throw e; }
   return j;
@@ -1610,15 +1612,16 @@ async function leituraAbrir(){
 const leituraHist = s => `<section class="card"><details><summary>POPs que já li (${s.historico.length})</summary>${s.historico.length ? s.historico.map(h => `<div class="p-dia"><b>${esc(h.code)}</b> · ${esc(h.titulo)}<div class="muted">Ciente em ${leituraData(h.ciente_em)} às ${pontoHora(h.ciente_em)} · ciclo ${h.ciclo}</div></div>`).join("") : `<p class="muted">Seus cientes vão aparecer aqui.</p>`}</details></section>`;
 const leituraBarra = (n, t) => `<div class="l-barra" role="img" aria-label="${n} de ${t} POPs lidos"><i style="width:${Math.min(100, Math.round(n / t * 100))}%"></i></div>`;
 
-function leituraTela(r, s){
-  const p = r.conteudo;
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">POP do dia · ${r.posicao} de ${r.total}${r.ciclo > 1 ? ` · ciclo ${r.ciclo}` : ""}</div>${leituraBarra(r.posicao - 1, r.total)}
-      <p class="lead">${esc(s.nome.split(" ")[0])}, leia até o fim e dê o ciente. A leitura é obrigatória, um POP por dia.</p>
+// "troca" vem da provinha: envia o ciente do POP novo de quem saiu dela duas vezes, e devolve a próxima fase.
+function leituraTela(r, s, troca){
+  const p = r.conteudo, rotulo = troca ? "Dar ciente e ir para a provinha" : "Dar ciente";
+  pontoEl().innerHTML = `<section class="hero">${troca ? `<div class="kicker">POP novo para a provinha</div><div class="alert amber" role="alert"><b>Você saiu da provinha de novo</b>Por isso o POP foi trocado. Leia este até o fim, dê o ciente e faça a provinha nova.</div>` : `<div class="kicker">POP do dia · ${r.posicao} de ${r.total}${r.ciclo > 1 ? ` · ciclo ${r.ciclo}` : ""}</div>${leituraBarra(r.posicao - 1, r.total)}
+      <p class="lead">${esc(s.nome.split(" ")[0])}, leia até o fim e dê o ciente. A leitura é obrigatória, um POP por dia.</p>`}
       <div class="code">${esc(p.code)}</div><h1>${esc(p.title)}</h1><div class="rule"></div><p class="muted">Versão ${r.versao}, liberada pela diretoria em ${leituraData(r.liberado_em)}.</p>
       ${popCompleto(p)}<div id="lFim"></div></section>
     <section class="card l-ciente"><label class="l-check"><input type="checkbox" id="lLi" disabled> <span>Li o ${esc(p.code)} até o fim, fui orientado sobre este procedimento e sei que devo segui-lo.</span></label>
-      <button class="primary p-grande" id="lOk" type="button" disabled>Dar ciente</button><p class="muted" id="lMsg" role="status"></p>
-      <p class="muted">Ficam registrados seu nome, o texto lido, a data, a hora e o celular usado, para a ARATAN comprovar a orientação. Não entendeu alguma parte? Fale com a Gerência e Supervisão antes de dar o ciente.</p></section>${leituraHist(s)}`;
+      <button class="primary p-grande" id="lOk" type="button" disabled>${rotulo}</button><p class="muted" id="lMsg" role="status"></p>
+      <p class="muted">Ficam registrados seu nome, o texto lido, a data, a hora e o celular usado, para a ARATAN comprovar a orientação. Não entendeu alguma parte? Fale com a Gerência e Supervisão antes de dar o ciente.</p></section>${troca ? "" : leituraHist(s)}`;
   window.scrollTo(0, 0);
   const li = document.getElementById("lLi"), ok = document.getElementById("lOk"), msg = document.getElementById("lMsg"), fimEl = document.getElementById("lFim");
   let ate = Date.now() + r.minimo * 1000, chegou = false;
@@ -1632,13 +1635,13 @@ function leituraTela(r, s){
   li.onchange = pinta; leituraParar(); leituraTimer = setInterval(pinta, 500); pinta();
   ok.onclick = async () => {
     leituraParar(); const vez = PONTO.vez; ok.disabled = li.disabled = true; ok.textContent = "Registrando…";
-    const volta = t => { ok.textContent = "Dar ciente"; leituraTimer = setInterval(pinta, 500); pinta(); msg.textContent = ""; let e = document.getElementById("lErro"); if (!e) { e = document.createElement("div"); e.id = "lErro"; e.className = "conv-erro"; e.setAttribute("role", "alert"); msg.after(e); } e.textContent = t; };
+    const volta = t => { ok.textContent = rotulo; leituraTimer = setInterval(pinta, 500); pinta(); msg.textContent = ""; let e = document.getElementById("lErro"); if (!e) { e = document.createElement("div"); e.id = "lErro"; e.className = "conv-erro"; e.setAttribute("role", "alert"); msg.after(e); } e.textContent = t; };
     try {
-      const c = await leituraRpc("leitura_ciente", { p_versao: r.versao_id, p_aparelho: pontoAparelho() }); if (vez !== PONTO.vez) return;
+      const c = await (troca ? troca() : leituraRpc("leitura_ciente", { p_versao: r.versao_id, p_aparelho: pontoAparelho() })); if (vez !== PONTO.vez) return;
       if (c.erro === "sessao") return pontoSessaoCaiu();
       if (c.erro === "cedo") { ate = Date.now() + c.faltam * 1000; return volta(c.mensagem); }
       if (!c.ok) return leituraErro(c.mensagem, leituraAbrir);
-      leituraAbrir();
+      if (troca) provaMostrar(c); else leituraAbrir();
     } catch (e) { if (vez === PONTO.vez) volta(e.message); }
   };
 }
@@ -1684,7 +1687,8 @@ const provaAte = iso => `${leituraData(iso) === leituraData(Date.now()) ? "hoje"
 // Trecho da tela "Leitura de hoje concluída" (leituraFeita liga o botão).
 function provaCartao(pv){
   if (!pv) return "";
-  if (pv.pendente) return `<div class="pv-cta"><b>Agora, a provinha</b>5 perguntas sobre o que você acabou de ler. Cada acerto vale 10 pontos no ranking. Disponível até ${provaAte(pv.pendente.ate)}.<button class="primary" id="pvIr" type="button">Fazer a provinha</button></div>`;
+  if (pv.pendente && pv.pendente.ler) return `<div class="pv-cta"><b>O POP da provinha foi trocado</b>Você saiu duas vezes no meio. Leia o ${esc(pv.pendente.code)} e faça a provinha dele até ${provaAte(pv.pendente.ate)}.<button class="primary" id="pvIr" type="button">Ler o POP novo</button></div>`;
+  if (pv.pendente) return `<div class="pv-cta"><b>Agora, a provinha</b>5 perguntas sobre ${pv.pendente.trocado ? `o ${esc(pv.pendente.code)}` : "o que você acabou de ler"}. Cada acerto vale 10 pontos no ranking. Disponível até ${provaAte(pv.pendente.ate)}.<button class="primary" id="pvIr" type="button">Fazer a provinha</button></div>`;
   if (pv.hoje) return `<p class="lead" style="text-align:center">Provinha feita: <b>${pv.hoje.acertos} de ${pv.hoje.total}</b> certas, <b>${pv.hoje.pontos} pontos</b>.<br>Seu total: <b>${pv.pontos} pontos</b>, ${pv.geral}º no geral.</p>`;
   return "";
 }
@@ -1692,7 +1696,7 @@ function provaCartao(pv){
 // Virou o dia (turno da noite) com a provinha em aberto: oferece antes da leitura nova.
 function provaConvite(p){
   pontoEl().innerHTML = `<section class="hero"><div class="kicker">${esc(p.code)}</div><h1>Falta a provinha do último POP</h1><p class="lead">${esc(p.titulo)}. Você pode responder até ${provaAte(p.ate)}. Se der o ciente em outro POP antes, esta provinha fecha.</p>
-    <div class="row"><button class="primary" id="pvIr" type="button">Fazer a provinha</button><button class="ghost" id="pvPula" type="button">Ler o POP de hoje</button></div></section>`;
+    <div class="row"><button class="primary" id="pvIr" type="button">${p.ler ? "Ler e fazer a provinha" : "Fazer a provinha"}</button><button class="ghost" id="pvPula" type="button">Ler o POP de hoje</button></div></section>`;
   document.getElementById("pvIr").onclick = provaAbrir;
   document.getElementById("pvPula").onclick = () => { PONTO.pulou = true; leituraAbrir(); };
 }
@@ -1700,39 +1704,84 @@ function provaConvite(p){
 async function provaAbrir(){
   leituraParar(); pontoParar(); const vez = PONTO.vez;
   pontoEl().innerHTML = `<section class="hero">Preparando a provinha…</section>`;
-  try {
-    const r = await provaRpc("prova_abrir"); if (vez !== PONTO.vez) return;
-    if (r.erro === "sessao") return pontoSessaoCaiu();
-    if (!r.ok) return leituraErro(r.mensagem, leituraAbrir);
-    provaTela(r);
-  } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, provaAbrir); }
+  try { const r = await provaRpc("prova_abrir"); if (vez === PONTO.vez) provaMostrar(r); }
+  catch (e) { if (vez === PONTO.vez) leituraErro(e.message, provaAbrir); }
 }
 
-function provaTela(r){
-  const n = r.questoes.length, chave = "ara_prova_" + r.prova; let marc = [];
-  try { marc = JSON.parse(sessionStorage.getItem(chave)) || []; } catch (e) {}
+// O servidor diz em que fase a pessoa está: ler o POP novo, aviso antes de começar, uma pergunta ou o resultado.
+function provaMostrar(r){
+  if (r.fase !== "pergunta") provaSoltar();
+  if (r.erro === "sessao") return pontoSessaoCaiu();
+  if (!r.ok) return leituraErro(r.mensagem, leituraAbrir);
+  ({ ler: provaLer, aviso: provaAviso, pergunta: provaPergunta, fim: provaResultado })[r.fase](r);
+}
+
+// Segunda saída: o POP foi trocado. Usa a mesma tela da leitura do dia.
+function provaLer(r){
+  leituraTela(r, null, () => provaRpc("prova_leu", { p_prova: r.prova, p_rodada: r.rodada }));
+}
+
+function provaAviso(r){
   pontoEl().innerHTML = `<section class="hero"><div class="kicker">Provinha · ${esc(r.code)}</div><h1>${esc(r.titulo)}</h1>
-      <p class="lead">Marque uma resposta em cada pergunta. No fim, toque em corrigir. Você só pode corrigir uma vez.</p>
-      <form id="pvForm">${r.questoes.map((q, i) => `<fieldset class="pv-q"><legend><small>Pergunta ${i + 1} de ${n}</small>${esc(q.pergunta)}</legend>${q.opcoes.map((o, j) => `<label class="pv-o"><input type="radio" name="q${i}" value="${j}"${marc[i] === j ? " checked" : ""}><span>${esc(o)}</span></label>`).join("")}</fieldset>`).join("")}
-      <p class="muted" id="pvFalta" role="status"></p><button class="primary p-grande" id="pvOk" type="submit">Corrigir minha provinha</button><div id="pvErro" role="alert"></div></form></section>`;
+      ${r.saidas ? `<div class="alert amber" role="alert"><b>Você saiu da provinha</b>As perguntas foram trocadas por outras do mesmo POP. Se você sair de novo, o POP será trocado e será preciso ler o novo antes de responder.</div>` : ""}
+      <h3>Antes de começar</h3><ul class="plain"><li>São ${r.total} perguntas, uma por vez.</li><li>Não há limite de tempo. Você pode voltar e mudar a resposta antes de corrigir.</li><li>Cada acerto vale 10 pontos. A correção é uma só, no final.</li></ul>
+      <div class="alert red" style="margin:14px 0"><b>Depois de começar, não saia da provinha</b>Trocar de aplicativo, minimizar, fechar, atender ligação ou bloquear a tela conta como saída. Na primeira, as perguntas são trocadas. Na segunda, o POP é trocado. A diretoria vê quem saiu e quantas vezes.</div>
+      <button class="primary p-grande" id="pvOk" type="button">Entendi, começar</button><div id="pvErro" role="alert"></div><p class="muted">Não pode agora? Faça depois, até ${provaAte(r.ate)}.</p></section>`;
   window.scrollTo(0, 0);
-  const f = document.getElementById("pvForm"), ok = document.getElementById("pvOk");
-  const ler = () => r.questoes.map((_, i) => { const m = f.querySelector(`[name=q${i}]:checked`); return m ? +m.value : null; });
-  const pinta = () => { const falta = ler().filter(x => x === null).length; ok.disabled = falta > 0; document.getElementById("pvFalta").textContent = falta ? `Falta${falta > 1 ? "m" : ""} ${falta} pergunta${falta > 1 ? "s" : ""}.` : "Tudo respondido. Confira antes de corrigir."; };
-  f.onchange = () => { sessionStorage.setItem(chave, JSON.stringify(ler())); pinta(); }; pinta();
-  f.onsubmit = async ev => {
-    ev.preventDefault(); const vez = PONTO.vez, resp = ler(); if (resp.includes(null)) return;
-    ok.disabled = true; ok.textContent = "Corrigindo…"; document.getElementById("pvErro").innerHTML = "";
-    f.querySelectorAll("input").forEach(x => { x.disabled = true; });
-    const volta = t => { f.querySelectorAll("input").forEach(x => { x.disabled = false; }); ok.disabled = false; ok.textContent = "Corrigir minha provinha"; document.getElementById("pvErro").innerHTML = `<div class="conv-erro">${esc(t)}</div>`; };
-    try {
-      const c = await provaRpc("prova_corrigir", { p_prova: r.prova, p_respostas: resp }); if (vez !== PONTO.vez) return;
-      if (c.erro === "sessao") return pontoSessaoCaiu();
-      if (c.erro === "falta") return volta(c.mensagem);
-      if (!c.ok) return leituraErro(c.mensagem, leituraAbrir);
-      sessionStorage.removeItem(chave); provaResultado(c);
-    } catch (e) { if (vez === PONTO.vez) volta(e.message + " Suas respostas continuam marcadas."); }
+  const ok = document.getElementById("pvOk");
+  ok.onclick = async () => {
+    const vez = PONTO.vez; ok.disabled = true; ok.textContent = "Começando…"; document.getElementById("pvErro").innerHTML = "";
+    // Vigia desde o toque: se a pessoa sair enquanto a primeira pergunta carrega, também conta.
+    provaVigiar(r);
+    try { const c = await provaRpc("prova_comecar", { p_prova: r.prova, p_rodada: r.rodada }); if (vez === PONTO.vez) provaMostrar(c); }
+    catch (e) { if (vez === PONTO.vez) { provaSoltar(); ok.disabled = false; ok.textContent = "Entendi, começar"; document.getElementById("pvErro").innerHTML = `<div class="conv-erro">${esc(e.message)}</div>`; } }
   };
+}
+
+function provaPergunta(r){
+  const ultima = r.n + 1 === r.total, rotulo = ultima ? "Corrigir minha provinha" : "Próxima pergunta";
+  pontoEl().innerHTML = `<section class="hero"><div class="kicker">Provinha · ${esc(r.code)}</div><div class="l-barra" role="img" aria-label="Pergunta ${r.n + 1} de ${r.total}"><i style="width:${(r.n + 1) / r.total * 100}%"></i></div>
+      <form id="pvForm"><fieldset class="pv-q" style="border-top:0"><legend tabindex="-1"><small>Pergunta ${r.n + 1} de ${r.total}</small>${esc(r.pergunta)}</legend>${r.opcoes.map((o, j) => `<label class="pv-o"><input type="radio" name="q" value="${j}"${r.marcada === j ? " checked" : ""}><span>${esc(o)}</span></label>`).join("")}</fieldset>
+      <button class="primary p-grande" id="pvOk" type="submit">${rotulo}</button>${r.n ? `<button class="ghost p-grande" id="pvAnt" type="button">Voltar para a anterior</button>` : ""}<div id="pvErro" role="alert"></div>
+      <p class="muted">${ultima ? "Quer conferir alguma? Volte antes de corrigir: a correção é uma só." : "Não saia desta tela até terminar."}</p></form></section>`;
+  window.scrollTo(0, 0);
+  const f = document.getElementById("pvForm"), ok = document.getElementById("pvOk"), ant = document.getElementById("pvAnt");
+  const marcada = () => { const m = f.querySelector(":checked"); return m ? +m.value : null; };
+  const trava = sim => { f.querySelectorAll("input").forEach(x => { x.disabled = sim; }); if (ant) ant.disabled = sim; ok.disabled = sim || marcada() === null; };
+  f.querySelector("legend").focus({ preventScroll: true }); f.onchange = () => trava(false); trava(false);
+  const ir = async n => {
+    const vez = PONTO.vez, resp = marcada(); trava(true); ok.textContent = n === r.total ? "Corrigindo…" : "Carregando…"; document.getElementById("pvErro").innerHTML = "";
+    try { const c = await provaRpc("prova_responder", { p_prova: r.prova, p_rodada: r.rodada, p_n: r.n, p_resposta: resp, p_ir: n }); if (vez === PONTO.vez) provaMostrar(c); }
+    catch (e) { if (vez === PONTO.vez) { trava(false); ok.textContent = rotulo; document.getElementById("pvErro").innerHTML = `<div class="conv-erro">${esc(e.message)} Sua resposta continua marcada.</div>`; } }
+  };
+  f.onsubmit = ev => { ev.preventDefault(); if (marcada() !== null) ir(r.n + 1); };
+  if (ant) ant.onclick = () => ir(r.n - 1);
+}
+
+// ---------- Saída da provinha ----------
+// Avisa o servidor quando a tela some (outro aplicativo, minimizar, bloquear, fechar) ou quando a pessoa vai para outra parte do app.
+// Se o aviso não chegar, prova_abrir percebe a provinha em andamento e conta do mesmo jeito. Outro celular ao lado não dá para perceber.
+let provaVigia = null;
+function provaSoltar(){ if (provaVigia) provaVigia(); provaVigia = null; }
+function provaVigiar(r){
+  provaSoltar(); let saiu = false, tela = null, solto = false;
+  const dados = { p_token: PONTO.token, p_prova: r.prova, p_rodada: r.rodada };
+  const saida = () => {
+    if (saiu) return; saiu = true; pontoParar();
+    pontoEl().innerHTML = `<section class="hero">Conferindo a provinha…</section>`; // a pergunta não fica na miniatura do aplicativo
+    convRpc("prova_saiu", dados, true).catch(() => {});
+  };
+  const volta = async () => {
+    provaSoltar(); const vez = PONTO.vez;
+    try { const c = await provaRpc("prova_saiu", { p_prova: r.prova, p_rodada: r.rodada }); if (vez === PONTO.vez) provaMostrar(c); }
+    catch (e) { if (vez === PONTO.vez) leituraErro(e.message, volta); }
+  };
+  const visivel = () => { if (document.hidden) saida(); else if (saiu) volta(); };
+  const outraTela = () => { if (!saiu) convRpc("prova_saiu", dados, true).catch(() => {}); provaSoltar(); };
+  document.addEventListener("visibilitychange", visivel); window.addEventListener("pagehide", saida); window.addEventListener("hashchange", outraTela);
+  // Sem limite de tempo, a tela não pode apagar sozinha enquanto a pessoa pensa.
+  if (navigator.wakeLock) navigator.wakeLock.request("screen").then(t => { if (solto) t.release(); else tela = t; }).catch(() => {});
+  provaVigia = () => { solto = true; document.removeEventListener("visibilitychange", visivel); window.removeEventListener("pagehide", saida); window.removeEventListener("hashchange", outraTela); if (tela) tela.release().catch(() => {}); };
 }
 
 // Frase conforme os acertos: sempre motiva, nunca diminui. Três por faixa, para não repetir todo dia.
@@ -1780,7 +1829,7 @@ function rankingTela(r, modo){
     <section class="card">${r.rankings ? `<div class="rk-abas">${Object.keys(RK_ABAS).map(k => `<button type="button" data-rk="${k}" aria-pressed="${k === modo}">${RK_ABAS[k]}</button>`).join("")}</div>` : ""}<p class="muted">Todos os condomínios. ${RK_QUANDO[modo]}.</p>
       ${l.length ? `<ol class="rk">${l.map(x => `<li class="${x.eu ? "eu" : ""}${x.provas && x.geral <= 3 ? ` p${x.geral}` : ""}"><i>${x.geral}</i><span><b>${esc(x.nome)}${x.eu ? " (você)" : ""}</b><small>${esc(x.condominio)} · ${x.provas ? `${x.provas} ${x.provas === 1 ? "provinha" : "provinhas"}, ${x.aproveitamento}% de acerto` : "ainda sem provinha"}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join("")}</ol>` : `<p class="lead">Ninguém fez provinha neste período ainda. Que tal começar?</p>`}
       ${fez ? "" : `<div class="row"><a class="primary btnlink" href="#leitura">${ic("livro")}Ir para o POP do dia</a></div>`}</section>
-    <section class="card"><details><summary>Como funciona a pontuação</summary><p class="muted">Depois de ler o POP do dia e dar o ciente, você responde 5 perguntas. Cada acerto vale 10 pontos, até 50 por dia. Os mesmos pontos contam nos quatro rankings: hoje, semana, mês e geral. O geral soma tudo, sem zerar. Se houver empate, fica na frente quem tem a maior porcentagem de acerto.</p></details></section>`;
+    <section class="card"><details><summary>Como funciona a pontuação</summary><p class="muted">Depois de ler o POP do dia e dar o ciente, você responde 5 perguntas, uma por vez, sem limite de tempo. Quem sai no meio recebe outras perguntas e, na segunda vez, outro POP para ler. Cada acerto vale 10 pontos, até 50 por dia. Os mesmos pontos contam nos quatro rankings: hoje, semana, mês e geral. O geral soma tudo, sem zerar. Se houver empate, fica na frente quem tem a maior porcentagem de acerto.</p></details></section>`;
   pontoEl().querySelectorAll("[data-rk]").forEach(b => { b.onclick = () => { rankingTela(r, b.dataset.rk); pontoEl().querySelector(`[data-rk=${b.dataset.rk}]`).focus(); }; });
 }
 
@@ -1849,7 +1898,7 @@ function rankingTela(r, modo){
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=f27b3c37eb"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
+    try { painel = await import("./diretoria.js?v=8004890272"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {

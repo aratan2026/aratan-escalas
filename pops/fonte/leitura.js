@@ -54,15 +54,16 @@ async function leituraAbrir(){
 const leituraHist = s => `<section class="card"><details><summary>POPs que já li (${s.historico.length})</summary>${s.historico.length ? s.historico.map(h => `<div class="p-dia"><b>${esc(h.code)}</b> · ${esc(h.titulo)}<div class="muted">Ciente em ${leituraData(h.ciente_em)} às ${pontoHora(h.ciente_em)} · ciclo ${h.ciclo}</div></div>`).join("") : `<p class="muted">Seus cientes vão aparecer aqui.</p>`}</details></section>`;
 const leituraBarra = (n, t) => `<div class="l-barra" role="img" aria-label="${n} de ${t} POPs lidos"><i style="width:${Math.min(100, Math.round(n / t * 100))}%"></i></div>`;
 
-function leituraTela(r, s){
-  const p = r.conteudo;
-  pontoEl().innerHTML = `<section class="hero"><div class="kicker">POP do dia · ${r.posicao} de ${r.total}${r.ciclo > 1 ? ` · ciclo ${r.ciclo}` : ""}</div>${leituraBarra(r.posicao - 1, r.total)}
-      <p class="lead">${esc(s.nome.split(" ")[0])}, leia até o fim e dê o ciente. A leitura é obrigatória, um POP por dia.</p>
+// "troca" vem da provinha: envia o ciente do POP novo de quem saiu dela duas vezes, e devolve a próxima fase.
+function leituraTela(r, s, troca){
+  const p = r.conteudo, rotulo = troca ? "Dar ciente e ir para a provinha" : "Dar ciente";
+  pontoEl().innerHTML = `<section class="hero">${troca ? `<div class="kicker">POP novo para a provinha</div><div class="alert amber" role="alert"><b>Você saiu da provinha de novo</b>Por isso o POP foi trocado. Leia este até o fim, dê o ciente e faça a provinha nova.</div>` : `<div class="kicker">POP do dia · ${r.posicao} de ${r.total}${r.ciclo > 1 ? ` · ciclo ${r.ciclo}` : ""}</div>${leituraBarra(r.posicao - 1, r.total)}
+      <p class="lead">${esc(s.nome.split(" ")[0])}, leia até o fim e dê o ciente. A leitura é obrigatória, um POP por dia.</p>`}
       <div class="code">${esc(p.code)}</div><h1>${esc(p.title)}</h1><div class="rule"></div><p class="muted">Versão ${r.versao}, liberada pela diretoria em ${leituraData(r.liberado_em)}.</p>
       ${popCompleto(p)}<div id="lFim"></div></section>
     <section class="card l-ciente"><label class="l-check"><input type="checkbox" id="lLi" disabled> <span>Li o ${esc(p.code)} até o fim, fui orientado sobre este procedimento e sei que devo segui-lo.</span></label>
-      <button class="primary p-grande" id="lOk" type="button" disabled>Dar ciente</button><p class="muted" id="lMsg" role="status"></p>
-      <p class="muted">Ficam registrados seu nome, o texto lido, a data, a hora e o celular usado, para a ARATAN comprovar a orientação. Não entendeu alguma parte? Fale com a Gerência e Supervisão antes de dar o ciente.</p></section>${leituraHist(s)}`;
+      <button class="primary p-grande" id="lOk" type="button" disabled>${rotulo}</button><p class="muted" id="lMsg" role="status"></p>
+      <p class="muted">Ficam registrados seu nome, o texto lido, a data, a hora e o celular usado, para a ARATAN comprovar a orientação. Não entendeu alguma parte? Fale com a Gerência e Supervisão antes de dar o ciente.</p></section>${troca ? "" : leituraHist(s)}`;
   window.scrollTo(0, 0);
   const li = document.getElementById("lLi"), ok = document.getElementById("lOk"), msg = document.getElementById("lMsg"), fimEl = document.getElementById("lFim");
   let ate = Date.now() + r.minimo * 1000, chegou = false;
@@ -76,13 +77,13 @@ function leituraTela(r, s){
   li.onchange = pinta; leituraParar(); leituraTimer = setInterval(pinta, 500); pinta();
   ok.onclick = async () => {
     leituraParar(); const vez = PONTO.vez; ok.disabled = li.disabled = true; ok.textContent = "Registrando…";
-    const volta = t => { ok.textContent = "Dar ciente"; leituraTimer = setInterval(pinta, 500); pinta(); msg.textContent = ""; let e = document.getElementById("lErro"); if (!e) { e = document.createElement("div"); e.id = "lErro"; e.className = "conv-erro"; e.setAttribute("role", "alert"); msg.after(e); } e.textContent = t; };
+    const volta = t => { ok.textContent = rotulo; leituraTimer = setInterval(pinta, 500); pinta(); msg.textContent = ""; let e = document.getElementById("lErro"); if (!e) { e = document.createElement("div"); e.id = "lErro"; e.className = "conv-erro"; e.setAttribute("role", "alert"); msg.after(e); } e.textContent = t; };
     try {
-      const c = await leituraRpc("leitura_ciente", { p_versao: r.versao_id, p_aparelho: pontoAparelho() }); if (vez !== PONTO.vez) return;
+      const c = await (troca ? troca() : leituraRpc("leitura_ciente", { p_versao: r.versao_id, p_aparelho: pontoAparelho() })); if (vez !== PONTO.vez) return;
       if (c.erro === "sessao") return pontoSessaoCaiu();
       if (c.erro === "cedo") { ate = Date.now() + c.faltam * 1000; return volta(c.mensagem); }
       if (!c.ok) return leituraErro(c.mensagem, leituraAbrir);
-      leituraAbrir();
+      if (troca) provaMostrar(c); else leituraAbrir();
     } catch (e) { if (vez === PONTO.vez) volta(e.message); }
   };
 }
