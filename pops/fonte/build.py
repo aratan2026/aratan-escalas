@@ -14,9 +14,10 @@ h = (h.replace('__LATO_R__', b64('lato-Regular.woff2')).replace('__LATO_B__', b6
       .replace('__CONV__', open(d + 'diretoria/conv.js', encoding='utf-8').read().replace('__SB_URL__', SB_URL).replace('__SB_KEY__', SB_KEY))
       .replace('__ICONES__', open(d + 'icones.svg', encoding='utf-8').read())
       .replace('__INSTALAR__', open(d + 'instalar.js', encoding='utf-8').read())
-      .replace('__PONTO__', open(d + 'relogio.js', encoding='utf-8').read() + open(d + 'frases.js', encoding='utf-8').read() + open(d + 'ponto.js', encoding='utf-8').read() + open(d + 'leitura.js', encoding='utf-8').read())
+      .replace('__PONTO__', open(d + 'relogio.js', encoding='utf-8').read() + open(d + 'frases.js', encoding='utf-8').read() + open(d + 'fila.js', encoding='utf-8').read() + open(d + 'ponto.js', encoding='utf-8').read() + open(d + 'leitura.js', encoding='utf-8').read())
       .replace('__DIR_LOADER__', open(d + 'diretoria/loader.js', encoding='utf-8').read().replace('__DIR_VER__', __import__('hashlib').sha1(open(d + '../diretoria.js','rb').read()).hexdigest()[:10]))
       .replace('__JARVIS_POPS__', open(d + 'jarvis-pops.js', encoding='utf-8').read())
       .replace('__JARVIS__', open(d + '../../jarvis/jarvis.js', encoding='utf-8').read()))
+open(d + '../ponto-fila.js', 'w', encoding='utf-8').write(open(d + 'fila.js', encoding='utf-8').read())  # para o service worker
 open(d + '../index.html', 'w', encoding='utf-8').write(h)
 print('pops/index.html:', len(h), 'bytes')

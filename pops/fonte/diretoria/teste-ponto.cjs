@@ -52,7 +52,8 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
   await pg.click('#pFim');
   await pg.waitForSelector('[data-ponto=almoco_saida].p-grande'); 
   offline = false; await pg.click('[data-ponto=almoco_saida]'); await pg.waitForSelector('#pOk', { timeout: 9000 }); offline = true; await pg.click('#pOk');
-  await pg.waitForSelector('text=Sem internet', { timeout: 9000 }); offline = false; await pg.click('#pDeNovo'); await pg.waitForSelector('#pFim', { timeout: 9000 }); chk('sem internet avisa e registra na nova tentativa', sql('select count(*) from ponto_registros') === '2'); await pg.click('#pFim');
+  await pg.waitForSelector('text=Ponto registrado', { timeout: 14000 }); chk('sem internet: registra no celular, sem avisar', !/internet/i.test(await pg.locator('#ponto').textContent()) && sql('select count(*) from ponto_registros') === '1'); offline = false; await pg.click('#pFim');
+  await pg.waitForSelector('[data-ponto=almoco_volta].p-grande'); chk('volta a internet: envia sozinho', sql('select count(*), count(*) filter (where offline) from ponto_registros') === '2|1');
   for (const t of ['almoco_volta', 'saida']) { await pg.waitForSelector(`[data-ponto=${t}].p-grande`); await marcar(t); await pg.waitForSelector('#pFim', { timeout: 9000 }); await pg.click('#pFim'); }
   await pg.waitForSelector('[data-ponto=entrada].p-grande'); chk('quatro marcações na mesma jornada', sql('select count(*), count(distinct jornada) from ponto_registros') === '4|1'); await foto('p7-historico');
   { const troca = async (a, n, n2 = n) => { await pg.fill('#pAtual', a); await pg.fill('#pNova', n); await pg.fill('#pNova2', n2); await pg.click('#pSalvar'); };

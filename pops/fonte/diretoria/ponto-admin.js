@@ -2,7 +2,8 @@
 export const TIPOS = { entrada: 'Entrada', almoco_saida: 'Saída p/ almoço', almoco_volta: 'Volta do almoço', saida: 'Saída' };
 const ALERTAS = {
   gps_repetido: 'GPS idêntico ao de outro dia', gps_artificial: 'GPS com valor fora do comum', gps_parado: 'GPS sem nenhuma variação',
-  estava_longe: 'Estava longe do posto poucos minutos antes', aparelho_diferente: 'Usou um celular diferente do último registro',
+  estava_longe: 'Estava longe do posto poucos minutos antes', fora_da_area: 'Feito sem internet e fora da área do posto', relogio: 'Relógio do celular pode ter sido alterado',
+  aparelho_diferente: 'Usou um celular diferente do último registro',
 };
 export const CARGOS = { colaborador: 'Colaborador', supervisor: 'Supervisor', gerente: 'Gerente' };
 /** "Supervisor · " antes do condomínio. Vazio enquanto o banco não tiver o cargo. */
@@ -109,7 +110,7 @@ export async function abaRegistros(el, sb) {
     js.forEach((j) => { j.seguidos = j.fora ? seq.get(`${j.colaborador_id}|${diaISO(new Date(j.inicio))}`) || 1 : 0; });
     js = js.filter((j) => !ver || (ver === 'fora' ? j.fora : j.avaliada && !j.fora));
     lista.innerHTML = js.length ? js.map((j) => { const s = situacao(j); return `<section class="card rJ ${j.fora ? 'rFora' : j.avaliada ? 'rCerto' : ''}"><div class="rTop"><div><b>${esc(j.colaborador)}</b>${j.fora ? ` <span class="tag tRuim">${seguidosTxt(j.seguidos)}</span>` : j.avaliada ? ' <span class="tag tBom">No horário</span>' : ''}<div class="muted">${dia(j.inicio)} · ${cargoTxt(j.cargo)}${esc(j.condominio)}</div></div><div class="rSit"><span class="tag ${s === 'Completa' ? '' : 'gold'}">${s}</span>${j.minutos != null ? `<b>${horas(j.minutos)}</b>` : ''}</div></div>
-      <div class="rM">${Object.keys(TIPOS).map((t) => (j[t] ? `<button type="button" class="ghost" data-reg="${j[t].id}"${j[t].situacao ? ' data-fora' : ''}><span>${TIPOS[t]}</span><b>${hora(j[t].momento)}</b>${j[t].situacao ? `<i>${desvioTxt(j[t])}</i>` : ''}</button>` : `<div class="rVazio"><span>${TIPOS[t]}</span><b>--:--</b></div>`)).join('')}</div>
+      <div class="rM">${Object.keys(TIPOS).map((t) => (j[t] ? `<button type="button" class="ghost" data-reg="${j[t].id}"${j[t].situacao ? ' data-fora' : ''}><span>${TIPOS[t]}</span><b>${hora(j[t].momento)}</b>${j[t].situacao ? `<i>${desvioTxt(j[t])}</i>` : ''}${j[t].offline ? '<small class="semNet">sem internet</small>' : ''}</button>` : `<div class="rVazio"><span>${TIPOS[t]}</span><b>--:--</b></div>`)).join('')}</div>
       ${j.regs.length > Object.keys(TIPOS).filter((t) => j[t]).length ? `<div class="muted">Há marcações repetidas: ${j.regs.map((r) => `${TIPOS[r.tipo]} ${hora(r.momento)}`).join(', ')}.</div>` : ''}
       ${j.alertas.length ? `<div class="alert amber" style="margin-top:10px"><b>Conferir</b>${j.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}.</div>` : ''}<div class="rDet"></div></section>`; }).join('') : '<div class="card">Nenhum registro nesse período.</div>';
     const regs = new Map(data.registros.map((r) => [String(r.id), r]));
@@ -119,7 +120,10 @@ export async function abaRegistros(el, sb) {
   el.querySelector('.rCsv').onclick = () => baixarCsv(js, f.elements.de.value, f.elements.ate.value);
   await buscar();
 }
-const ciencia = (r) => (r.situacao ? `<div class="alert red" style="margin-top:10px"><b>${desvioTxt(r)} do previsto (${esc(r.previsto)})</b>${esc(r.aviso)}<br><b style="margin-top:6px">Ciente em ${dia(r.ciente_em)} às ${hora(r.ciente_em)}</b>${r.motivo ? `Motivo informado: ${esc(r.motivo)}` : 'Não informou motivo.'}</div>` : r.previsto ? `<div class="muted">Previsto: ${esc(r.previsto)}. Dentro da tolerância.</div>` : '');
+const semNet = (r) => (r.offline ? `<div class="semNetD"><b>Celular sem internet</b>Neste momento o celular estava sem internet. A hora e o local foram gravados no aparelho e chegaram ao sistema em ${dia(r.recebido_em)} às ${hora(r.recebido_em)}.</div>` : '');
+// Sem ciente só acontece no ponto sem internet, se a jornada mudou enquanto o celular estava desconectado.
+const cienteEm = (r) => (r.ciente_em ? `Ciente em ${dia(r.ciente_em)} às ${hora(r.ciente_em)}` : 'Sem ciente: o celular estava sem internet e não mostrou o aviso');
+const ciencia = (r) => (r.situacao ? `<div class="alert red" style="margin-top:10px"><b>${desvioTxt(r)} do previsto (${esc(r.previsto)})</b>${r.aviso ? `${esc(r.aviso)}<br>` : ''}<b style="margin-top:6px">${cienteEm(r)}</b>${!r.ciente_em ? '' : r.motivo ? `Motivo informado: ${esc(r.motivo)}` : 'Não informou motivo.'}</div>` : r.previsto ? `<div class="muted">Previsto: ${esc(r.previsto)}. Dentro da tolerância.</div>` : '');
 
 // Quem está em evidência: sequência atual e total do período. Os sem ocorrência aparecem como destaque positivo.
 function evidencia(rec, js) {
@@ -132,12 +136,12 @@ function evidencia(rec, js) {
 }
 function detalhe(el, r) {
   const mapa = `https://www.google.com/maps/search/?api=1&query=${r.latitude},${r.longitude}`;
-  el.innerHTML = `<div class="rLocal"><b>${TIPOS[r.tipo]} · ${dia(r.momento)} às ${hora(r.momento)}</b><div class="muted">Registro nº ${r.id}<br>A ${dist(r.distancia)} do ponto central do condomínio (margem do GPS: ${dist(r.precisao)})</div><a class="dLink" href="${mapa}" target="_blank" rel="noopener">${ic('local')}Ver no mapa</a>${ciencia(r)}${r.alertas.length ? `<div class="conv-erro">${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}</div>` : ''}</div>`;
+  el.innerHTML = `<div class="rLocal"><b>${TIPOS[r.tipo]} · ${dia(r.momento)} às ${hora(r.momento)}</b><div class="muted">Registro nº ${r.id}<br>A ${dist(r.distancia)} do ponto central do condomínio (margem do GPS: ${dist(r.precisao)})</div>${semNet(r)}<a class="dLink" href="${mapa}" target="_blank" rel="noopener">${ic('local')}Ver no mapa</a>${ciencia(r)}${r.alertas.length ? `<div class="conv-erro">${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}</div>` : ''}</div>`;
 }
 export const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
 export function csv(js) {
-  const linhas = [['Data', 'Colaborador', 'Cargo', 'Condomínio', 'Entrada', 'Saída almoço', 'Volta almoço', 'Saída', 'Horas trabalhadas', 'Situação', 'Horário', 'Conferir']];
-  [...js].reverse().forEach((j) => linhas.push([dia(j.inicio), j.colaborador, CARGOS[j.cargo] || '', j.condominio, ...Object.keys(TIPOS).map((t) => (j[t] ? hora(j[t].momento) : '')), horas(j.minutos), situacao(j), j.fora ? j.regs.filter((r) => r.situacao).map((r) => `${TIPOS[r.tipo]} ${desvioTxt(r)}`).join('; ') : j.avaliada ? 'No horário' : 'Sem jornada', j.alertas.map((a) => ALERTAS[a] || a).join('; ')]));
+  const linhas = [['Data', 'Colaborador', 'Cargo', 'Condomínio', 'Entrada', 'Saída almoço', 'Volta almoço', 'Saída', 'Horas trabalhadas', 'Situação', 'Horário', 'Conferir', 'Celular sem internet']];
+  [...js].reverse().forEach((j) => linhas.push([dia(j.inicio), j.colaborador, CARGOS[j.cargo] || '', j.condominio, ...Object.keys(TIPOS).map((t) => (j[t] ? hora(j[t].momento) : '')), horas(j.minutos), situacao(j), j.fora ? j.regs.filter((r) => r.situacao).map((r) => `${TIPOS[r.tipo]} ${desvioTxt(r)}`).join('; ') : j.avaliada ? 'No horário' : 'Sem jornada', j.alertas.map((a) => ALERTAS[a] || a).join('; '), j.regs.filter((r) => r.offline).map((r) => `${TIPOS[r.tipo]} ${hora(r.momento)}`).join('; ')]));
   return '\ufeff' + linhas.map((l) => l.map(cel).join(';')).join('\r\n');
 }
 function baixarCsv(js, de, ate) {
@@ -162,8 +166,8 @@ export async function abaAvisos(el, sb) {
 
 // ---------- Aba Antecipações e atrasos (relatório) ----------
 export function csvDesvios(regs) {
-  const l = [['Data', 'Colaborador', 'Cargo', 'Condomínio', 'Marcação', 'Hora registrada', 'Hora prevista', 'Diferença (min)', 'Situação', 'Ciente em', 'Motivo informado', 'Aviso mostrado', 'Registro nº']];
-  regs.forEach((r) => l.push([dia(r.momento), r.colaborador, CARGOS[r.cargo] || '', r.condominio, TIPOS[r.tipo], hora(r.momento), r.previsto, Math.abs(r.desvio), r.situacao === 'antecipado' ? 'Antecipado' : 'Atrasado', `${dia(r.ciente_em)} ${hora(r.ciente_em)}`, r.motivo, r.aviso, r.id]));
+  const l = [['Data', 'Colaborador', 'Cargo', 'Condomínio', 'Marcação', 'Hora registrada', 'Hora prevista', 'Diferença (min)', 'Situação', 'Ciente em', 'Motivo informado', 'Aviso mostrado', 'Registro nº', 'Celular sem internet']];
+  regs.forEach((r) => l.push([dia(r.momento), r.colaborador, CARGOS[r.cargo] || '', r.condominio, TIPOS[r.tipo], hora(r.momento), r.previsto, Math.abs(r.desvio), r.situacao === 'antecipado' ? 'Antecipado' : 'Atrasado', r.ciente_em ? `${dia(r.ciente_em)} ${hora(r.ciente_em)}` : '', r.motivo, r.aviso, r.id, r.offline ? 'Sim' : '']));
   return '\ufeff' + l.map((x) => x.map(cel).join(';')).join('\r\n');
 }
 export async function abaDesvios(el, sb) {
@@ -184,7 +188,7 @@ export async function abaDesvios(el, sb) {
     const res = new Map(); regs.forEach((r) => { const x = res.get(r.colaborador_id) || { nome: r.colaborador, cargo: r.cargo, a: 0, am: 0, t: 0, tm: 0 }; if (r.situacao === 'antecipado') { x.a++; x.am -= r.desvio; } else { x.t++; x.tm += r.desvio; } res.set(r.colaborador_id, x); });
     ult = { regs, res: [...res.values()].sort((x, y) => y.a + y.t - x.a - x.t), rec: new Map(data.recorrencia.map((r) => [r.nome, r])), de: f.elements.de.value, ate: f.elements.ate.value };
     lista.innerHTML = !regs.length ? '<div class="card">Nenhuma marcação fora do horário nesse período.</div>' : `<section class="card"><div class="kicker">Resumo por colaborador</div>${ult.res.map((x) => `<div class="aL"><b>${esc(x.nome)}</b><div>${cargoTxt(x.cargo)}${x.a} antecipada${x.a === 1 ? '' : 's'} (${tempo(x.am)}) · ${x.t} atrasada${x.t === 1 ? '' : 's'} (${tempo(x.tm)})</div></div>`).join('')}</section>
-      <section class="card"><div class="kicker">Marcações fora do horário (${regs.length})</div>${regs.map((r) => `<details class="cItem"><summary><b>${esc(r.colaborador)}</b> <span class="muted">${cargoTxt(r.cargo)}${dia(r.momento)}</span><div>${TIPOS[r.tipo]} às <b>${hora(r.momento)}</b>, previsto ${esc(r.previsto)} · <b class="tVerm">${desvioTxt(r)}</b></div></summary>${ciencia(r)}</details>`).join('')}</section>`;
+      <section class="card"><div class="kicker">Marcações fora do horário (${regs.length})</div>${regs.map((r) => `<details class="cItem"><summary><b>${esc(r.colaborador)}</b> <span class="muted">${cargoTxt(r.cargo)}${dia(r.momento)}</span><div>${TIPOS[r.tipo]} às <b>${hora(r.momento)}</b>, previsto ${esc(r.previsto)} · <b class="tVerm">${desvioTxt(r)}</b></div></summary>${semNet(r)}${ciencia(r)}</details>`).join('')}</section>`;
   };
   f.onsubmit = (e) => { e.preventDefault(); buscar(); };
   el.querySelector('.dCsv').onclick = () => { if (!ult) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csvDesvios(ult.regs)], { type: 'text/csv;charset=utf-8' })); a.download = `antecipacoes-e-atrasos_${ult.de}_a_${ult.ate}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
@@ -199,8 +203,8 @@ function relatorio(u) {
     <article class="cp"><div class="cp-faixa"><b>ARATAN</b><span>GERENCIAMENTO E SUPERVISÃO • PONTO</span></div><div class="cp-corpo">${logo ? `<img src="${logo}" alt="ARATAN">` : ''}
       <div class="kicker">${br(u.de)} a ${br(u.ate)}</div><h1>Antecipações e atrasos no ponto</h1><div class="rule"></div>
       <h3>Resumo por colaborador</h3><table>${u.res.map((x) => { const r = u.rec.get(x.nome); return `<tr><th>${esc(x.nome)}${CARGOS[x.cargo] ? `<br><small>${CARGOS[x.cargo]}</small>` : ''}</th><td>${x.a} antecipada${x.a === 1 ? '' : 's'} (${tempo(x.am)}) · ${x.t} atrasada${x.t === 1 ? '' : 's'} (${tempo(x.tm)})${r ? `<br>${r.fora} de ${r.dias} dias fora do horário${r.seguidos ? ` · ${seguidosTxt(r.seguidos)}` : ''}` : ''}</td></tr>`; }).join('')}</table>
-      <h3>Marcações</h3>${u.regs.map((r) => `<div class="cp-reg"><b>${esc(r.colaborador)}</b> · ${dia(r.momento)} · ${cargoTxt(r.cargo)}${esc(r.condominio)}<br>${TIPOS[r.tipo]} às <b>${hora(r.momento)}</b>, previsto ${esc(r.previsto)} (${desvioTxt(r)}) · registro nº ${r.id}<div class="muted">Aviso mostrado: ${esc(r.aviso)}<br>Ciente em ${dia(r.ciente_em)} às ${hora(r.ciente_em)}. ${r.motivo ? `Motivo informado: ${esc(r.motivo)}` : 'Não informou motivo.'}</div></div>`).join('') || '<p>Nenhuma marcação fora do horário.</p>'}
-      <p class="muted">Horas reais do servidor, no horário de Brasília. O ciente confirma que a pessoa leu o aviso.</p><p class="cp-slogan">A excelência de ser bem cuidado, todos os dias.</p></div></article>`;
+      <h3>Marcações</h3>${u.regs.map((r) => `<div class="cp-reg"><b>${esc(r.colaborador)}</b> · ${dia(r.momento)} · ${cargoTxt(r.cargo)}${esc(r.condominio)}<br>${TIPOS[r.tipo]} às <b>${hora(r.momento)}</b>, previsto ${esc(r.previsto)} (${desvioTxt(r)}) · registro nº ${r.id}${r.offline ? ' · celular sem internet' : ''}<div class="muted">${r.aviso ? `Aviso mostrado: ${esc(r.aviso)}<br>` : ''}${cienteEm(r)}. ${!r.ciente_em ? '' : r.motivo ? `Motivo informado: ${esc(r.motivo)}` : 'Não informou motivo.'}</div></div>`).join('') || '<p>Nenhuma marcação fora do horário.</p>'}
+      <p class="muted">Horas reais, no horário de Brasília. Nos registros com "celular sem internet", a hora foi gravada no aparelho e enviada depois. O ciente confirma que a pessoa leu o aviso.</p><p class="cp-slogan">A excelência de ser bem cuidado, todos os dias.</p></div></article>`;
   document.body.append(el); document.body.classList.add('com-compr');
   const fechar = () => { el.remove(); document.body.classList.remove('com-compr'); window.removeEventListener('hashchange', fechar); };
   window.addEventListener('hashchange', fechar);

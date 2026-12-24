@@ -137,3 +137,22 @@ select 'C2 alterar sem mandar cargo mantém', public.ponto_salvar_colaborador(x:
 select public.ponto_salvar_colaborador(null,'Xis','xis9','abc123','10000000-0000-0000-0000-000000000001',true,null,'diretor');
 reset role;
 select 'C4 cada colaborador tem um número só seu', count(*)=count(distinct numero) and min(numero)>0 from public.ponto_colaboradores;
+-- ponto sem internet
+insert into v select 'lia', public.ponto_salvar_colaborador(null,'Lia','lia','abc123','10000000-0000-0000-0000-000000000001',true);
+set role anon; insert into v select 'tl', public.ponto_entrar('lia','abc123')->>'token';
+create function pg_temp.off(p_tipo text, p_ha interval, p_chave int, p_extra jsonb default '{}', p_erro interval default '0') returns jsonb language sql as $$
+  -- p_erro: quanto o relógio do celular está errado
+  select public.ponto_registrar_offline((select x from v where k='tl'), jsonb_build_object('chave','00000000-0000-0000-0000-0000000000'||lpad(p_chave::text,2,'0'),'tipo',p_tipo,'em',now()-p_ha+p_erro,'relogio_ms',-extract(epoch from p_erro)*1000,'visto',now()-interval '20 hours','gps_dif_ms',0,'lat',-7.119612-p_chave*0.0000031,'lng',-34.845123,'prec',12,'aparelho','cel','leituras','[]'::jsonb)||p_extra, now()+p_erro) $$;
+select 'O1 grava as 4 com a hora em que foram feitas', (pg_temp.off('entrada','9 hours',1)->>'ok')::bool, (pg_temp.off('almoco_saida','5 hours',2)->>'ok')::bool, (pg_temp.off('almoco_volta','4 hours',3,'{}','37 minutes')->>'ok')::bool, (pg_temp.off('saida','10 minutes',4)->>'ok')::bool;
+select 'O2 mandar de novo não duplica', (pg_temp.off('entrada','9 hours',1)->>'repetido')::bool, (pg_temp.off('saida','8 minutes',5)->>'repetido')::bool;
+select 'O3 token falso e dados inválidos', public.ponto_registrar_offline('x','{}',now())->>'erro'='sessao', pg_temp.off('xis','1 hour',6)->>'erro'='dados', pg_temp.off('entrada','1 hour',7,'{"lat":"abc"}')->>'erro'='dados', pg_temp.off('entrada','1 hour',7,'{"lat":999}')->>'erro'='dados';
+reset role;
+select 'O4 uma jornada, hora certa mesmo com relógio errado, sem alerta', count(*)=4, count(distinct jornada)=1, bool_and(offline and recebido_em is not null), bool_and(alertas='{}'), bool_or(tipo='almoco_volta' and abs(extract(epoch from now()-interval '4 hours'-momento))<2) from public.ponto_registros r where colaborador_id=(select x::uuid from v where k='lia');
+update public.ponto_colaboradores set (j_entrada,j_saida)=(((now()-interval '30 minutes') at time zone 'America/Sao_Paulo')::time, ((now()+interval '9 hours') at time zone 'America/Sao_Paulo')::time) where nome='Lia';
+update public.ponto_registros set momento=momento-interval '2 days' where colaborador_id=(select x::uuid from v where k='lia');
+set role anon;
+select 'O5 atrasado, fora da área e relógio mexido: grava e marca', (pg_temp.off('entrada','2 minutes',8,'{"lat":-7.2,"relogio_ms":-3600000,"ciente":{"texto":"Aviso lido no celular","motivo":"chuva"}}')->>'ok')::bool;
+reset role;
+select 'O6 alertas, desvio e aviso com o texto lido', alertas @> '{fora_da_area,relogio}', r.situacao='atrasado', desvio_min between 27 and 29, a.texto='Aviso lido no celular' and a.motivo='chuva' and a.ciente_em=r.momento from public.ponto_registros r join public.ponto_avisos a on a.registro_id=r.id where r.chave_offline::text like '%08';
+set role authenticated; select 'O7 diretoria vê a marca', bool_and((e->>'offline')::bool and e->>'recebido_em' is not null) from jsonb_array_elements(public.ponto_consultar(current_date-4,current_date+1,(select x::uuid from v where k='lia'))->'registros') e; reset role;
+set role anon; select 'O8 situação traz posto e textos', public.ponto_situacao(x)->'posto'->>'raio'='200', public.ponto_situacao(x)->'textos' ? 'fim_atrasado', public.ponto_situacao(x)->>'proximo'='almoco_saida' from v where k='tl'; reset role;
