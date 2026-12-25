@@ -128,4 +128,27 @@ const EMAIL = "diretoria.aratan@gmail.com";
     );
     content.querySelectorAll("a").forEach((a) => a.addEventListener("click", close));
   });
+
+  // vídeo do topo: começa sozinho sem som (os navegadores bloqueiam o som automático)
+  const topo = document.querySelector("#video-topo");
+  const som = document.querySelector("[data-sound]");
+  if (topo && som) {
+    topo.muted = true;
+    som.hidden = false;
+    const p = topo.play();
+    if (p) p.catch(() => {}); // se o aparelho não deixar, os controles continuam disponíveis
+    som.addEventListener("click", () => {
+      topo.currentTime = 0;
+      topo.muted = false;
+      topo.volume = 1;
+      topo.play();
+      topo.focus();
+    });
+    topo.addEventListener("volumechange", () => { som.hidden = !topo.muted; });
+  }
+  // um vídeo de cada vez
+  const videos = document.querySelectorAll("video");
+  videos.forEach((v) => v.addEventListener("play", () => {
+    videos.forEach((o) => { if (o !== v) o.pause(); });
+  }));
 })();
