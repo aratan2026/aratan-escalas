@@ -179,3 +179,10 @@ header>.gold{padding:12px 16px}
 .hero-video video{border:0;border-radius:0}
 .hero .hero-video p{display:none}
 }
+
+.hero-player{position:relative}
+.sound{position:absolute;top:14px;right:14px;min-height:48px;padding:10px 20px;background:var(--gold);color:#132b45;border:0;border-radius:3px;font-weight:bold;box-shadow:0 4px 18px #08192b80}
+.sound:hover{background:#dfbf80}
+.sound[hidden]{display:none}
+@media(max-width:800px){.sound{top:10px;right:10px;min-height:44px;padding:8px 14px;font-size:14px}
+}

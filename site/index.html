@@ -8,8 +8,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0f2747">
 <link rel="icon" type="image/png" href="assets/favicon.png">
-<link rel="stylesheet" href="css/style.css?v=7">
-<script src="js/main.js?v=5" defer></script>
+<link rel="stylesheet" href="css/style.css?v=8">
+<script src="js/main.js?v=6" defer></script>
 </head>
 <body>
 
@@ -40,10 +40,13 @@
 <div class="signature">VALORIZANDO PESSOAS.<br>PRESERVANDO PATRIMÔNIOS.</div>
 </div>
 <div class="hero-video">
-<video controls playsinline preload="none" poster="assets/apresentacao-capa.jpg" width="1280" height="720" aria-label="Vídeo de apresentação da ARATAN, com narração e legendas">
+<div class="hero-player">
+<video id="video-topo" controls autoplay muted playsinline preload="auto" poster="assets/apresentacao-capa.jpg" width="1280" height="720" aria-label="Vídeo de apresentação da ARATAN, com narração e legendas">
 <source src="https://aratan2026.github.io/aratan-escalas/site/apresentacao-aratan.mp4" type="video/mp4">
 <a href="https://aratan2026.github.io/aratan-escalas/site/apresentacao-aratan.mp4">Assistir ao vídeo de apresentação da ARATAN</a>
 </video>
+<button class="sound" type="button" data-sound hidden>Ativar o som</button>
+</div>
 <p>Condomínios mais valorizados. Pessoas mais tranquilas.</p>
 </div>
 </section>
