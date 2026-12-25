@@ -167,3 +167,15 @@ nav a,header>.gold{white-space:nowrap}
 nav{gap:16px;font-size:13px}
 header>.gold{padding:12px 16px}
 }
+
+/* Vídeo de apresentação no topo */
+.hero:has(.hero-video){grid-template-columns:1fr 1.25fr;align-items:center}
+.hero-video{min-width:0;padding:40px 7% 40px 0}
+.hero-video video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#08192b;border:1px solid #c9a96a66;border-radius:6px}
+.hero-video video:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.hero .hero-video p{font-family:Georgia,serif;font-size:20px;color:#fff;margin:18px 0 0}
+@media(max-width:1000px){.hero:has(.hero-video){grid-template-columns:1fr;min-height:0}
+.hero-video{order:-1;padding:0}
+.hero-video video{border:0;border-radius:0}
+.hero .hero-video p{display:none}
+}
