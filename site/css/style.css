@@ -161,3 +161,9 @@ footer>p{margin:20px 0}
 }
 @media(max-width:520px){.steps{grid-template-columns:1fr;gap:24px}
 }
+
+nav a,header>.gold{white-space:nowrap}
+@media(min-width:801px) and (max-width:1000px){header{padding:0 3%}
+nav{gap:16px;font-size:13px}
+header>.gold{padding:12px 16px}
+}
