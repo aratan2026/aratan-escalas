@@ -1,6 +1,6 @@
 const fs=require('fs');
 const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
-let js=html.split('<script>')[1].split('</script>')[0];
+let js=html.split('<script>').find(s=>s.includes('function analisar(')).split('</script>')[0];
 // stub DOM
 const stub=()=>new Proxy(function(){},{get:(t,k)=>k==='style'?{}:stub(),set:()=>true,apply:()=>stub()});
 global.document={querySelector:stub,querySelectorAll:()=>[],addEventListener:()=>{}};

@@ -28,6 +28,7 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
     const H = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' };
     if (p === '/rest/v1/rpc/pops_minhas_regras') { log.rpc.push(['minhas', body.p_token]); if (!estadoLogin.ativo) return r.fulfill({ status: 404, headers: H, json: { code: 'PGRST202', message: 'Could not find the function' } }); return r.fulfill({ headers: H, json: body.p_token === 'tok-joao' ? { ok: true, colaborador: 'João', condominio: { id: 'c1', nome: 'Residencial Jardins', docs: ['convencao'] }, trechos: TRECHOS } : { ok: false, erro: 'sessao', mensagem: 'Seu acesso expirou. Entre de novo.' } }); }
     if (p === '/rest/v1/rpc/ponto_entrar') return r.fulfill({ headers: H, json: body.p_usuario === 'joao' && body.p_senha === '123456' ? { ok: true, token: 'tok-joao' } : { ok: false, mensagem: 'Usuário ou senha incorretos.' } });
+    if (p === '/rest/v1/rpc/pops_textos_ler') { const dentro = body.p_token === 'tok-joao' || /"sub":"adm"/.test(Buffer.from((r.request().headers().authorization || '').split('.')[1] || '', 'base64url').toString()); return r.fulfill({ headers: H, json: dentro ? { ok: true, pops: require('./textos-teste.cjs').POPS, orientacoes: {} } : { ok: false, erro: 'sessao' } }); }
     if (p === '/rest/v1/rpc/ponto_sair') { log.rpc.push(['sair']); return r.fulfill({ status: 204, headers: H, body: '' }); }
     if (p === '/rest/v1/rpc/pops_condominios') { log.rpc.push(['condos', body.p_codigo]); return body.p_codigo.toUpperCase() === 'ARATAN-2027' ? r.fulfill({ headers: H, json: CONDOS }) : r.fulfill({ status: 400, headers: H, json: { code: '28000', message: 'Código da equipe inválido.' } }); }
     if (p === '/rest/v1/rpc/pops_trechos') { log.rpc.push(['trechos', body.p_condominio]); return r.fulfill({ headers: H, json: body.p_condominio === 'c1' ? TRECHOS : TRECHOS.filter((t) => t.tipo === 'regulamento') }); }
@@ -50,7 +51,7 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   const pdf = await ctx.newPage(); await pdf.setContent([1,2,3,4,5].map((n) => `<p>Art. ${n}. ${'É dever do condômino conservar as partes comuns do edifício. '.repeat(8)}</p>`).join('')); await pdf.pdf({ path: '/tmp/ghtest/conv.pdf' }); await pdf.close();
   await pg.goto('http://localhost:8765/pops/');
   chk('início mostra as cinco opções', await pg.locator('.opcao').count() === 5 && !(await pg.locator('#relato').isVisible()));
-  await pg.click('.opcao[href="#pops"]');
+  await pg.evaluate(() => { localStorage.setItem('ara_ponto', 'tok-joao'); }); await pg.reload(); await pg.click('.opcao[href="#pops"]');
   await pg.waitForSelector('#convCod'); chk('pede código da equipe', await pg.locator('#convCod').isVisible());
   await pg.fill('#convCod', 'errado'); await pg.click('#convForm button');
   await pg.waitForSelector('.conv-erro'); chk('código errado avisa', /inválido/.test(await pg.locator('.conv-erro').textContent()));
@@ -123,9 +124,9 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   estadoLogin.ativo = true;
   await pg.evaluate(() => { localStorage.removeItem('ara_ponto'); localStorage.removeItem('ara_emp'); });
   await pg.goto('http://localhost:8765/pops/?v=2#pops'); await pg.waitForSelector('#convLogin');
-  chk('login: pede usuário e senha, sem código da equipe', !(await pg.locator('#convCod').count()) && /mesmos do ponto/.test(await pg.locator('#conv').textContent()));
+  chk('diretoria: vê os POPs e pode entrar como colaborador para ver as regras', !(await pg.locator('#convCod').count()) && /acesso da diretoria/.test(await pg.locator('#conv').textContent()));
   await pg.fill('#relato', 'Cheiro de gás forte no hall do bloco B'); await pg.click('#btn'); await pg.waitForSelector('#pop');
-  chk('login: POP aparece sem entrar', /POP-ARA-006/.test(await pg.locator('#out').textContent()) && !(await pg.locator('.doc-b').count()));
+  chk('diretoria: POP aparece', /POP-ARA-006/.test(await pg.locator('#out').textContent()) && !(await pg.locator('.doc-b').count()));
   await pg.fill('#convUsu', 'joao'); await pg.fill('#convSen', 'errada'); await pg.click('#convEntrar'); await pg.waitForSelector('#conv .conv-erro');
   chk('login: senha errada avisa', /incorretos/.test(await pg.locator('#conv .conv-erro').textContent()));
   await pg.fill('#convUsu', 'joao'); await pg.fill('#convSen', '123456'); await pg.click('#convEntrar');
@@ -135,11 +136,11 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
   chk('login: artigos da convenção junto do POP', /Art\. 12/.test(await pg.locator('#out').textContent()));
   await pg.goto('http://localhost:8765/pops/?v=3#pops'); await pg.waitForFunction(() => /Olá, João/.test(document.querySelector('#conv').textContent));
   chk('login: continua entrado ao reabrir (mesmo login do ponto)', true);
-  await pg.click('#convSair'); await pg.waitForSelector('#convLogin');
+  await pg.evaluate(() => localStorage.removeItem('aratan-pops-diretoria')); await pg.click('#convSair'); await pg.waitForSelector('#pLogin');
   for (let i = 0; i < 20 && !log.rpc.some((x) => x[0] === 'sair'); i++) await pg.waitForTimeout(100);
   chk('login: sair volta a pedir login', log.rpc.some((x) => x[0] === 'sair'));
-  await pg.evaluate(() => localStorage.setItem('ara_ponto', 'tok-velho')); await pg.goto('http://localhost:8765/pops/?v=4#pops'); await pg.waitForSelector('#conv .conv-erro');
-  chk('login: sessão vencida/desativado pede para entrar de novo', /expirou/.test(await pg.locator('#conv .conv-erro').textContent()) && !(await pg.evaluate(() => localStorage.getItem('ara_ponto'))));
+  await pg.evaluate(() => localStorage.setItem('ara_ponto', 'tok-velho')); await pg.goto('http://localhost:8765/pops/?v=4#pops'); await pg.waitForSelector('#ponto .alert.amber');
+  chk('login: sessão vencida/desativado pede para entrar de novo', /expirou/.test(await pg.locator('#ponto .alert.amber').textContent()) && !(await pg.evaluate(() => localStorage.getItem('ara_ponto'))));
   chk('sem erros de JavaScript', erros.length === 0); if (erros.length) console.log(erros);
   console.log(`\n${ok} ok, ${falhas} falhas`);
   await b.close(); srv.close();

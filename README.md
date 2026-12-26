@@ -34,8 +34,10 @@ Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou
 
 ## Como funciona
 - Sem servidor e sem IA: a identificação é por palavras-chave, em `pops/fonte/regras.js`.
-- O conteúdo dos POPs fica em `pops/fonte/pops.json`.
-- Depois de mudar regras, POPs ou layout (`pops/fonte/template.html`), gere de novo: `python3 pops/fonte/build.py` (gera `pops/index.html`).
+- **O texto dos POPs fica só no banco** (tabela `pops_textos`, `supabase-pops-textos.sql`) e o app só recebe depois do login de colaborador ou da diretoria (`pops_textos_ler`). **Nunca coloque o texto dos POPs aqui: o repositório e a página são públicos.**
+- Sem login, a tela inicial é só vitrine: os cartões aparecem com cadeado e não abrem (`pops/fonte/acesso.js`). Quem entrou guarda uma cópia no aparelho, para consultar sem internet; ela é apagada ao sair.
+- Teste de quem vê o quê: `sh teste-ponto.sh --so-criar && POPS_JSON=arquivo-com-os-textos.json node teste-acesso.cjs`. Outros testes que usam os textos também leem `POPS_JSON`.
+- Depois de mudar regras ou layout (`pops/fonte/template.html`), gere de novo: `python3 pops/fonte/build.py` (gera `pops/index.html`).
 - Testes de relatos: `node pops/fonte/test_app.js`.
 
 ## Assistente de voz (sem IA e sem custo; no código: Jarvis)
@@ -67,7 +69,7 @@ Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou
 - Ordem: no primeiro ciclo, segurança primeiro (`ORDEM` em `leitura-admin.js`); depois, texto novo ou alterado e os lidos há mais tempo.
 - O lembrete aparece no início e no ponto, mas nunca impede de bater o ponto nem de consultar um POP numa ocorrência.
 - O ciente libera depois de rolar até o fim e de um tempo mínimo conferido no servidor. Fica gravado com a versão exata do texto e não pode ser alterado nem apagado pelo app.
-- Mudou `pops.json`? Gere e publique; a diretoria libera a versão nova na aba **Leitura de POPs**.
+- Mudou um POP? Atualize a linha dele em `pops_textos`; a diretoria libera a versão nova na aba **Leitura de POPs**.
 - Banco em `pops/fonte/diretoria/supabase-leitura.sql` (depois do `supabase-ponto.sql`); telas em `pops/fonte/leitura.js` e `pops/fonte/diretoria/leitura-admin.js`.
 - Testes: `sh teste-ponto.sh --so-criar && node teste-leitura.cjs`; SQL em `teste-leitura.sql`.
 - Contabilidade (área **Acesso Sócio Investidor**; `contab-lib.js` faz as contas, `contab-admin.js` as telas, `supabase-contabilidade.sql` o banco): lançamentos, sócios, gráfico de entradas e saídas, relatório em PDF e CSV. Cada lançamento é receita, aporte de sócio, despesa, investimento ou retirada. Lucro ou prejuízo = receitas menos despesas; aporte e investimento não entram nessa conta. O previsto e o aporte em bens não mexem no saldo. A função `contabilidade-planilha` do Supabase entrega os lançamentos, só para leitura e com chave, à planilha do Google Drive, que se atualiza sozinha. **Nomes, valores, comprovantes e a chave nunca vêm para cá: o repositório é público.** Teste: `sh teste-ponto.sh --so-criar && node teste-contabilidade.cjs`.

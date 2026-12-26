@@ -13,7 +13,7 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
 (async () => {
   for (const f of ['supabase-leitura.sql', 'supabase-provinha.sql']) sql(fs.readFileSync(path.join(__dirname, f), 'utf8'));
   // Perguntas de mentira: as verdadeiras ficam só no banco. PERGUNTAS_SQL=arquivo usa a carga real.
-  const POPS = JSON.parse(fs.readFileSync(path.join(__dirname, '../pops.json'), 'utf8')), C2 = '10000000-0000-0000-0000-000000000002';
+  const { POPS } = require('./textos-teste.cjs'), C2 = '10000000-0000-0000-0000-000000000002';
   sql(`insert into auth.users values ('${ADM}','diretoria@aratan.com'); insert into admins values ('${ADM}','Dir'); insert into condominios (id,nome,latitude,longitude,raio_m) values ('${C1}','Residencial Jardins',-7.1195,-34.845,200),('${C2}','Edifício Atlântico Norte',-7.1195,-34.845,200);
     set request.jwt.claim.sub='${ADM}'; ${[['Roberto Silva', 'roberto', C1], ['Ana <b>Lima</b>', 'ana', C1], ['Maria Aparecida dos Santos Oliveira', 'maria', C2], ['João Pedro', 'joao', C2]].map(([n, u, c]) => `select ponto_salvar_colaborador(null,'${n}','${u}','segredo1','${c}',true);`).join('')} select leitura_liberar('${JSON.stringify(POPS).replace(/'/g, "''")}');`);
   sql(process.env.PERGUNTAS_SQL ? fs.readFileSync(process.env.PERGUNTAS_SQL, 'utf8') : "insert into prova_perguntas (code,pergunta,certa,erradas,explicacao,texto_hash) select v.code,'Pergunta de teste '||g||'?','Certa',array['Errada um','Errada dois','Errada três'],'Explicação.',v.hash from leitura_versoes v, generate_series(1,10) g");

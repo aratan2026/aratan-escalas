@@ -9,7 +9,7 @@
   if (!alvo || aberto) return;
   let folha = null, instalado = false;
   const DIA = 864e5, adiado = () => Date.now() - Number(localStorage.getItem("ara_instalar_depois") || 0) < DIA;
-  const noInicio = () => document.body.classList.contains("modo-inicio");
+  const noInicio = () => document.body.classList.contains("modo-inicio") && !document.body.classList.contains("visitante"); // visitante do site não recebe convite
   const fechar = () => { if (folha) { folha.remove(); folha = null; } };
   const caminho = () => embutido ? `<p>Você abriu o link dentro de outro aplicativo. Toque em ${ic("menu")} no alto da tela, escolha <b>Abrir no navegador</b> e instale por lá.</p>`
     : ios ? `<ol><li>Toque em <b>Compartilhar</b> ${ic("partilhar")} no navegador.</li><li>Escolha <b>Adicionar à Tela de Início</b> ${ic("mais")}.</li><li>Toque em <b>Adicionar</b>.</li></ol>`
@@ -41,6 +41,7 @@
   // Sozinho, o convite só aparece na tela inicial: nunca por cima de um ponto ou de uma ocorrência.
   const oferecer = () => { if (!instalado && !folha && !adiado() && noInicio()) abrir(); };
 
+  window.__oferecerInstalar = () => { if (alvo.firstChild && (ios || android)) oferecer(); }; // chamado depois do login
   window.addEventListener("aratan-instalavel", () => { cartao(); if (folha) abrir(); else if (android) oferecer(); });
   window.addEventListener("appinstalled", pronto);
   window.addEventListener("hashchange", () => { if (!noInicio()) fechar(); });

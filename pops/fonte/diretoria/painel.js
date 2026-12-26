@@ -46,9 +46,17 @@ const AREAS = {
 };
 let area = null, aberto = null;
 
+const cliente = (o) => (sb ||= createClient(o.url, o.key, { auth: { persistSession: true, storageKey: 'aratan-pops-diretoria' } }));
+// Chave de acesso atual, renovada se tiver vencido. Vazia = a pessoa não está mais dentro. Sem conexão, dá erro.
+export async function acessoAtual(o) {
+  const { data, error } = await cliente(o).auth.getSession();
+  if (error && (error.name === 'AuthRetryableFetchError' || !error.status)) throw error;
+  return data.session?.access_token || '';
+}
+
 export function montar(el, o) {
   raiz = document.createElement('div'); el.replaceChildren(raiz); opts = o;
-  sb = createClient(o.url, o.key, { auth: { persistSession: true, storageKey: 'aratan-pops-diretoria' } });
+  cliente(o); sb.auth.onAuthStateChange(() => setTimeout(acessoMudou));   // entrou ou saiu: destrava ou trava o resto do app
   travaMontar(sb, raiz, sair);
   document.addEventListener('visibilitychange', () => { if (document.hidden && !area && !bioUsando) aberto = null; });   // saiu do app na tela de escolha
   rota(location.hash);

@@ -32,9 +32,10 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
   const U = 'http://localhost:8767/pops/', foto = (n, full = true) => pg.screenshot({ path: `${OUT}/${n}.png`, fullPage: full }), txt = (s) => pg.locator(s).textContent();
   const entrar = async () => { await pg.fill('#pUsu', 'roberto'); await pg.fill('#pSen', 'segredo1'); await pg.click('#pEntrar'); };
   // Banco ainda sem a leitura: nada quebra
-  await pg.goto(U); await pg.click('#opLeitura'); await entrar(); await pg.waitForSelector('text=ainda está sendo ativada'); chk('sem o banco: avisa e não quebra', true);
+  await pg.goto(U + '#leitura'); await entrar(); await pg.waitForSelector('text=ainda está sendo ativada'); chk('sem o banco: avisa e não quebra', true);
   await pg.goto(U + '#ponto'); await pg.waitForSelector('[data-ponto=entrada].p-grande'); await pg.waitForTimeout(400); chk('sem o banco: ponto segue normal, sem lembrete', (await pg.locator('#pLeitura .alert').count()) === 0);
   spawnSync('psql', ['-q', '-h', PG, '-p', '5544', '-U', 'postgres', '-d', 'ponto', '-f', path.join(__dirname, 'supabase-leitura.sql'), '-f', path.join(__dirname, 'supabase-leitura.sql')]);
+  require('./textos-teste.cjs').carregar(sql);
   await pg.goto(U + '#leitura'); await pg.reload(); await pg.waitForSelector('text=ainda não liberou'); chk('antes da aprovação não cobra leitura', true);
   // Diretoria aprova
   await pg.goto(U + '#diretoria-operacional'); await pg.fill('#dEmail', 'd@x.com'); await pg.fill('#dSenha', 'x'); await pg.click('#dEntrar'); await pg.click('[data-aba=leitura]');

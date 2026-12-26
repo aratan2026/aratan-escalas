@@ -9,9 +9,9 @@ const SB_KEY = "__SB_KEY__";
 const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimento interno do condomínio", regulamento: "Regulamento Interno da ARATAN" };
 const CONV = { modo: "", login: null, codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
 
-// "sair": o pedido termina mesmo se a tela fechar no meio.
-async function convRpc(fn, args, sair){
-  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args), keepalive: !!sair });
+// "sair": o pedido termina mesmo se a tela fechar no meio. "chave": acesso da diretoria.
+async function convRpc(fn, args, sair, chave){
+  const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json", ...(chave ? { Authorization: "Bearer " + chave } : {}) }, body: JSON.stringify(args), keepalive: !!sair });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; e.status = r.status; throw e; }
   return j;
@@ -41,7 +41,7 @@ function convGps(){
 }
 
 function convToken(){ return (typeof PONTO !== "undefined" && PONTO.token) || localStorage.getItem("ara_ponto") || ""; }
-function convLimparLogin(){ if (typeof PONTO !== "undefined") PONTO.token = ""; localStorage.removeItem("ara_ponto"); }
+function convLimparLogin(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); }
 
 async function convIniciar(){
   CONV.erro = ""; CONV.carregando = true; convPintar();
@@ -62,7 +62,7 @@ async function convIniciar(){
   }
   if (r.erro === "sem_ponto") { CONV.modo = "codigo"; return convIniciarCodigo(); }
   CONV.modo = "login"; CONV.login = null; CONV.trechos = null; CONV.condo = null;
-  if (convToken()) { convLimparLogin(); CONV.erro = r.mensagem || "Seu acesso expirou. Entre de novo."; }
+  if (convToken()) { convLimparLogin(); CONV.erro = PONTO.aviso = r.mensagem || "Seu acesso expirou. Entre de novo."; acessoMudou(); }
   convPintar();
 }
 
@@ -87,10 +87,10 @@ function convPintarLogin(el){
       <div class="conv-s">Olá, ${esc(CONV.login.colaborador || "")}. ${docs ? "Uso: " + esc(docs) + " + Regulamento ARATAN." : "Este condomínio ainda não tem convenção enviada; uso o Regulamento ARATAN."}</div>
       ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
       <button class="conv-sair" type="button" id="convSair">Sair</button></div>`;
-    document.getElementById("convSair").onclick = () => { const t = convToken(); if (t) pontoEncerrar(t); convLimparLogin(); Object.assign(CONV, { login: null, condo: null, trechos: null, erro: "" }); convPintar(); if (window.__ultimoResultado && $("#out").innerHTML) render(); };
+    document.getElementById("convSair").onclick = () => { const t = convToken(); if (t) pontoEncerrar(t); convLimparLogin(); Object.assign(CONV, { login: null, condo: null, trechos: null, erro: "" }); convPintar(); acessoMudou(); if (window.__ultimoResultado && $("#out").innerHTML) render(); };
     return;
   }
-  el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do seu condomínio</div><div class="conv-s">Entre com o seu usuário e senha (os mesmos do ponto) para ver, junto do POP, os artigos da convenção e do regimento do seu condomínio e do Regulamento ARATAN. O POP aparece mesmo sem entrar.</div>
+  el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do seu condomínio</div><div class="conv-s">Você está com o acesso da diretoria. Para ver também, junto do POP, os artigos da convenção e do regimento de um condomínio, entre com um usuário e senha de colaborador (os mesmos do ponto).</div>
     ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}
     ${bioBotao("ponto")}<form class="conv-f" id="convLogin"><input id="convUsu" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"><input id="convSen" type="password" placeholder="Senha" autocomplete="current-password"><button class="ghost" type="submit" id="convEntrar">Entrar</button></form></div>`;
   bioLigarBotao(el, "ponto", r => {

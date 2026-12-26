@@ -9,7 +9,7 @@ const URL_APP = 'http://localhost:8767/pops/';
 let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ ') + n); c ? ok++ : falhas++; };
 (async () => {
   const b = await chromium.launch(), erros = [];
-  const abrir = async (userAgent, hash = '') => { const c = await b.newContext({ viewport: { width: 393, height: 800 }, ...(userAgent ? { userAgent, isMobile: true, hasTouch: true } : {}) }); await c.route('**/*.supabase.co/**', (r) => r.abort()); const p = await c.newPage(); p.on('pageerror', (e) => erros.push(e.message)); await p.goto(URL_APP + hash); return p; };
+  const abrir = async (userAgent, hash = '') => { const c = await b.newContext({ viewport: { width: 393, height: 800 }, ...(userAgent ? { userAgent, isMobile: true, hasTouch: true } : {}) }); await c.route('**/*.supabase.co/**', (r) => r.abort()); const p = await c.newPage(); if (hash !== '#visita') await p.addInitScript(() => localStorage.setItem('ara_ponto', 'tok')); p.on('pageerror', (e) => erros.push(e.message)); await p.goto(URL_APP + hash); return p; };
   const convite = (p, outcome) => p.evaluate((o) => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.__chamou = true; }; e.userChoice = Promise.resolve({ outcome: o }); window.dispatchEvent(e); }, outcome);
   const folhas = (p) => p.locator('.folha').count();
   await Promise.all([
@@ -18,6 +18,7 @@ let ok = 0, falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ '
     (async () => { const p = await abrir(ANDROID, '#ponto'); await convite(p, 'accepted'); chk('não aparece por cima do ponto', await folhas(p) === 0); })(),
     (async () => { const p = await abrir(ANDROID); await p.waitForSelector('.folha', { timeout: 8000 }); chk('Android sem convite automático: mostra o caminho', /Adicionar à tela inicial/.test(await p.locator('.folha').textContent())); })(),
     (async () => { const p = await abrir(IPHONE); await p.waitForSelector('.folha'); chk('iPhone: mostra o caminho', /Adicionar à Tela de Início/.test(await p.locator('.folha').textContent())); })(),
+    (async () => { const p = await abrir(ANDROID, '#visita'); await convite(p, 'accepted'); await p.waitForTimeout(4500); chk('visitante sem login: não convida', await folhas(p) === 0 && !(await p.locator('.instalar').isVisible())); await p.evaluate(() => { PONTO.token = 'tok'; localStorage.setItem('ara_ponto', 'tok'); acessoMudou(); }); chk('entrou: convida', await folhas(p) === 1); })(),
     (async () => { const p = await abrir(); await p.waitForTimeout(4500); chk('computador: não aparece sozinho', await folhas(p) === 0); })(),
   ]);
   chk('sem erros de JavaScript', erros.length === 0); if (erros.length) console.log(erros);

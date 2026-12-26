@@ -100,7 +100,7 @@ const TELEFONES = [
 ];
 
 /** Primeiros passos fixos (não dependem de IA). */
-const PRIMEIROS_PASSOS = [];
+let PRIMEIROS_PASSOS = [];   // texto só no banco (pops_textos, "primeiros_passos"): chega depois do login
 function detectarRiscoDeVida(texto) {
   const n = norm(texto); const categorias = [];
   for (const [id, c] of Object.entries(CATEGORIAS)) { const t = c.termos.filter((x) => has(n, x)); if (t.length) categorias.push({ id, nome: c.nome, termos: t }); }
@@ -128,4 +128,4 @@ function detectarMoradorAlterado(texto) {
   return { alterado: termos.length > 0 && !colaborador, termos };
 }
 
-const PASSOS_ALTERADO = [];
+let PASSOS_ALTERADO = [];   // texto só no banco (pops_textos, "passos_alterado"): chega depois do login

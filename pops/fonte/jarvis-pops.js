@@ -69,5 +69,5 @@
   });
 
   // Relato que chegou por link (?relato= ou ?q=), por exemplo vindo do Jarvis das escalas.
-  if (window.__ultimoResultado && J.ui) { J.ui.abrir(false); J.ui.responder(fala(window.__ultimoResultado)); }
+  window.__jarvisResponder = function () { if (window.__ultimoResultado && J.ui) { J.ui.abrir(false); J.ui.responder(fala(window.__ultimoResultado)); } };
 })();

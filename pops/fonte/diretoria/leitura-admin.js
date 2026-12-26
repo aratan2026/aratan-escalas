@@ -14,7 +14,8 @@ const ORDEM = ['006', '010', '007', '005', '003', '002', '004', '012', '011', '0
 export const ordenar = (pops) => { const i = (p) => (ORDEM.indexOf(p.code) + 1) || 999; return [...pops].sort((a, b) => i(a) - i(b) || a.code.localeCompare(b.code)); };
 
 export async function abaLeitura(el, sb, opts) {
-  const pops = ordenar(opts.pops);
+  const txt = await sb.rpc('pops_textos_ler'); if (txt.error || !txt.data.ok) { el.innerHTML = erroHtml(txt.error || new Error(txt.data.mensagem)); return; }
+  const pops = ordenar(txt.data.pops);
   const [est, col] = await Promise.all([sb.rpc('leitura_estado', { p_pops: pops }), sb.rpc('ponto_listar_colaboradores')]);
   if (est.error || col.error) { el.innerHTML = erroHtml(est.error || col.error); return; }
   const e = est.data, muda = [...e.novos, ...e.alterados, ...e.retirados].length, hoje = new Date();

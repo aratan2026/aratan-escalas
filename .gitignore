@@ -1,1 +1,4 @@
 node_modules/
+# Textos dos POPs: só no banco, nunca no repositório público
+pops/fonte/pops.json
+pops/fonte/orientacoes.json

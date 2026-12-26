@@ -1,33 +1,37 @@
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
+const dirModulo = () => import("./diretoria.js?v=__DIR_VER__");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
-  const TITULOS = { inicio: "Início", pops: "Assistente de POPs", leitura: "POP do dia", ranking: "Ranking", profissionais: "Profissionais", ponto: "Ponto", dir: "Diretoria" };
-  const COM_LOGIN = ["ponto", "leitura", "ranking", "profissionais"]; // usam o mesmo login e a mesma área
+  const TITULOS = { inicio: "Início", entrar: "Entrar", pops: "Assistente de POPs", leitura: "POP do dia", ranking: "Ranking", profissionais: "Profissionais", ponto: "Ponto", dir: "Diretoria" };
+  const COM_LOGIN = ["entrar", "ponto", "leitura", "ranking", "profissionais"]; // usam o mesmo login e a mesma área
   let painel = null, atual = "";
   const abrirDir = async () => {
     if (painel) return;
     box.innerHTML = '<div class="card">Carregando o acesso da diretoria…</div>';
-    try { painel = await import("./diretoria.js?v=__DIR_VER__"); painel.montar(box, { url: SB_URL, key: SB_KEY, pops: POPS, popCompleto, voltar: () => { location.hash = ""; } }); }
+    try { painel = await dirModulo(); painel.montar(box, { url: SB_URL, key: SB_KEY, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
   const rota = () => {
     const h = location.hash.slice(1), q = new URLSearchParams(location.search);
-    const tela = COM_LOGIN.includes(h) ? h : /^diretoria(-|$)/.test(h) ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
+    acessoPintar();
+    let tela = COM_LOGIN.includes(h) ? h : /^diretoria(-|$)/.test(h) ? "dir" : h === "pops" || (!h && !atual && (q.get("q") || q.get("relato"))) ? "pops" : "inicio";
+    const semLogin = tela === "pops" && !acessoLogado(); if (semLogin) tela = "entrar";   // POP só para quem entrou
+    if (tela === "entrar") PONTO.destino = semLogin ? "pops" : "entrar";
     document.body.classList.toggle("modo-contab", h.startsWith("diretoria-contabilidade"));
     if (tela === "dir" && painel && painel.rota) painel.rota(location.hash);
     if (tela === atual) return;
     if (COM_LOGIN.includes(atual)) { pontoParar(); leituraParar(); }
     atual = tela;
     document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + (COM_LOGIN.includes(tela) ? "ponto" : tela));
-    PONTO.destino = COM_LOGIN.includes(tela) ? tela : "ponto"; PONTO.pulou = false;
+    if (tela !== "entrar") PONTO.destino = COM_LOGIN.includes(tela) ? tela : "ponto"; PONTO.pulou = false;
     sub.textContent = TITULOS[tela]; btn.innerHTML = tela === "inicio" ? ic("cadeado") + "Login da Diretoria" : ic("voltar") + "Início";
     document.querySelectorAll(".dock a").forEach(a => a.dataset.tela === tela ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     window.scrollTo(0, 0); relogioTique();
-    if (tela === "pops") convIniciar(); else if (COM_LOGIN.includes(tela)) pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
+    if (tela === "pops") { popsAbrir(); convIniciar(); } else if (COM_LOGIN.includes(tela)) pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
   };
   btn.onclick = () => { location.hash = atual === "inicio" ? "diretoria" : ""; if (atual !== "inicio" && !location.hash) rota(); };
-  window.addEventListener("hashchange", rota);
+  window.addEventListener("hashchange", rota); window.aratanRota = rota;
   rota();
 })();

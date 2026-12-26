@@ -406,6 +406,11 @@ body.modo-dir.travado #compr{display:none}
 @media (min-width:900px){header{display:grid;grid-template-columns:1fr auto 1fr;padding-top:16px;padding-bottom:16px}.hdr-logo{height:92px;grid-column:2}.hdr-r{grid-column:3;grid-row:1;justify-self:end}}
 @media (max-width:350px){.opcoes{grid-template-columns:1fr}.hdr-logo{height:34px}}
 @media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}.radar i:first-child{opacity:.5}}
+/* Sem login: a tela inicial é só vitrine */
+.op-c{display:none;color:var(--grey);margin:0}main.sem-pops>:not(#popsEstado){display:none}
+body:not(.visitante) .so-visita,body.visitante :is(.so-equipe,.dock,#instalarInicio){display:none!important}
+.visitante #inicio .opcao{position:relative;pointer-events:none;cursor:default;opacity:.82}.visitante #inicio .op-s{display:none}.visitante #inicio .op-c{display:block;position:absolute;top:16px;right:16px;font-size:18px}
+.visitante #inicio .topo{padding-bottom:62px}.entrada{margin:-38px 0 12px;position:relative;z-index:1}.entrada>b{color:var(--navy);font-size:18px}.entrada p{margin:4px 0 0}.entrada .row>*{flex:1 1 150px;text-align:center}.visitante #inicio .opcoes{margin-top:0}
 @media print{.dock,.folha{display:none!important}}
 /* Papel timbrado (comprovantes e relatórios): continua como era */
 #compr .kicker{letter-spacing:.12em;text-transform:uppercase;font-size:12px}#compr .who{letter-spacing:.06em;text-transform:uppercase;font-size:12px}
@@ -415,19 +420,21 @@ body.modo-dir.travado #compr{display:none}
 <body>
 __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.png" width="1000" height="332" alt="ARATAN Gerenciamento e Supervisão"><div class="hdr-r"><div class="sub" id="subTela">Início</div><button class="hdr-btn" id="btnDir" type="button"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg>Login da Diretoria</button></div></header>
 <section id="inicio" class="tela">
-  <div class="topo"><div class="mostrador" data-relogio></div><h1><span id="saudacao">Olá</span>. O que você quer fazer?</h1></div>
+  <div class="topo"><div class="mostrador" data-relogio></div><h1 class="so-equipe"><span id="saudacao">Olá</span>. O que você quer fazer?</h1><h1 class="so-visita">Conheça o aplicativo da equipe ARATAN</h1></div>
+  <div class="card so-visita entrada"><b>Acesso exclusivo da equipe</b><p class="muted">Abaixo você vê o que o aplicativo tem. Para abrir, é preciso entrar.</p><div class="row"><a class="primary btnlink" href="#entrar"><svg class="ic" aria-hidden="true"><use href="#i-equipe"/></svg>Sou colaborador</a><a class="ghost btnlink" href="#diretoria"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg>Sou da diretoria</a></div></div>
   <div class="opcoes">
-    <a class="opcao larga" href="#pops"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-pops"/></svg></span><span><b>Assistente de POPs</b><small>Descreva uma ocorrência e veja o procedimento certo. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
-    <a class="opcao" href="#leitura" id="opLeitura"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg></span><span><b>POP do dia</b><small>Leitura obrigatória: um procedimento por dia, com o seu ciente.</small></span></a>
-    <a class="opcao" href="#ponto"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg></span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída no posto, com a sua localização.</small></span></a>
-    <a class="opcao larga" href="#ranking"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg></span><span><b>Ranking geral da Aratan</b><small>Quem mais pontua nas provinhas: hoje, na semana, no mês e no geral.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
-    <a class="opcao larga" href="#profissionais"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-ferramenta"/></svg></span><span><b>Profissionais validados</b><small>Encanador, vidraceiro, eletricista: ache e chame no WhatsApp. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg></a>
+    <a class="opcao larga" href="#pops"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-pops"/></svg></span><span><b>Assistente de POPs</b><small>Descreva uma ocorrência e veja o procedimento certo. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
+    <a class="opcao" href="#leitura" id="opLeitura"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-livro"/></svg></span><span><b>POP do dia</b><small>Leitura obrigatória: um procedimento por dia, com o seu ciente.</small></span><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
+    <a class="opcao" href="#ponto"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg></span><span><b>Ponto do colaborador</b><small>Registre entrada, almoço e saída no posto, com a sua localização.</small></span><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
+    <a class="opcao larga" href="#ranking"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg></span><span><b>Ranking geral da Aratan</b><small>Quem mais pontua nas provinhas: hoje, na semana, no mês e no geral.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
+    <a class="opcao larga" href="#profissionais"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-ferramenta"/></svg></span><span><b>Profissionais validados</b><small>Encanador, vidraceiro, eletricista: ache e chame no WhatsApp. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
   </div>
   <div id="instalarInicio"></div>
 </section>
 <section id="ponto" class="tela"></section>
 <section id="dir" class="tela"></section>
 <main>
+  <div id="popsEstado"></div>
   <section class="hero">
     <img src="data:image/jpeg;base64,__LOGO__" alt="Aratan">
     <div class="kicker">Gerência e Supervisão</div>
@@ -454,7 +461,7 @@ __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.pn
 
   <section class="card">
     <details>
-      <summary>Ver todos os 15 POPs</summary>
+      <summary id="todosN">Ver todos os POPs</summary>
       <ul class="list-all" id="todos"></ul>
     </details>
   </section>
@@ -463,10 +470,9 @@ __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.pn
 <footer><i>A excelência de ser bem cuidado, todos os dias.</i>POPs em Minuta 0.1, sujeitos à aprovação da Direção (RIC-ARA-001, Art. 571). Este assistente orienta; não substitui o julgamento do profissional nem o acionamento de emergência.</footer>
 
 <script>
-const POPS = __POPS__;
+let POPS = [], BY = {};   // os textos ficam só no banco e chegam depois do login (acesso.js)
 __REGRAS__
 
-const BY = Object.fromEntries(POPS.map(p => [p.code, p]));
 const $ = s => document.querySelector(s);
 const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -682,14 +688,12 @@ $("#btn").onclick = render;
 $("#limpar").onclick = () => { $("#relato").value = ""; $("#out").innerHTML = ""; $("#relato").focus(); };
 $("#relato").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) render(); });
 document.querySelectorAll(".chip").forEach(b => b.onclick = () => { $("#relato").value = b.textContent; render(); });
-$("#todos").innerHTML = POPS.map(p => `<li><a href="#" data-pop="${p.code}"><b>${p.code.slice(4)}</b> · ${esc(p.title)}</a></li>`).join("");
 // Ditado por voz, quando o navegador permite.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR){
   const mic = $("#mic"); mic.style.display = "inline-block";
   mic.onclick = () => { try { const r = new SR(); r.lang = "pt-BR"; r.interimResults = false; mic.innerHTML = ic("mic") + "Ouvindo…"; mic.classList.add("ouvindo"); r.onresult = ev => { const t = ev.results[0][0].transcript; const ta = $("#relato"); ta.value = (ta.value ? ta.value.trim() + " " : "") + t; }; r.onend = () => { mic.innerHTML = ic("mic") + "Ditar"; mic.classList.remove("ouvindo"); }; r.onerror = () => { mic.textContent = "Ditado indisponível aqui"; }; r.start(); } catch(e){ mic.textContent = "Ditado indisponível aqui"; } };
 }
-try { const q = new URLSearchParams(location.search).get("q") || new URLSearchParams(location.search).get("relato"); if (q){ $("#relato").value = q; render(); } } catch(e){}
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 if (typeof module !== "undefined") module.exports = {analisar, local, norm};
 </script>
