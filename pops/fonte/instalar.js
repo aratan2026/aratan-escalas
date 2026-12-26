@@ -32,7 +32,7 @@
     fechar();
     const direto = !!window.__instalar;
     folha = document.createElement("section"); folha.className = "folha"; folha.setAttribute("role", "dialog"); folha.setAttribute("aria-labelledby", "instT");
-    folha.innerHTML = `<div class="folha-t"><img src="../assets/icon-192.png" width="56" height="56" alt=""><div><h2 id="instT">Instale o app da ARATAN</h2><p>Abre direto pelo ícone, sem precisar procurar o link.</p></div></div>
+    folha.innerHTML = `<div class="folha-t"><img src="../assets/app-aratan-192.png" width="56" height="56" alt=""><div><h2 id="instT">Instale o app da ARATAN</h2><p>Abre direto pelo ícone, sem precisar procurar o link.</p></div></div>
       ${direto ? "" : caminho()}<div class="row">${direto ? `<button class="primary" type="button" data-sim>${ic("baixar")}Instalar agora</button>` : ""}<button class="ghost" type="button" data-nao>${direto ? "Agora não" : "Entendi"}</button></div>`;
     document.body.append(folha);
     if (direto) folha.querySelector("[data-sim]").onclick = instalar;

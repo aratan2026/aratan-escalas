@@ -1,5 +1,5 @@
 {
-  "name": "ARATAN · POPs e Ponto",
+  "name": "ARATAN",
   "short_name": "ARATAN",
   "description": "Assistente de POPs e ponto do colaborador com localização",
   "lang": "pt-BR",
@@ -7,21 +7,21 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0E2545",
+  "background_color": "#FFFFFF",
   "theme_color": "#0E2545",
   "icons": [
     {
-      "src": "../assets/icon-192.png",
+      "src": "../assets/app-aratan-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "../assets/icon-512.png",
+      "src": "../assets/app-aratan-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "../assets/icon-maskable-512.png",
+      "src": "../assets/app-aratan-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
