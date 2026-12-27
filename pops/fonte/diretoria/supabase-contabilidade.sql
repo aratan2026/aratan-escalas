@@ -210,3 +210,60 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.fin_tentar(text) from public, anon, authenticated;
 do $$ begin grant select, delete on public.fin_tentativas to service_role; grant execute on function public.fin_tentar(text) to service_role; exception when undefined_object then null; end $$;
+
+-- ---------- Contas de todo mês ----------
+-- Cada conta vira, no começo do mês, um gasto previsto e a parte de cada sócio, também prevista (aparece como "Pendente").
+-- Sem valor, a conta fica guardada e não lança nada. "gerada_ate" evita repetir: excluir um lançamento do mês não o traz de volta.
+create table if not exists public.fin_recorrentes (
+  id uuid primary key default gen_random_uuid(),
+  descricao text not null check (btrim(descricao) <> ''),
+  natureza text not null default 'despesa' check (natureza in ('despesa', 'investimento')),
+  categoria text not null default '',
+  valor numeric(12,2) check (valor >= 0.01),
+  dia int not null default 5 check (dia between 1 and 31),                -- mês mais curto: vale o último dia
+  comeca date not null,                                                  -- primeiro mês
+  socios uuid[] not null default '{}',                                   -- quem divide em partes iguais; vazio = paga o caixa
+  ativa boolean not null default true,
+  gerada_ate date,
+  criado_em timestamptz not null default now()
+);
+alter table public.fin_recorrentes enable row level security;
+revoke all on public.fin_recorrentes from public, anon, authenticated;
+grant select, insert, delete on public.fin_recorrentes to authenticated;
+grant update (descricao, natureza, categoria, valor, dia, comeca, socios, ativa) on public.fin_recorrentes to authenticated;
+do $$ begin
+  create policy admin_tudo on public.fin_recorrentes for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy socio_le on public.fin_recorrentes for select to authenticated using ((select public.fin_leitor()));
+exception when duplicate_object then null; end $$;
+
+-- Lança o que falta até o mês atual. O painel chama ao abrir (diretoria ou sócio); quem chama não escolhe nada.
+create or replace function public.fin_gerar_recorrentes() returns int
+language plpgsql security definer set search_path = '' as $$
+declare r public.fin_recorrentes; m date; v_dia date; v_mes text; v_hoje date := date_trunc('month', now() at time zone 'America/Sao_Paulo')::date; n int := 0; q int; i int; v_cent bigint; s uuid[];
+begin
+  if not (coalesce(public.is_admin(), false) or coalesce(public.fin_leitor(), false)) then raise exception 'Sem acesso.' using errcode = '42501'; end if;
+  for r in select * from public.fin_recorrentes where coalesce(gerada_ate, '-infinity') < v_hoje and date_trunc('month', comeca)::date <= v_hoje and (valor is not null or not ativa) for update loop
+    m := greatest(date_trunc('month', r.comeca)::date, (r.gerada_ate + interval '1 month')::date);
+    if r.ativa then
+      s := array(select x.id from public.fin_socios x where x.id = any (r.socios) order by x.nome, x.id); q := cardinality(s); v_cent := round(r.valor * 100);
+      while m <= v_hoje loop
+        v_dia := least(m + r.dia - 1, (m + interval '1 month - 1 day')::date);
+        v_mes := (array['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'])[extract(month from m)::int] || '/' || extract(year from m)::int;
+        insert into public.fin_lancamentos (data, natureza, descricao, categoria, projeto, valor, pago, observacao) values (v_dia, r.natureza, r.descricao || ', ' || v_mes, r.categoria, r.descricao, r.valor, false, 'Conta de todo mês.');
+        for i in 1..q loop   -- os centavos que sobram da divisão ficam com os primeiros
+          if v_cent / q + (case when i <= v_cent % q then 1 else 0 end) > 0 then
+            insert into public.fin_lancamentos (data, natureza, descricao, projeto, valor, socio_id, pago, observacao)
+            values (v_dia, 'aporte', 'Parte de ' || v_mes || ': ' || r.descricao, r.descricao, (v_cent / q + case when i <= v_cent % q then 1 else 0 end) / 100.0, s[i], false, 'Conta de todo mês.');
+          end if;
+        end loop;
+        n := n + 1; m := (m + interval '1 month')::date;
+      end loop;
+    end if;
+    update public.fin_recorrentes set gerada_ate = v_hoje where id = r.id;   -- desligada: os meses parados não voltam depois
+  end loop;
+  return n;
+end $$;
+revoke all on function public.fin_gerar_recorrentes() from public, anon;
+grant execute on function public.fin_gerar_recorrentes() to authenticated;

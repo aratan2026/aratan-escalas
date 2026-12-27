@@ -32,6 +32,7 @@ export async function abrirContabilidade(el, sb, { leitor = false, email = '', s
   X = { el, sb, leitor, email, sair, aviso: '' }; D = null; Object.assign(E, { periodo: '', busca: '', nat: '', mes: '', y: 0, sub: '' });
   el.innerHTML = '<div class="card">Carregando…</div>';
   if (leitor) await registrar();
+  await sb.rpc('fin_gerar_recorrentes');   // lança as contas de todo mês que faltam; sem rede, o painel abre do mesmo jeito
   if (!await ler()) return;
   if (X.padrao && comSenha) return telaSenhaPadrao();
   moldura();
@@ -45,7 +46,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && X?
 async function ler() {
   const { el, sb, leitor } = X, x = X;
   const todos = async () => { const r = []; for (;;) { const { data, error } = await sb.from('fin_lancamentos').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).order('id').range(r.length, r.length + 999); if (error) return { error }; r.push(...data); if (data.length < 1000) return { data: r }; } };
-  const [l, s, c, a] = await Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id')]);
+  const [l, s, c, a, rec] = await Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id'), sb.from('fin_recorrentes').select('*').order('criado_em')]);
   if (x !== X || !el.isConnected) return false;
   const erro = l.error || s.error || c.error || a.error;
   if (erro) {
@@ -57,7 +58,7 @@ async function ler() {
   // Quem não é investidor (diretores) fica fora das telas e do relatório: some o aporte em bens, que não passa pelo caixa.
   // Dinheiro deles que entrou ou saiu do caixa continua na lista, para o saldo fechar, com o nome "Diretoria".
   const fora = new Set(s.data.filter((y) => y.investidor === false).map((y) => y.id));
-  D = { lanc: l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
+  D = { lanc: l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, rec: rec.data || [], condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
   return true;
 }
 function moldura() {
@@ -67,18 +68,18 @@ function moldura() {
     <div class="ctAviso" role="status"></div><div class="ctC"></div></div></div>`;
   contabRota();
 }
-const TELAS = { resumo: telaGeral, lancamentos: telaLista, item: telaItem, novo: telaNovo, corrigir: telaCorrigir, socios: telaSocios, entenda: telaEntenda, conta: telaConta };
+const TELAS = { resumo: telaGeral, lancamentos: telaLista, item: telaItem, novo: telaNovo, corrigir: telaCorrigir, socios: telaSocios, entenda: telaEntenda, conta: telaConta, mensais: telaMensais };
 export async function contabRota() {
   const alvo = X?.el.querySelector('.ctC'); if (!alvo || !D) return;
-  let [sub, arg] = location.hash.slice(BASE.length + 1).split('/'); if (!TELAS[sub] || (X.leitor && ['novo', 'corrigir'].includes(sub))) sub = 'resumo';
+  let [sub, arg] = location.hash.slice(BASE.length + 1).split('/'); if (!TELAS[sub] || (X.leitor && ['novo', 'corrigir', 'mensais'].includes(sub))) sub = 'resumo';
   if (E.sub === 'lancamentos') E.y = E.yv || 0;
   E.sub = sub;
-  X.el.querySelectorAll('[data-sub]').forEach((a) => { const on = a.dataset.sub === ({ item: 'lancamentos', corrigir: 'lancamentos' }[sub] || sub); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  X.el.querySelectorAll('[data-sub]').forEach((a) => { const on = a.dataset.sub === ({ item: 'lancamentos', corrigir: 'lancamentos', mensais: 'novo' }[sub] || sub); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   X.el.querySelector('.ctAviso').innerHTML = X.aviso; const depois = X.depois; X.aviso = ''; X.depois = null;
   const c = document.createElement('div'); c.className = `ctC ctT-${sub}`; alvo.replaceWith(c); TELAS[sub](c, arg); if (depois) depois(X.el.querySelector('.ctAviso'));
   window.scrollTo(0, sub === 'lancamentos' && !X.el.querySelector('.ctAviso').innerHTML ? E.y : 0);
   // Ficou aberta um tempo: busca de novo o que mudou, sem mexer em formulário.
-  if (Date.now() - D.em > 12e4 && !['novo', 'corrigir', 'conta', 'socios'].includes(sub)) { D.em = Date.now(); if (await ler() && c.isConnected) { c.replaceChildren(); TELAS[sub](c, arg); } }
+  if (Date.now() - D.em > 12e4 && !['novo', 'corrigir', 'conta', 'socios', 'mensais'].includes(sub)) { D.em = Date.now(); if (await ler() && c.isConnected) { c.replaceChildren(); TELAS[sub](c, arg); } }
 }
 window.addEventListener('scroll', () => { if (E.sub === 'lancamentos') E.yv = window.scrollY; }, { passive: true });
 // Depois de salvar: lê de novo e mostra o aviso na tela pedida.
@@ -183,6 +184,7 @@ function telaGeral(c) {
     <section class="card"><h2>A pagar e a receber</h2>${prev.length ? `<p class="muted">A pagar ${reais(pagar)} · A receber ${reais(receber)}. Ainda não contam no saldo.</p>${prev.slice(0, 4).map(umPrev).join('')}${prev.length > 4 ? `<details><summary>Ver mais ${prev.length - 4}</summary>${prev.slice(4).map(umPrev).join('')}</details>` : ''}` : '<p class="muted">Nada previsto.</p>'}<div class="ctMsg"></div></section>
     <section class="card"><h2>Últimos lançamentos</h2>${ult.length ? ult.map((l) => linha(l, socio, condo)).join('') : '<p class="muted">Nenhum lançamento neste período.</p>'}<a class="ctMais" href="${url('lancamentos')}">Ver todos${ic('seta')}</a></section>
     <section class="card"><h2>Em poucas palavras</h2>${leitura(r).map((p) => `<p>${p}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}<a class="ctMais" href="${url('entenda')}">Entenda cada termo${ic('seta')}</a></section>
+    ${cartaoMensais()}
     ${cds.length ? `<section class="card"><h2>Resultado por condomínio</h2>${cds.map((x) => `<div class="aL"><div class="ctLin"><b>${esc(x.nome)}</b><b>${x.resultado > 0 ? 'Lucro' : x.resultado < 0 ? 'Prejuízo' : 'Zerado'} ${reais(Math.abs(x.resultado))}</b></div><div class="muted">Receita ${reais(x.receita)} · Despesa ${reais(x.despesa)}${x.investimento ? ` · Investimento ${reais(x.investimento)}` : ''}</div></div>`).join('')}</section>` : ''}
     <section class="card"><h2>Relatório do período</h2><p class="muted">Resumo, gráfico, o que cada investidor colocou e todos os lançamentos.</p><div class="ctRelB"><button class="primary ctPdf" type="button">${ic('doc')}Abrir em PDF</button><button class="ghost ctEnv" type="button">${ic('partilhar')}Enviar</button><button class="ghost ctCsv" type="button">${ic('baixar')}Planilha</button></div></section></div>`;
   const fila = c.querySelector('.ctMeses'), on = fila.querySelector('[aria-pressed=true]'); if (on) fila.scrollLeft = Math.max(0, on.offsetLeft - fila.offsetLeft - 90);
@@ -280,7 +282,7 @@ function telaItem(c, id) {
 
 // Primeiro a pergunta "o que aconteceu?"; depois, só os campos daquele tipo.
 function telaNovo(c, n) {
-  if (!NAT[n]) { c.innerHTML = `<h2 class="ctTit">O que aconteceu?</h2><div class="ctFatos">${Object.entries(FATO).map(([k, [t, d]]) => `<a class="card" href="${url('novo', k)}">${pastilha(k)}<span><b>${t}</b><small>${d}</small></span>${ic('seta')}</a>`).join('')}</div>`; return; }
+  if (!NAT[n]) { c.innerHTML = `<h2 class="ctTit">O que aconteceu?</h2><div class="ctFatos">${Object.entries(FATO).map(([k, [t, d]]) => `<a class="card" href="${url('novo', k)}">${pastilha(k)}<span><b>${t}</b><small>${d}</small></span>${ic('seta')}</a>`).join('')}<a class="card" href="${url('mensais')}"><span class="ctPas" style="--c:${NAT.despesa.cor}">${ic('relogio')}</span><span><b>Conta de todo mês</b><small>Lança sozinha e divide entre os sócios</small></span>${ic('seta')}</a></div>`; return; }
   c.innerHTML = `${voltar(url('novo'), 'Trocar o tipo')}<section class="card"><div class="ctFTopo">${pastilha(n)}<span>${NAT[n].nome}</span></div><h2>${FATO[n][0]}</h2><p class="muted ctDica"></p>${formLanc(null, n)}</section>`; ligarForm(c);
 }
 function telaCorrigir(c, id) {
@@ -360,6 +362,40 @@ function ligarComprovantes(raiz, sb, erro) {
     if (w) { w.opener = null; w.location = data.signedUrl; } else location.href = data.signedUrl; }; });
 }
 
+
+// ---------- Contas de todo mês ----------
+const divisao = (x) => { const n = D.todos.filter((s) => x.socios.includes(s.id)); if (!n.length) return 'Paga pelo caixa da empresa'; return n.length === 1 ? `Paga por ${esc(n[0].nome)}` : `${x.valor ? `${reais(Math.floor(cent(x.valor) / n.length))} para cada: ` : 'Partes iguais: '}${n.map((s) => esc(s.nome)).join(' e ')}`; };
+const quandoVence = (x) => (x.comeca.slice(0, 7) > hojeISO().slice(0, 7) ? `Todo dia ${x.dia}, a partir de ${mesTxt(x.comeca.slice(0, 7))}` : `Todo dia ${x.dia}`);
+const linhaMensal = (x) => `<div class="ctDes"><div class="ctLin"><span>${esc(x.descricao)}</span><b>${x.valor ? reais(cent(x.valor)) : ''}</b></div>${!x.ativa ? '<span class="tag">Parada</span>' : x.valor ? '' : '<span class="tag gold">Falta informar o valor</span>'}<div class="muted">${quandoVence(x)}<br>${divisao(x)}</div></div>`;
+function cartaoMensais() {
+  const xs = D.rec.filter((x) => x.ativa && (x.valor || !D.leitor)); if (!xs.length) return '';
+  return `<section class="card ctMens"><h2>Contas de todo mês</h2>${xs.map(linhaMensal).join('')}${D.leitor ? '' : `<a class="ctMais" href="${url('mensais')}">Alterar ou criar outra${ic('seta')}</a>`}</section>`;
+}
+function telaMensais(c) {
+  const mes = hojeISO().slice(0, 7), meses = (x) => [...new Set([...(x ? [x.comeca.slice(0, 7)] : []), ...Array.from({ length: 13 }, (_, i) => somaMeses(`${mes}-01`, i).slice(0, 7))])].sort();
+  const form = (x) => `<form class="dir-form ctForm mForm" data-id="${x?.id || ''}">
+    <label class="ctValor">Valor por mês<span><i>R$</i><input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${x?.valor ? Number(x.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}"></span></label>
+    <label>Descrição<input name="desc" required maxlength="80" placeholder="Ex.: Sistema de ponto" value="${esc(x?.descricao)}"></label>
+    <label>Dia do vencimento<input name="dia" type="number" min="1" max="31" required value="${x?.dia || 25}"></label>
+    <label>Primeiro mês<select name="comeca">${meses(x).map((m) => `<option value="${m}"${(x ? x.comeca.slice(0, 7) : mes) === m ? ' selected' : ''}>${mesTxt(m)}</option>`).join('')}</select></label>
+    <label>Tipo<select name="nat">${['despesa', 'investimento'].map((n) => `<option value="${n}"${x?.natureza === n ? ' selected' : ''}>${NAT[n].nome}</option>`).join('')}</select></label>
+    <label>Categoria<input name="cat" maxlength="60" autocomplete="off" value="${esc(x ? x.categoria : 'Sistemas e internet')}"></label>
+    <fieldset class="mSoc"><legend>Quem divide, em partes iguais</legend>${D.todos.map((s) => `<label class="cAtivo"><input type="checkbox" name="socio" value="${s.id}"${x?.socios.includes(s.id) ? ' checked' : ''}> ${esc(s.nome)}</label>`).join('')}<span class="muted">Ninguém marcado: paga o caixa da empresa.</span></fieldset>
+    ${x ? `<label class="cAtivo"><input type="checkbox" name="ativa"${x.ativa ? ' checked' : ''}> Continuar lançando todo mês</label>` : ''}
+    <div class="ctMsg" role="status"></div><button class="primary" type="submit">${x ? 'Salvar' : 'Criar conta de todo mês'}</button></form>`;
+  c.innerHTML = `${voltar(url(), 'Painel')}<h2 class="ctTit">Contas de todo mês</h2><p class="muted">No começo de cada mês, a conta entra sozinha em "A pagar e a receber", com a parte de cada sócio como pendente. Mudar aqui vale para os meses que ainda não foram lançados. O mês já lançado se corrige em Lançamentos.</p>
+    ${D.rec.map((x) => `<section class="card" data-m="${x.id}">${linhaMensal(x)}<details${x.valor ? '' : ' open'}><summary>Alterar</summary>${form(x)}</details></section>`).join('')}
+    <section class="card"><details${D.rec.length ? '' : ' open'}><summary>Criar outra conta de todo mês</summary>${form()}</details></section>`;
+  c.querySelectorAll('.mForm').forEach((f) => { f.onsubmit = async (e) => {
+    e.preventDefault(); const k = f.elements, msg = f.querySelector('.ctMsg'), b = f.querySelector('.primary'), erro = (t) => { msg.innerHTML = `<div class="conv-erro">${esc(t)}</div>`; b.disabled = false; };
+    const txt = k.valor.value.trim(), valor = txt ? lerValor(txt) : null; if (txt && !valor) return erro('Confira o valor. Escreva como 1.500,00.'); if (!k.desc.value.trim()) return erro('Escreva a descrição.');
+    const v = { descricao: k.desc.value.trim(), natureza: k.nat.value, categoria: k.cat.value.trim(), valor, dia: Number(k.dia.value), comeca: `${k.comeca.value}-01`, socios: [...f.querySelectorAll('[name=socio]:checked')].map((x) => x.value) }; if (f.dataset.id) v.ativa = k.ativa.checked;
+    b.disabled = true; const { error } = f.dataset.id ? await X.sb.from('fin_recorrentes').update(v).eq('id', f.dataset.id) : await X.sb.from('fin_recorrentes').insert(v);
+    if (error) return erro(`Não consegui salvar: ${error.message}`);
+    const g = await X.sb.rpc('fin_gerar_recorrentes');
+    pronto(aviso('Conta salva', g.error ? 'Ela entra na próxima vez que o painel abrir.' : g.data ? 'O que já venceu ou vence neste mês entrou em "A pagar e a receber".' : !valor ? 'Ela começa a ser lançada quando você informar o valor.' : 'Ela entra sozinha no começo de cada mês.'), 'mensais');
+  }; });
+}
 
 // ---------- Sócios ----------
 const topoDes = (d, valor, tag) => `<div class="ctLin"><span>${d.projeto ? esc(d.projeto) : 'Caixa geral da empresa'}</span><b>${reais(valor)}</b></div>${tag}`;
