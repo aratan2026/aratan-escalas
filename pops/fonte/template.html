@@ -406,6 +406,9 @@ body.modo-dir.travado #compr{display:none}
 @media (min-width:900px){header{display:grid;grid-template-columns:1fr auto 1fr;padding-top:16px;padding-bottom:16px}.hdr-logo{height:92px;grid-column:2}.hdr-r{grid-column:3;grid-row:1;justify-self:end}}
 @media (max-width:350px){.opcoes{grid-template-columns:1fr}.hdr-logo{height:34px}}
 @media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}.radar i:first-child{opacity:.5}}
+#versao{text-align:center;margin:16px 0 0;font-size:13px}
+#atualizar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:45;background:var(--navy);color:#fff;border:2px solid var(--gold);border-radius:999px;padding:12px 18px;font:inherit;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:var(--sombra)}
+@media (max-width:759px){#atualizar{bottom:calc(96px + env(safe-area-inset-bottom));left:14px;transform:none}}
 /* Sem login: a tela inicial é só vitrine */
 .op-c{display:none;color:var(--grey);margin:0}main.sem-pops>:not(#popsEstado){display:none}
 body:not(.visitante) .so-visita,body.visitante :is(.so-equipe,.dock,#instalarInicio){display:none!important}
@@ -430,6 +433,7 @@ __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.pn
     <a class="opcao larga" href="#profissionais"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-ferramenta"/></svg></span><span><b>Profissionais validados</b><small>Encanador, vidraceiro, eletricista: ache e chame no WhatsApp. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
   </div>
   <div id="instalarInicio"></div>
+  <p class="muted" id="versao"></p>
 </section>
 <section id="ponto" class="tela"></section>
 <section id="dir" class="tela"></section>
@@ -694,7 +698,7 @@ if (SR){
   const mic = $("#mic"); mic.style.display = "inline-block";
   mic.onclick = () => { try { const r = new SR(); r.lang = "pt-BR"; r.interimResults = false; mic.innerHTML = ic("mic") + "Ouvindo…"; mic.classList.add("ouvindo"); r.onresult = ev => { const t = ev.results[0][0].transcript; const ta = $("#relato"); ta.value = (ta.value ? ta.value.trim() + " " : "") + t; }; r.onend = () => { mic.innerHTML = ic("mic") + "Ditar"; mic.classList.remove("ouvindo"); }; r.onerror = () => { mic.textContent = "Ditado indisponível aqui"; }; r.start(); } catch(e){ mic.textContent = "Ditado indisponível aqui"; } };
 }
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 if (typeof module !== "undefined") module.exports = {analisar, local, norm};
 </script>
 <script>
@@ -702,6 +706,7 @@ __CONV__
 __PONTO__
 __INSTALAR__
 __DIR_LOADER__
+__ATUALIZAR__
 </script>
 <script>
 __JARVIS__

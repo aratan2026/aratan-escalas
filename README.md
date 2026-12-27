@@ -36,6 +36,7 @@ Página em `pops/`, publicada em paralelo ao gerador de escalas. O supervisor ou
 - Sem servidor e sem IA: a identificação é por palavras-chave, em `pops/fonte/regras.js`.
 - **O texto dos POPs fica só no banco** (tabela `pops_textos`, `supabase-pops-textos.sql`) e o app só recebe depois do login de colaborador ou da diretoria (`pops_textos_ler`). **Nunca coloque o texto dos POPs aqui: o repositório e a página são públicos.**
 - Sem login, a tela inicial é só vitrine: os cartões aparecem com cadeado e não abrem (`pops/fonte/acesso.js`). Quem entrou guarda uma cópia no aparelho, para consultar sem internet; ela é apagada ao sair.
+- O app aberto pergunta por `versao.json` (gerado pelo `build.py`) ao voltar para a tela e a cada 10 minutos, e se atualiza sozinho onde nada se perde; no meio de uma tarefa, mostra um botão (`pops/fonte/atualizar.js`). A data da versão fica no fim da tela inicial. Sempre publique `versao.json` junto. Teste: `node teste-atualizar.cjs`.
 - Teste de quem vê o quê: `sh teste-ponto.sh --so-criar && POPS_JSON=arquivo-com-os-textos.json node teste-acesso.cjs`. Outros testes que usam os textos também leem `POPS_JSON`.
 - Depois de mudar regras ou layout (`pops/fonte/template.html`), gere de novo: `python3 pops/fonte/build.py` (gera `pops/index.html`).
 - Testes de relatos: `node pops/fonte/test_app.js`.

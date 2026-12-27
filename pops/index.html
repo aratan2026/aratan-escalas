@@ -406,6 +406,9 @@ body.modo-dir.travado #compr{display:none}
 @media (min-width:900px){header{display:grid;grid-template-columns:1fr auto 1fr;padding-top:16px;padding-bottom:16px}.hdr-logo{height:92px;grid-column:2}.hdr-r{grid-column:3;grid-row:1;justify-self:end}}
 @media (max-width:350px){.opcoes{grid-template-columns:1fr}.hdr-logo{height:34px}}
 @media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}.radar i:first-child{opacity:.5}}
+#versao{text-align:center;margin:16px 0 0;font-size:13px}
+#atualizar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:45;background:var(--navy);color:#fff;border:2px solid var(--gold);border-radius:999px;padding:12px 18px;font:inherit;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:var(--sombra)}
+@media (max-width:759px){#atualizar{bottom:calc(96px + env(safe-area-inset-bottom));left:14px;transform:none}}
 /* Sem login: a tela inicial é só vitrine */
 .op-c{display:none;color:var(--grey);margin:0}main.sem-pops>:not(#popsEstado){display:none}
 body:not(.visitante) .so-visita,body.visitante :is(.so-equipe,.dock,#instalarInicio){display:none!important}
@@ -477,6 +480,7 @@ body:not(.visitante) .so-visita,body.visitante :is(.so-equipe,.dock,#instalarIni
     <a class="opcao larga" href="#profissionais"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-ferramenta"/></svg></span><span><b>Profissionais validados</b><small>Encanador, vidraceiro, eletricista: ache e chame no WhatsApp. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
   </div>
   <div id="instalarInicio"></div>
+  <p class="muted" id="versao"></p>
 </section>
 <section id="ponto" class="tela"></section>
 <section id="dir" class="tela"></section>
@@ -872,7 +876,7 @@ if (SR){
   const mic = $("#mic"); mic.style.display = "inline-block";
   mic.onclick = () => { try { const r = new SR(); r.lang = "pt-BR"; r.interimResults = false; mic.innerHTML = ic("mic") + "Ouvindo…"; mic.classList.add("ouvindo"); r.onresult = ev => { const t = ev.results[0][0].transcript; const ta = $("#relato"); ta.value = (ta.value ? ta.value.trim() + " " : "") + t; }; r.onend = () => { mic.innerHTML = ic("mic") + "Ditar"; mic.classList.remove("ouvindo"); }; r.onerror = () => { mic.textContent = "Ditado indisponível aqui"; }; r.start(); } catch(e){ mic.textContent = "Ditado indisponível aqui"; } };
 }
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 if (typeof module !== "undefined") module.exports = {analisar, local, norm};
 </script>
 <script>
@@ -2439,6 +2443,47 @@ const dirModulo = () => import("./diretoria.js?v=063dc985bb");
   btn.onclick = () => { location.hash = atual === "inicio" ? "diretoria" : ""; if (atual !== "inicio" && !location.hash) rota(); };
   window.addEventListener("hashchange", rota); window.aratanRota = rota;
   rota();
+})();
+
+// O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
+// Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
+// Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
+const VERSAO = "84276e8b23c2", VERSAO_EM = "27/12/2026, 01:29";
+(function(){
+  const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
+  let nova = "", vendo = false;
+  const modo = m => document.body.classList.contains("modo-" + m), tem = s => !!document.querySelector(s);
+  // Recarregar durante a provinha contaria como saída dela: lá nem o botão aparece.
+  const naProva = () => modo("ponto") && tem("#pvForm");
+  const livre = () => !bioUsando && (modo("inicio") || (modo("ponto") && tem("#ponto #pSair")) || (modo("pops") && !$("#relato").value && !$("#out").innerHTML));
+  const tentou = () => { try { return sessionStorage.getItem("ara_versao") === nova; } catch (e) { return true; } };
+
+  async function trocar(pedido){
+    // Traz a página nova para o aparelho antes de recarregar; se ela ainda não chegou ao servidor mais próximo, fica para a próxima.
+    const r = await fetch("./", { cache: "reload" }); if (!r.ok || !(await r.text()).includes(`VERSAO = "${nova}"`)) return;
+    if (!pedido && !livre()) return aviso();
+    try { sessionStorage.setItem("ara_versao", nova); } catch (e) {}
+    location.reload();
+  }
+  function aviso(){
+    let b = document.getElementById("atualizar");
+    if (!nova || naProva()) { if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement("button"); b.id = "atualizar"; b.type = "button"; b.innerHTML = `${ic("baixar")}Atualizar o aplicativo`;
+    b.onclick = () => trocar(true).catch(() => {}); document.body.append(b);
+  }
+  async function agir(){ if (!nova) return; if (livre() && !tentou()) await trocar(); else aviso(); }
+  async function ver(){
+    if (vendo || document.hidden || navigator.onLine === false) return; vendo = true;
+    try {
+      const r = await fetch("versao.json?t=" + Date.now(), { cache: "no-store" });
+      if (r.ok) { const v = (await r.json()).v; nova = v && v !== VERSAO ? v : ""; dizer(nova ? "" : " · atualizado"); await agir(); }
+    } catch (e) { /* sem conexão: tenta na próxima */ } finally { vendo = false; }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+  }
+  document.addEventListener("visibilitychange", ver); window.addEventListener("online", ver);
+  window.addEventListener("hashchange", () => setTimeout(() => agir().catch(() => {}), 300));   // voltou ao início: momento bom para trocar
+  setInterval(ver, 10 * 6e4); setTimeout(ver, 1500);
 })();
 
 </script>

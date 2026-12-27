@@ -1,6 +1,6 @@
 /* Service worker do assistente de POPs: funciona offline e busca a versão nova quando há internet */
 importScripts('ponto-fila.js');
-var CACHE = 'aratan-pops-v36';
+var CACHE = 'aratan-pops-v37';
 var ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'ponto-fila.js', '../assets/app-aratan-192.png', '../assets/app-aratan-512.png', '../assets/logo-horizontal-branco.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));
@@ -29,9 +29,10 @@ self.addEventListener('notificationclick', function (e) {
 });
 // Rede primeiro (sempre a versão mais nova); cache quando estiver sem internet ou com sinal tão fraco que não responde em 4 segundos
 self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return; // Supabase e outros sites: sempre direto na rede
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin || /\/versao\.json$/.test(new URL(e.request.url).pathname)) return; // Supabase e outros sites: sempre direto na rede
   var guardado = function () { return caches.match(e.request); };
-  var rede = fetch(e.request).then(function (r) {
+  // Página: sempre confere com o servidor, em vez de aceitar a cópia de até 10 minutos do navegador.
+  var rede = (e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request)).then(function (r) {
     if (r.ok) { var copia = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copia); }); }
     return r;
   });
