@@ -15,10 +15,10 @@ const guardar = (id, v) => { try { if (v) localStorage.setItem(chave(id), JSON.s
 export const contar = (rs) => { const n = { sim: 0, parcial: 0, nao: 0, na: 0, falta: 0 }; rs.forEach((x) => { n[x.r || 'falta']++; }); return n; };
 export const porArea = (rs) => { const m = new Map(); rs.forEach((x) => m.set(x.area, [...(m.get(x.area) || []), x])); return [...m]; };
 const nova = (p) => ({ id: p.id, area: p.area, pergunta: p.pergunta, ajuda: p.ajuda, sugestao: p.recomendacao, ordem: p.ordem, r: '', obs: '', rec: null, urgente: false, fotos: [] });
-// Visita aberta acompanha a lista padrão, sem mexer no que já foi respondido. rec nulo = ainda usa o texto sugerido.
+// Visita aberta acompanha a lista padrão, inclusive a correção do texto das perguntas, sem mexer nas respostas. rec nulo = ainda usa o texto sugerido.
 export function juntar(rs, perguntas) {
   const lista = new Map(perguntas.map((p) => [p.id, p])), tem = new Set(rs.map((x) => x.id));
-  const ficam = rs.filter((x) => x.r || x.obs || !lista.has(x.id) || lista.get(x.id).ativa).map((x) => (!x.r && !x.obs && lista.has(x.id) ? nova(lista.get(x.id)) : x));
+  const ficam = rs.filter((x) => x.r || x.obs || !lista.has(x.id) || lista.get(x.id).ativa).map((x) => { const p = lista.get(x.id); return !p ? x : !x.r && !x.obs ? nova(p) : { ...x, area: p.area, pergunta: p.pergunta, ajuda: p.ajuda, ordem: p.ordem }; });
   return [...ficam, ...perguntas.filter((p) => p.ativa && !tem.has(p.id)).map(nova)].sort((a, b) => a.ordem - b.ordem);
 }
 // Fotos: ficam no espaço privado da diretoria (documentos/solutions/<visita>/), reduzidas no aparelho antes de subir.

@@ -2451,7 +2451,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=4c8a9679ab");
+const dirModulo = () => import("./diretoria.js?v=faf82e1f56");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2491,7 +2491,7 @@ const dirModulo = () => import("./diretoria.js?v=4c8a9679ab");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "1fb2564cac03", VERSAO_EM = "27/12/2026, 15:40";
+const VERSAO = "744968f14d29", VERSAO_EM = "27/12/2026, 16:50";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;
