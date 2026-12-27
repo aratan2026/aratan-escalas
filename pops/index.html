@@ -406,6 +406,8 @@ body.modo-dir.travado #compr{display:none}
 @media (min-width:900px){header{display:grid;grid-template-columns:1fr auto 1fr;padding-top:16px;padding-bottom:16px}.hdr-logo{height:92px;grid-column:2}.hdr-r{grid-column:3;grid-row:1;justify-self:end}}
 @media (max-width:350px){.opcoes{grid-template-columns:1fr}.hdr-logo{height:34px}}
 @media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}.radar i:first-child{opacity:.5}}
+.quem{display:flex;align-items:center;gap:10px;margin:14px auto 0;max-width:430px;padding:8px 8px 8px 14px;border-radius:14px;background:rgba(255,255,255,.1);font-size:14px;line-height:1.3}.quem .ic{color:var(--gold);margin:0;flex:none;font-size:18px}
+.quem span{flex:1;min-width:0;overflow-wrap:anywhere}.quem b,.quem small{display:block}.quem small{color:rgba(255,255,255,.78);font-size:13px}.quem button{flex:none;background:#fff;color:var(--navy);border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700}
 #versao{text-align:center;margin:16px 0 0;font-size:13px}
 #atualizar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:45;background:var(--navy);color:#fff;border:2px solid var(--gold);border-radius:999px;padding:12px 18px;font:inherit;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:var(--sombra)}
 @media (max-width:759px){#atualizar{bottom:calc(96px + env(safe-area-inset-bottom));left:14px;transform:none}}
@@ -470,7 +472,7 @@ body:not(.visitante) .so-visita,body.visitante :is(.so-equipe,.dock,#instalarIni
 </svg>
 <header><img class="hdr-logo" src="../assets/logo-horizontal-branco.png" width="1000" height="332" alt="ARATAN Gerenciamento e Supervisão"><div class="hdr-r"><div class="sub" id="subTela">Início</div><button class="hdr-btn" id="btnDir" type="button"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg>Login da Diretoria</button></div></header>
 <section id="inicio" class="tela">
-  <div class="topo"><div class="mostrador" data-relogio></div><h1 class="so-equipe"><span id="saudacao">Olá</span>. O que você quer fazer?</h1><h1 class="so-visita">Conheça o aplicativo da equipe ARATAN</h1></div>
+  <div class="topo"><div class="mostrador" data-relogio></div><h1 class="so-equipe"><span id="saudacao">Olá</span>. O que você quer fazer?</h1><h1 class="so-visita">Conheça o aplicativo da equipe ARATAN</h1><div class="so-equipe quem" id="quem"></div></div>
   <div class="card so-visita entrada"><b>Acesso exclusivo da equipe</b><p class="muted">Abaixo você vê o que o aplicativo tem. Para abrir, é preciso entrar.</p><div class="row"><a class="primary btnlink" href="#entrar"><svg class="ic" aria-hidden="true"><use href="#i-equipe"/></svg>Sou colaborador</a><a class="ghost btnlink" href="#diretoria"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg>Sou da diretoria</a></div></div>
   <div class="opcoes">
     <a class="opcao larga" href="#pops"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-pops"/></svg></span><span><b>Assistente de POPs</b><small>Descreva uma ocorrência e veja o procedimento certo. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
@@ -944,9 +946,28 @@ function acessoPintar(){
     localStorage.removeItem(POPS_CACHE); popsUsar(null, "");
     $("#out").innerHTML = ""; $("#relato").value = ""; window.__ultimoResultado = null;
   } else {
+    acessoQuem();
     if (antes && window.__oferecerInstalar) window.__oferecerInstalar();
     if (PONTO.token && !POPS.length && !popsDoAparelho()) popsPedir().catch(() => {});   // deixa os POPs prontos para uma emergência sem internet
   }
+}
+// Quem está conectado, no alto da tela inicial: sem isso, quem já entrou acha que o app está aberto a todos.
+function acessoQuem(){
+  const s = acessoDiretoria(), c = PONTO.token ? pontoCache() : null, nomes = [];
+  if (s) nomes.push(`Diretoria${s.user.email ? ` (${s.user.email})` : ""}`);
+  if (PONTO.token) nomes.push(c && c.sit.nome || localStorage.getItem("ara_ponto_usu") || "Colaborador");
+  $("#quem").innerHTML = `${ic("ok")}<span><b>Você entrou como ${esc(nomes.join(" e "))}</b><small>Quem não entrou vê tudo com cadeado.</small></span><button type="button" id="quemSair">Sair</button>`;
+  $("#quemSair").onclick = acessoSair;
+}
+async function acessoSair(){
+  if (PONTO.token && navigator.onLine === false) { location.hash = "ponto"; return setTimeout(() => pontoSair()); }   // sem internet, o ponto pede confirmação antes
+  const b = $("#quemSair"); b.disabled = true; b.textContent = "Saindo…";
+  if (acessoDiretoria()) {
+    try { await (await dirModulo()).encerrar({ url: SB_URL, key: SB_KEY }); } catch (e) { /* sem conexão: sai do aparelho do mesmo jeito */ }
+    localStorage.removeItem(DIR_SESSAO);
+  }
+  if (PONTO.token) { const t = PONTO.token; convLimparLogin(); pontoEncerrar(t); }
+  acessoMudou(); aratanRota(); window.scrollTo(0, 0);
 }
 // A cada entrada ou saída: além disso, tira do Assistente de POPs quem ficou sem acesso.
 function acessoMudou(){ acessoPintar(); if (!acessoLogado() && document.body.classList.contains("modo-pops")) aratanRota(); }
@@ -2409,7 +2430,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=063dc985bb");
+const dirModulo = () => import("./diretoria.js?v=9293aeb9b4");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2422,6 +2443,7 @@ const dirModulo = () => import("./diretoria.js?v=063dc985bb");
     try { painel = await dirModulo(); painel.montar(box, { url: SB_URL, key: SB_KEY, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
+  const botao = () => { btn.innerHTML = atual !== "inicio" ? ic("voltar") + "Início" : acessoDiretoria() ? ic("equipe") + "Painel da Diretoria" : ic("cadeado") + "Login da Diretoria"; };
   const rota = () => {
     const h = location.hash.slice(1), q = new URLSearchParams(location.search);
     acessoPintar();
@@ -2430,12 +2452,12 @@ const dirModulo = () => import("./diretoria.js?v=063dc985bb");
     if (tela === "entrar") PONTO.destino = semLogin ? "pops" : "entrar";
     document.body.classList.toggle("modo-contab", h.startsWith("diretoria-contabilidade"));
     if (tela === "dir" && painel && painel.rota) painel.rota(location.hash);
-    if (tela === atual) return;
+    if (tela === atual) return botao();
     if (COM_LOGIN.includes(atual)) { pontoParar(); leituraParar(); }
     atual = tela;
     document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + (COM_LOGIN.includes(tela) ? "ponto" : tela));
     if (tela !== "entrar") PONTO.destino = COM_LOGIN.includes(tela) ? tela : "ponto"; PONTO.pulou = false;
-    sub.textContent = TITULOS[tela]; btn.innerHTML = tela === "inicio" ? ic("cadeado") + "Login da Diretoria" : ic("voltar") + "Início";
+    sub.textContent = TITULOS[tela]; botao();
     document.querySelectorAll(".dock a").forEach(a => a.dataset.tela === tela ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     window.scrollTo(0, 0); relogioTique();
     if (tela === "pops") { popsAbrir(); convIniciar(); } else if (COM_LOGIN.includes(tela)) pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
@@ -2448,7 +2470,7 @@ const dirModulo = () => import("./diretoria.js?v=063dc985bb");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "84276e8b23c2", VERSAO_EM = "27/12/2026, 01:29";
+const VERSAO = "db60d8abcb66", VERSAO_EM = "27/12/2026, 01:48";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;

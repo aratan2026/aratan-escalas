@@ -62,9 +62,28 @@ function acessoPintar(){
     localStorage.removeItem(POPS_CACHE); popsUsar(null, "");
     $("#out").innerHTML = ""; $("#relato").value = ""; window.__ultimoResultado = null;
   } else {
+    acessoQuem();
     if (antes && window.__oferecerInstalar) window.__oferecerInstalar();
     if (PONTO.token && !POPS.length && !popsDoAparelho()) popsPedir().catch(() => {});   // deixa os POPs prontos para uma emergência sem internet
   }
+}
+// Quem está conectado, no alto da tela inicial: sem isso, quem já entrou acha que o app está aberto a todos.
+function acessoQuem(){
+  const s = acessoDiretoria(), c = PONTO.token ? pontoCache() : null, nomes = [];
+  if (s) nomes.push(`Diretoria${s.user.email ? ` (${s.user.email})` : ""}`);
+  if (PONTO.token) nomes.push(c && c.sit.nome || localStorage.getItem("ara_ponto_usu") || "Colaborador");
+  $("#quem").innerHTML = `${ic("ok")}<span><b>Você entrou como ${esc(nomes.join(" e "))}</b><small>Quem não entrou vê tudo com cadeado.</small></span><button type="button" id="quemSair">Sair</button>`;
+  $("#quemSair").onclick = acessoSair;
+}
+async function acessoSair(){
+  if (PONTO.token && navigator.onLine === false) { location.hash = "ponto"; return setTimeout(() => pontoSair()); }   // sem internet, o ponto pede confirmação antes
+  const b = $("#quemSair"); b.disabled = true; b.textContent = "Saindo…";
+  if (acessoDiretoria()) {
+    try { await (await dirModulo()).encerrar({ url: SB_URL, key: SB_KEY }); } catch (e) { /* sem conexão: sai do aparelho do mesmo jeito */ }
+    localStorage.removeItem(DIR_SESSAO);
+  }
+  if (PONTO.token) { const t = PONTO.token; convLimparLogin(); pontoEncerrar(t); }
+  acessoMudou(); aratanRota(); window.scrollTo(0, 0);
 }
 // A cada entrada ou saída: além disso, tira do Assistente de POPs quem ficou sem acesso.
 function acessoMudou(){ acessoPintar(); if (!acessoLogado() && document.body.classList.contains("modo-pops")) aratanRota(); }

@@ -13,6 +13,7 @@ const dirModulo = () => import("./diretoria.js?v=__DIR_VER__");
     try { painel = await dirModulo(); painel.montar(box, { url: SB_URL, key: SB_KEY, popCompleto, voltar: () => { location.hash = ""; } }); }
     catch (e) { painel = null; box.innerHTML = '<div class="alert red"><b>Não consegui abrir o acesso da diretoria</b>Verifique a internet e tente de novo. (' + esc(e.message) + ')</div>'; }
   };
+  const botao = () => { btn.innerHTML = atual !== "inicio" ? ic("voltar") + "Início" : acessoDiretoria() ? ic("equipe") + "Painel da Diretoria" : ic("cadeado") + "Login da Diretoria"; };
   const rota = () => {
     const h = location.hash.slice(1), q = new URLSearchParams(location.search);
     acessoPintar();
@@ -21,12 +22,12 @@ const dirModulo = () => import("./diretoria.js?v=__DIR_VER__");
     if (tela === "entrar") PONTO.destino = semLogin ? "pops" : "entrar";
     document.body.classList.toggle("modo-contab", h.startsWith("diretoria-contabilidade"));
     if (tela === "dir" && painel && painel.rota) painel.rota(location.hash);
-    if (tela === atual) return;
+    if (tela === atual) return botao();
     if (COM_LOGIN.includes(atual)) { pontoParar(); leituraParar(); }
     atual = tela;
     document.body.classList.remove("modo-inicio", "modo-pops", "modo-ponto", "modo-dir"); document.body.classList.add("modo-" + (COM_LOGIN.includes(tela) ? "ponto" : tela));
     if (tela !== "entrar") PONTO.destino = COM_LOGIN.includes(tela) ? tela : "ponto"; PONTO.pulou = false;
-    sub.textContent = TITULOS[tela]; btn.innerHTML = tela === "inicio" ? ic("cadeado") + "Login da Diretoria" : ic("voltar") + "Início";
+    sub.textContent = TITULOS[tela]; botao();
     document.querySelectorAll(".dock a").forEach(a => a.dataset.tela === tela ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     window.scrollTo(0, 0); relogioTique();
     if (tela === "pops") { popsAbrir(); convIniciar(); } else if (COM_LOGIN.includes(tela)) pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();

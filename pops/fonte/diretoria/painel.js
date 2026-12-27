@@ -75,7 +75,9 @@ function telaEscolha() {
     <div class="opcoes">${Object.entries(AREAS).map(([k, a]) => `<a class="opcao larga" href="#diretoria-${k}"><span class="op-i">${ic(a.icone)}</span><span><b>${a.nome}</b><small>${a.resumo}</small></span>${ic('seta').replace('class="ic"', 'class="ic op-s"')}</a>`).join('')}</div>`;
 }
 
-async function sair() { aberto = null; await desligar(sb); await sb.auth.signOut(); telaLogin(); }
+async function sair() { aberto = null; await desligar(sb); await sb.auth.signOut(); if (raiz) telaLogin(); }
+// "Sair" da tela inicial, com o painel aberto ou não.
+export async function encerrar(o) { cliente(o); await sair(); }
 
 async function iniciar(comSenha, entrou) {
   const minha = area, mudou = () => area !== minha;
