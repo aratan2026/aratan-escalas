@@ -42,3 +42,6 @@ end $$;
 -- 27/12/2026: o relatório do síndico mostra o risco; a recomendação (como resolver) fica só com a diretoria, menos no que é urgente ou de segurança.
 alter table public.sol_perguntas add column if not exists risco text not null default '';
 alter table public.sol_perguntas add column if not exists seguranca boolean not null default false;
+-- Textos do relatório: título curto do ponto e a próxima etapa, sem o passo a passo.
+alter table public.sol_perguntas add column if not exists titulo text not null default '';
+alter table public.sol_perguntas add column if not exists proxima text not null default '';
