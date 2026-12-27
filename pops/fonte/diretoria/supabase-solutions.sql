@@ -59,3 +59,6 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 -- Letra cursiva de cada assinatura.
 alter table public.sol_responsaveis add column if not exists letra text not null default 'Alex Brush' check (letra in ('Alex Brush', 'Sacramento'));
+-- Setor de cada pergunta e setores avaliados na visita: ambos, portaria (com supervisão e zeladoria) ou limpeza (com manutenção).
+alter table public.sol_perguntas add column if not exists setor text not null default 'ambos' check (setor in ('ambos', 'portaria', 'limpeza'));
+alter table public.sol_visitas add column if not exists setor text not null default 'ambos' check (setor in ('ambos', 'portaria', 'limpeza'));
