@@ -334,6 +334,8 @@ summary:has(>.sCont){display:flex;align-items:center;gap:10px;min-height:44px}.s
 .sCapa dl{margin:auto 0 0;display:grid;gap:12px}.sCapa dt{font-size:13px;opacity:.75}.sCapa dd{margin:0;font-size:17px;font-weight:700}.sCapaT{color:var(--gold);font-style:italic;margin:0}
 .sNums{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--navy);border-bottom:1px solid var(--line);margin:12px 0}.sNums div{padding:12px 4px}.sNums b{display:block;font-size:34px;font-weight:900;line-height:1;color:var(--navy);font-variant-numeric:tabular-nums}.sNums span{font-size:14px;color:var(--grey)}
 .sLinA{display:grid;grid-template-columns:minmax(120px,36%) 1fr;gap:12px;align-items:center;break-inside:avoid}.sLinA span{font-weight:700;color:var(--navy);font-size:14px}.sConcl{background:var(--goldl);border-radius:14px;padding:4px 18px 8px;margin:18px 0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sCp h2{margin-top:26px;font-size:22px}.sCp .cp-corpo>h2:first-child{margin-top:4px}.sSemF{max-width:800px;margin:0 auto 10px}.sCp .sFoto{width:150px;height:112px;border-radius:10px}
+.sTxt{margin:0!important;padding-top:6px!important}.sTxt label{margin-top:10px}.sComo{font-weight:400}.sTag.sUrg{background:var(--red);color:#fff}
+.sPt{border-top:1px solid var(--line);padding:12px 0;break-inside:avoid}.sPt p{margin:4px 0}.sPtT{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.sPtT b{flex:1 1 220px;color:var(--navy);font-size:17px;line-height:1.3}.sCp .sPt .sJa{background:var(--redl);border-radius:10px;padding:8px 12px;margin-top:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sConvite{font-weight:700;color:var(--navy);font-size:18px}.sAviso{margin:0 0 16px}
 @media print{.sCapa{height:268mm;box-sizing:border-box;break-after:page;padding:22mm 16mm 16mm}.sCapa h1{font-size:46px}.sNovaP{break-before:page}.sSemF{display:none}.sCp h2{break-after:avoid}}
 @media (min-width:640px){.sOp{grid-template-columns:repeat(4,1fr)}}
 
@@ -2451,7 +2453,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=faf82e1f56");
+const dirModulo = () => import("./diretoria.js?v=1704bc2329");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2491,7 +2493,7 @@ const dirModulo = () => import("./diretoria.js?v=faf82e1f56");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "744968f14d29", VERSAO_EM = "27/12/2026, 16:50";
+const VERSAO = "a5c40435fd46", VERSAO_EM = "27/12/2026, 16:54";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;

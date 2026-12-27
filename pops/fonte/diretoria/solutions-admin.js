@@ -14,11 +14,11 @@ const guardar = (id, v) => { try { if (v) localStorage.setItem(chave(id), JSON.s
 
 export const contar = (rs) => { const n = { sim: 0, parcial: 0, nao: 0, na: 0, falta: 0 }; rs.forEach((x) => { n[x.r || 'falta']++; }); return n; };
 export const porArea = (rs) => { const m = new Map(); rs.forEach((x) => m.set(x.area, [...(m.get(x.area) || []), x])); return [...m]; };
-const nova = (p) => ({ id: p.id, area: p.area, pergunta: p.pergunta, ajuda: p.ajuda, sugestao: p.recomendacao, ordem: p.ordem, r: '', obs: '', rec: null, urgente: false, fotos: [] });
+const nova = (p) => ({ id: p.id, area: p.area, pergunta: p.pergunta, ajuda: p.ajuda, sugestao: p.recomendacao, riscoSug: p.risco || '', seg: !!p.seguranca, ordem: p.ordem, r: '', obs: '', rec: null, urgente: false, risco: null, fotos: [] });
 // Visita aberta acompanha a lista padrão, inclusive a correção do texto das perguntas, sem mexer nas respostas. rec nulo = ainda usa o texto sugerido.
 export function juntar(rs, perguntas) {
   const lista = new Map(perguntas.map((p) => [p.id, p])), tem = new Set(rs.map((x) => x.id));
-  const ficam = rs.filter((x) => x.r || x.obs || !lista.has(x.id) || lista.get(x.id).ativa).map((x) => { const p = lista.get(x.id); return !p ? x : !x.r && !x.obs ? nova(p) : { ...x, area: p.area, pergunta: p.pergunta, ajuda: p.ajuda, ordem: p.ordem }; });
+  const ficam = rs.filter((x) => x.r || x.obs || !lista.has(x.id) || lista.get(x.id).ativa).map((x) => { const p = lista.get(x.id); return !p ? x : !x.r && !x.obs ? nova(p) : { ...x, area: p.area, pergunta: p.pergunta, ajuda: p.ajuda, riscoSug: p.risco || '', seg: !!p.seguranca, ordem: p.ordem }; });
   return [...ficam, ...perguntas.filter((p) => p.ativa && !tem.has(p.id)).map(nova)].sort((a, b) => a.ordem - b.ordem);
 }
 // Fotos: ficam no espaço privado da diretoria (documentos/solutions/<visita>/), reduzidas no aparelho antes de subir.
@@ -34,7 +34,11 @@ async function enderecos(sb, caminhos) {
   return new Map((data || []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
 }
 const fotosDe = (rs) => rs.flatMap((x) => x.fotos || []);
-const recDe = (x) => (x.rec ?? x.sugestao ?? '').trim();
+const recDe = (x) => (x.rec ?? x.sugestao ?? '').trim(), riscoDe = (x) => (x.risco ?? x.riscoSug ?? '').trim();
+// O que é urgente ou envolve a segurança das pessoas nunca fica escondido do síndico: a providência sai no relatório.
+const aberto = (x) => x.urgente || x.seg;
+// Visita feita antes de existir o texto do risco: usa o da lista.
+const completar = (v, ps) => ({ ...v, respostas: v.respostas.map((x) => { const p = x.riscoSug === undefined && ps.find((y) => y.id === x.id); return p ? { ...x, riscoSug: p.risco || '', seg: !!p.seguranca } : x; }) });
 
 export async function abaSolutions(el, sb, aviso = '') {
   const [v, p, c] = await Promise.all([
@@ -43,7 +47,7 @@ export async function abaSolutions(el, sb, aviso = '') {
     sb.from('condominios').select('nome, endereco').eq('ativo', true).order('nome')]);
   const er = v.error || p.error;
   if (er) { const falta = /PGRST205|42P01/.test(er.code); el.innerHTML = `<div class="alert red"><b>${falta ? 'Falta ativar o Aratan Solutions no banco' : 'Erro ao carregar'}</b>${falta ? 'Rode o arquivo supabase-solutions.sql no Supabase (SQL Editor) uma vez e recarregue esta página.' : esc(er.message)}</div>`; return; }
-  const X = { el, sb, visitas: v.data.map((x) => { const g = guardado(x.id); return g && !x.concluida_em ? { ...x, ...g } : x; }), perguntas: p.data, condos: c.data || [] };
+  const X = { el, sb, visitas: v.data.map((x) => { const g = guardado(x.id); return completar(g && !x.concluida_em ? { ...x, ...g } : x, p.data); }), perguntas: p.data, condos: c.data || [] };
   telaLista(X, aviso);
 }
 const recarregar = (X, aviso) => { window.scrollTo(0, 0); return abaSolutions(X.el, X.sb, aviso); };
@@ -84,8 +88,8 @@ function telaVisita(X, v) {
       ${fechada ? '' : `<details><summary>Dados do condomínio</summary><form class="dir-form sDados" style="margin-top:12px">${dados(v, X)}</form></details>`}</section>
     <div class="sAreas"></div>
     ${fechada ? '' : `<section class="card"><details><summary>${ic('mais')}Adicionar outra pergunta</summary><form class="dir-form sMais" style="margin-top:12px"><label>Assunto<input name="area" required maxlength="60" list="sAssuntos" autocomplete="off"></label><datalist id="sAssuntos">${porArea(v.respostas).map(([a]) => `<option value="${esc(a)}">`).join('')}</datalist><label>Pergunta<input name="pergunta" required maxlength="240" autocomplete="off"></label><label class="cAtivo"><input type="checkbox" name="padrao" checked> Usar também nas próximas visitas</label><button class="ghost" type="submit">Adicionar pergunta</button><div class="sMsg" role="status"></div></form></details></section>
-    <section class="card"><h2>Para fechar o relatório</h2><form class="dir-form sFim"><label>Resumo da visita (opcional)<textarea name="resumo" rows="3" placeholder="O que chamou atenção, em poucas linhas">${esc(v.resumo)}</textarea></label><label>Conclusão e próximos passos (opcional)<textarea name="conclusao" rows="3" placeholder="Ex.: o que a Aratan propõe fazer e em que prazo">${esc(v.conclusao)}</textarea></label></form></section>`}
-    <section class="card sFinal">${fechada ? `<button class="primary sRel" type="button">${ic('doc')}Abrir o relatório</button><div class="row"><button class="ghost sReabrir" type="button">Reabrir para corrigir</button><button class="ghost sExc" type="button">${ic('lixo')}Excluir</button></div>` : `<p class="muted sFalta"></p><button class="primary sConc" type="button">${ic('ok')}Concluir e abrir o relatório</button><div class="row"><button class="ghost sRel" type="button">Ver prévia</button><button class="ghost sExc" type="button">${ic('lixo')}Excluir</button></div>`}<div class="sMsg" role="status"></div></section>`;
+    <section class="card"><h2>Para fechar o relatório</h2><form class="dir-form sFim"><label>Resumo da visita (opcional)<textarea name="resumo" rows="3" placeholder="O que chamou atenção, em poucas linhas">${esc(v.resumo)}</textarea></label><label>Conclusão e próximos passos (opcional)<textarea name="conclusao" rows="3" placeholder="Ex.: por onde a Aratan propõe começar">${esc(v.conclusao)}</textarea></label></form></section>`}
+    <section class="card sFinal">${fechada ? `<button class="primary sRel" type="button">${ic('doc')}Abrir o relatório</button> <div class="row"><button class="ghost sInt" type="button">${ic('cadeado')}Plano interno</button><button class="ghost sReabrir" type="button">Reabrir para corrigir</button><button class="ghost sExc" type="button">${ic('lixo')}Excluir</button></div>` : `<p class="muted sFalta"></p><button class="primary sConc" type="button">${ic('ok')}Concluir e abrir o relatório</button><div class="row"><button class="ghost sRel" type="button">Ver prévia</button><button class="ghost sInt" type="button">${ic('cadeado')}Plano interno</button><button class="ghost sExc" type="button">${ic('lixo')}Excluir</button></div>`}<div class="sMsg" role="status"></div></section>`;
   const $ = (s) => el.querySelector(s), msg = $('.sFinal .sMsg'), erro = (t) => { msg.innerHTML = `<div class="conv-erro">${esc(t)}</div>`; };
 
   // Grava uma vez de cada vez. O que não subiu continua guardado no aparelho.
@@ -105,7 +109,8 @@ function telaVisita(X, v) {
     el.querySelectorAll('.sArea').forEach((d) => { const xs = v.respostas.filter((x) => x.area === d.dataset.area), q = xs.filter((x) => x.r).length; d.querySelector('.sCont').textContent = `${q} de ${xs.length}`; d.classList.toggle('sFeita', q === xs.length); });
     $('.sFalta').textContent = n.falta ? `${n.falta === 1 ? 'Falta 1 pergunta. Sem resposta, ela não sai' : `Faltam ${n.falta} perguntas. Sem resposta, elas não saem`} no relatório.` : 'Todas as perguntas foram respondidas.';
   };
-  const extra = (x) => (!x.r ? '' : `<label>O que foi visto (opcional)<textarea rows="2" data-k="obs">${esc(x.obs)}</textarea></label>${falha(x.r) ? `<label>Recomendação para o síndico<textarea rows="3" data-k="rec">${esc(x.rec ?? x.sugestao)}</textarea></label><label class="cAtivo"><input type="checkbox" data-k="urgente"${x.urgente ? ' checked' : ''}> Marcar como urgente</label>` : ''}<div class="sFotos">${(x.fotos || []).map((c) => `<span class="sFoto"><img data-foto="${esc(c)}" alt="Foto da visita"><button type="button" data-tira="${esc(c)}" aria-label="Tirar esta foto">${ic('lixo')}</button></span>`).join('')}${(x.fotos || []).length < MAX_FOTOS ? `<label class="sAddF" tabindex="0">${ic('mais')}Foto<input type="file" accept="image/*" multiple hidden></label>` : ''}</div><div class="sMsg" role="status"></div>`);
+  const comoTxt = (x) => (aberto(x) ? `Sai no relatório, porque ${x.urgente ? 'é urgente' : 'envolve a segurança das pessoas'}.` : 'Só a diretoria vê. O síndico recebe na implantação.');
+  const extra = (x) => (!x.r ? '' : `<label>O que foi visto (opcional, sai no relatório)<textarea rows="2" data-k="obs">${esc(x.obs)}</textarea></label>${falha(x.r) ? `<label class="cAtivo"><input type="checkbox" data-k="urgente"${x.urgente ? ' checked' : ''}> Marcar como urgente</label><details class="sTxt"><summary>Ver os textos sugeridos</summary><label>O que isso pode causar (sai no relatório)<textarea rows="3" data-k="risco">${esc(x.risco ?? x.riscoSug)}</textarea></label><label>Como resolver<span class="muted sComo">${comoTxt(x)}</span><textarea rows="3" data-k="rec">${esc(x.rec ?? x.sugestao)}</textarea></label></details>` : ''}<div class="sFotos">${(x.fotos || []).map((c) => `<span class="sFoto"><img data-foto="${esc(c)}" alt="Foto da visita"><button type="button" data-tira="${esc(c)}" aria-label="Tirar esta foto">${ic('lixo')}</button></span>`).join('')}${(x.fotos || []).length < MAX_FOTOS ? `<label class="sAddF" tabindex="0">${ic('mais')}Foto<input type="file" accept="image/*" multiple hidden></label>` : ''}</div><div class="sMsg" role="status"></div>`);
   const mostrarFotos = async (onde, caminhos) => { if (!caminhos.length) return; const m = await enderecos(sb, caminhos); onde.querySelectorAll('[data-foto]').forEach((i) => { const u = m.get(i.dataset.foto); if (u) i.src = u; }); };
   const enviarFotos = async (q, x, arqs) => {
     const cx = q.querySelector('.sExt'), m = () => cx.querySelector('.sMsg'); let erroF = ''; m().textContent = 'Enviando a foto…';
@@ -126,14 +131,14 @@ function telaVisita(X, v) {
     // Só preenche o que está sem resposta: não apaga o que já foi avaliado.
     el.querySelectorAll('[data-nada]').forEach((b) => { b.onclick = () => { const a = b.closest('.sArea').dataset.area; v.respostas.forEach((x) => { if (x.area === a && !x.r) x.r = 'na'; }); mudou(); pintar(); }; });
     el.querySelectorAll('.sQ[data-i]').forEach((q) => { const x = v.respostas[q.dataset.i];
-      q.onchange = (e) => { if (e.target.type === 'radio') { x.r = e.target.value; const cx = q.querySelector('.sExt'); cx.innerHTML = extra(x); mostrarFotos(cx, x.fotos || []); mudou(); } else if (e.target.type === 'file') { const arqs = [...e.target.files]; if (arqs.length) enviarFotos(q, x, arqs); } else if (e.target.dataset.k === 'urgente') { x.urgente = e.target.checked; mudou(); } };
+      q.onchange = (e) => { if (e.target.type === 'radio') { x.r = e.target.value; const cx = q.querySelector('.sExt'); cx.innerHTML = extra(x); mostrarFotos(cx, x.fotos || []); mudou(); } else if (e.target.type === 'file') { const arqs = [...e.target.files]; if (arqs.length) enviarFotos(q, x, arqs); } else if (e.target.dataset.k === 'urgente') { x.urgente = e.target.checked; q.querySelector('.sComo').textContent = comoTxt(x); mudou(); } };
       q.onclick = (e) => { const b = e.target.closest('[data-tira]'); if (!b) return; const c = b.dataset.tira; x.fotos = x.fotos.filter((y) => y !== c); b.closest('.sFoto').remove(); mudou(); sb.storage.from('documentos').remove([c]); };
-      q.oninput = (e) => { const k = e.target.dataset.k; if (k === 'obs' || k === 'rec') { x[k] = e.target.value; mudou(); } }; });
+      q.oninput = (e) => { const k = e.target.dataset.k; if (k === 'obs' || k === 'rec' || k === 'risco') { x[k] = e.target.value; mudou(); } }; });
     progresso();
   };
   pintar(); window.scrollTo(0, 0);
   $('.sVolta').onclick = async () => { if (vez && guardado(v.id)) await gravar(); recarregar(X); };
-  $('.sRel').onclick = () => relatorio(sb, v);
+  $('.sRel').onclick = () => relatorio(sb, v); $('.sInt').onclick = () => relatorio(sb, v, true);
   $('.sExc').onclick = () => {
     msg.innerHTML = `<div class="alert red" role="alert"><b>Excluir a visita ao ${esc(v.condominio)}?</b>As respostas e as fotos são apagadas e não dá para desfazer.<div class="row"><button class="primary sDelS" type="button">Sim, excluir</button><button class="ghost sDelN" type="button">Cancelar</button></div></div>`;
     $('.sDelN').onclick = () => { msg.innerHTML = ''; };
@@ -162,7 +167,7 @@ function telaVisita(X, v) {
 // ---------- Perguntas ----------
 function telaPerguntas(X, aviso = '') {
   const { el, sb } = X, uso = X.perguntas.filter((p) => p.ativa), fora = X.perguntas.filter((p) => !p.ativa);
-  const form = (p) => `<form class="dir-form sPF" data-id="${p?.id || ''}" style="margin-top:12px"><label>Assunto<input name="area" required maxlength="60" list="sAssuntos" autocomplete="off" value="${esc(p?.area)}"></label><label>Pergunta<input name="pergunta" required maxlength="240" autocomplete="off" value="${esc(p?.pergunta)}"></label><label>O que observar (só a diretoria vê)<textarea name="ajuda" rows="2">${esc(p?.ajuda)}</textarea></label><label>Recomendação sugerida quando não tem<textarea name="recomendacao" rows="3">${esc(p?.recomendacao)}</textarea></label><button class="primary" type="submit">${p ? 'Salvar' : 'Adicionar pergunta'}</button>${p ? `<button class="ghost" type="button" data-troca="${p.id}">${p.ativa ? 'Tirar das próximas visitas' : 'Usar nas visitas'}</button>` : ''}<div class="sMsg" role="status"></div></form>`;
+  const form = (p) => `<form class="dir-form sPF" data-id="${p?.id || ''}" style="margin-top:12px"><label>Assunto<input name="area" required maxlength="60" list="sAssuntos" autocomplete="off" value="${esc(p?.area)}"></label><label>Pergunta<input name="pergunta" required maxlength="240" autocomplete="off" value="${esc(p?.pergunta)}"></label><label>O que observar (só a diretoria vê)<textarea name="ajuda" rows="2">${esc(p?.ajuda)}</textarea></label><label>O que pode causar quando não tem (sai no relatório)<textarea name="risco" rows="3">${esc(p?.risco)}</textarea></label><label>Como resolver (só a diretoria vê)<textarea name="recomendacao" rows="3">${esc(p?.recomendacao)}</textarea></label><label class="cAtivo"><input type="checkbox" name="seguranca"${p?.seguranca ? ' checked' : ''}> Envolve a segurança das pessoas: o síndico vê como resolver</label><button class="primary" type="submit">${p ? 'Salvar' : 'Adicionar pergunta'}</button>${p ? `<button class="ghost" type="button" data-troca="${p.id}">${p.ativa ? 'Tirar das próximas visitas' : 'Usar nas visitas'}</button>` : ''}<div class="sMsg" role="status"></div></form>`;
   const item = (p) => `<details class="cItem cPes"><summary><span class="cEd" aria-hidden="true"></span><b>${esc(p.pergunta)}</b></summary>${form(p)}</details>`;
   el.innerHTML = `<button class="sVolta" type="button">${ic('voltar')}Todas as visitas</button>${aviso}<section class="card"><details><summary>${ic('mais')}Adicionar pergunta</summary>${form()}</details></section>
     <datalist id="sAssuntos">${porArea(X.perguntas).map(([a]) => `<option value="${esc(a)}">`).join('')}</datalist>
@@ -173,7 +178,7 @@ function telaPerguntas(X, aviso = '') {
   el.querySelector('.sVolta').onclick = () => recarregar(X);
   el.querySelectorAll('[data-troca]').forEach((b) => { b.onclick = async () => { const p = X.perguntas.find((x) => x.id === b.dataset.troca); b.disabled = true; const { error } = await sb.from('sol_perguntas').update({ ativa: !p.ativa }).eq('id', p.id); if (error) { b.disabled = false; b.insertAdjacentHTML('afterend', `<div class="conv-erro">${esc(error.message)}</div>`); return; } de(p.ativa ? 'Pergunta fora das próximas visitas' : 'Pergunta incluída nas visitas'); }; });
   el.querySelectorAll('.sPF').forEach((f) => { f.onsubmit = async (e) => {
-    e.preventDefault(); const l = Object.fromEntries(['area', 'pergunta', 'ajuda', 'recomendacao'].map((k) => [k, f.elements[k].value.trim()])); if (!l.area || !l.pergunta) return;
+    e.preventDefault(); const l = Object.fromEntries(['area', 'pergunta', 'ajuda', 'recomendacao', 'risco'].map((k) => [k, f.elements[k].value.trim()])); l.seguranca = f.elements.seguranca.checked; if (!l.area || !l.pergunta) return;
     const id = f.dataset.id, antes = X.perguntas.find((x) => x.id === id); if (antes?.area !== l.area) l.ordem = Math.max(0, ...X.perguntas.filter((x) => x.area === l.area).map((x) => x.ordem)) || 1000;
     const { error } = id ? await sb.from('sol_perguntas').update(l).eq('id', id) : await sb.from('sol_perguntas').insert(l);
     if (error) { f.querySelector('.sMsg').innerHTML = `<div class="conv-erro">${esc(error.message)}</div>`; return; } de(id ? 'Pergunta alterada' : 'Pergunta adicionada');
@@ -181,34 +186,47 @@ function telaPerguntas(X, aviso = '') {
 }
 
 // ---------- Relatório para o síndico (mesmo papel timbrado dos outros) ----------
-async function relatorio(sb, v) {
+// interno = plano de ação completo, só para a diretoria. O do síndico mostra o que foi encontrado e o risco, e diz que o como fazer é a implantação.
+async function relatorio(sb, v, interno = false) {
   document.getElementById('compr')?.remove();
   const el = document.createElement('div'), tit = document.title, rs = v.respostas.filter((x) => x.r), n = contar(rs), total = rs.length - n.na; el.id = 'compr';
   const selo = (r) => `<span class="sTag ${RESP[r][1]}">${RESP[r][0]}</span>`;
-  // Urgentes primeiro, depois o que não existe, depois o que existe em parte.
-  const peso = (x) => (x.urgente ? 0 : 2) + (x.r === 'nao' ? 0 : 1), fazer = rs.filter((x) => falha(x.r) && recDe(x)).sort((a, b) => peso(a) - peso(b));
+  // Urgentes primeiro, depois segurança das pessoas, depois o que não existe, depois o que existe em parte.
+  const peso = (x) => (x.urgente ? 0 : x.seg ? 2 : 4) + (x.r === 'nao' ? 0 : 1), fazer = rs.filter((x) => falha(x.r)).sort((a, b) => peso(a) - peso(b));
   const barraDe = (c) => `<div class="sBarra">${['sim', 'parcial', 'nao'].filter((k) => c[k]).map((k) => `<i class="${RESP[k][1]}" style="flex:${c[k]}">${c[k]}</i>`).join('')}</div>`;
-  const areas = porArea(rs), comNota = areas.map(([a, xs]) => [a, contar(xs)]).filter(([, c]) => c.sim + c.parcial + c.nao), urg = rs.filter((x) => falha(x.r) && x.urgente).length;
+  const comNota = porArea(rs).map(([a, xs]) => [a, contar(xs)]).filter(([, c]) => c.sim + c.parcial + c.nao), urg = rs.filter((x) => falha(x.r) && x.urgente).length;
   const faixa = '<div class="cp-faixa"><b>ARATAN</b><span>GERENCIAMENTO E SUPERVISÃO • ARATAN SOLUTIONS</span></div>';
-  el.innerHTML = `<div class="cp-acoes"><button class="primary" type="button" data-imp>Imprimir ou salvar em PDF</button><button class="ghost" type="button" data-fecha>Fechar</button></div>
-    <article class="cp sCp"><section class="sCapa"><div class="sCapaLogo"><img src="../assets/logo-horizontal.png" alt="ARATAN Gerenciamento e Supervisão"></div>
+  const fotos = (x) => (x.fotos?.length ? `<div class="sFotos">${x.fotos.map((c) => `<span class="sFoto"><img data-foto="${esc(c)}" alt="Foto da visita"></span>`).join('')}</div>` : '');
+  const folhaInterna = () => `<article class="cp sCp">${faixa}<div class="cp-corpo"><div class="alert red sAviso"><b>Uso interno da Aratan</b>Não envie ao cliente. É o plano completo, com o como resolver de cada ponto.</div>
+      <h1>Plano de ação interno</h1><p><b>${esc(v.condominio)}</b>, visita de ${dataBR(v.data_visita)}</p>
+      ${fazer.length ? `<ol class="steps">${fazer.map((x) => `<li>${x.urgente ? '<b class="tVerm">Urgente. </b>' : ''}<b>${esc(x.pergunta)}</b> ${selo(x.r)}${x.obs.trim() ? `<br>${texto(x.obs.trim())}` : ''}${recDe(x) ? `<br>${texto(recDe(x))}` : '<br><span class="muted">Sem texto de como resolver.</span>'}<span class="who">${esc(x.area)}</span></li>`).join('')}</ol>` : '<p>Nenhum ponto para tratar.</p>'}</div></article>`;
+  const emOrdem = rs.filter((x) => x.r === 'sim'), porTratar = porArea(rs.filter((x) => falha(x.r)));
+  const ponto = (x) => `<div class="sPt"><div class="sPtT"><b>${esc(x.pergunta)}</b>${x.urgente ? '<span class="sTag sUrg">Urgente</span>' : ''}${selo(x.r)}</div>${x.obs.trim() ? `<p>${texto(x.obs.trim())}</p>` : ''}${riscoDe(x) ? `<p><b>O que pode acontecer:</b> ${texto(riscoDe(x))}</p>` : ''}${aberto(x) && recDe(x) ? `<p class="sJa"><b>${x.urgente ? 'Providência imediata' : 'Providência'}:</b> ${texto(recDe(x))}</p>` : ''}${fotos(x)}</div>`;
+  const folhaSindico = () => `<article class="cp sCp"><section class="sCapa"><div class="sCapaLogo"><img src="../assets/logo-horizontal.png" alt="ARATAN Gerenciamento e Supervisão"></div>
       <div><p class="sCapaS">Aratan Solutions${v.concluida_em ? '' : ' · Prévia, visita não concluída'}</p><h1>Diagnóstico operacional do condomínio</h1><i class="rule"></i><p class="sCapaC">${esc(v.condominio)}</p></div>
       <dl>${[['Endereço', v.endereco], ['Síndico(a)', v.sindico], ['Data da visita', dataBR(v.data_visita)], ['Visita feita por', v.responsavel]].filter(([, t]) => t).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl><p class="sCapaT">A excelência de ser bem cuidado, todos os dias.</p></section>
     ${faixa}<div class="cp-corpo">
       <h2>Resumo para o síndico</h2>
       ${total ? `<div class="sNums"><div><b>${n.sim}</b><span>em ordem</span></div><div><b>${n.parcial}</b><span>em parte</span></div><div><b>${n.nao}</b><span>em falta</span></div><div><b>${urg}</b><span>${urg === 1 ? 'urgente' : 'urgentes'}</span></div></div>
-      <p>${total === 1 ? 'Foi avaliado 1 item' : `Foram avaliados ${total} itens`} do funcionamento do condomínio${n.na ? `. ${n.na === 1 ? 'Outro não se aplica' : `Outros ${n.na} não se aplicam`} a este condomínio` : ''}.</p>` : ''}
+      <p>${total === 1 ? 'Foi avaliado 1 item' : `Foram avaliados ${total} itens`} do funcionamento do condomínio${n.na ? `. ${n.na === 1 ? 'Outro não se aplica' : `Outros ${n.na} não se aplicam`} a este condomínio` : ''}.${fazer.length ? ` <b>${fazer.length === 1 ? '1 ponto precisa' : `${fazer.length} pontos precisam`} de atenção.</b>` : ''}</p>` : ''}
       ${v.resumo.trim() ? `<p>${texto(v.resumo.trim())}</p>` : ''}
       ${comNota.length ? `<div class="sRes"><h3>Situação por assunto</h3>${comNota.map(([a, c]) => `<div class="sLinA"><span>${esc(a)}</span>${barraDe(c)}</div>`).join('')}<p class="sLeg">${['sim', 'parcial', 'nao'].map(selo).join(' ')}</p></div>` : ''}
-      ${v.conclusao.trim() ? `<div class="sConcl"><h3>Conclusão e próximos passos</h3><p>${texto(v.conclusao.trim())}</p></div>` : ''}
-      <div class="cp-reg sAss"><div class="cp-ass"><span>${esc(v.responsavel) || 'Responsável'}<br>ARATAN Gerenciamento e Supervisão</span><span>${esc(v.sindico) || 'Síndico(a)'}<br>Síndico(a), recebido em ____/____/______</span></div></div>
-      ${fazer.length ? `<h2 class="sNovaP">Plano de ação recomendado</h2><p>Na ordem em que recomendamos tratar.</p><ol class="steps">${fazer.map((x) => `<li>${x.urgente ? '<b class="tVerm">Urgente. </b>' : ''}${texto(recDe(x))}<span class="who">${esc(x.area)}</span></li>`).join('')}</ol>` : ''}
-      <h2 class="sNovaP">O que foi avaliado</h2>${areas.map(([a, xs]) => `<table class="sTab"><tr><th colspan="2">${esc(a)}</th></tr>${xs.map((x) => `<tr><td>${esc(x.pergunta)}${x.obs.trim() ? `<br><small>${texto(x.obs.trim())}</small>` : ''}${x.fotos?.length ? `<div class="sFotos">${x.fotos.map((c) => `<span class="sFoto"><img data-foto="${esc(c)}" alt="Foto da visita"></span>`).join('')}</div>` : ''}</td><td>${selo(x.r)}</td></tr>`).join('')}</table>`).join('')}
-      <p class="muted">Este relatório mostra o que foi visto e informado na data da visita. Não substitui laudo técnico nem vistoria dos órgãos competentes.</p></div></article>`;
+      <p class="muted">Este relatório mostra o que foi visto e informado na data da visita. Não substitui laudo técnico nem vistoria dos órgãos competentes.</p>
+      ${fazer.length ? `<h2 class="sNovaP">Pontos que precisam de atenção</h2><p>Primeiro os urgentes e os que envolvem a segurança das pessoas: neles, a providência já vem indicada. Nos demais, como resolver faz parte da implantação.</p>${fazer.map(ponto).join('')}` : ''}
+      ${emOrdem.length ? `<h2>O que já está em ordem</h2>${porArea(emOrdem).map(([a, xs]) => `<table class="sTab"><tr><th colspan="2">${esc(a)}</th></tr>${xs.map((x) => `<tr><td>${esc(x.pergunta)}${x.obs.trim() ? `<br><small>${texto(x.obs.trim())}</small>` : ''}${fotos(x)}</td><td>${selo(x.r)}</td></tr>`).join('')}</table>`).join('')}` : ''}
+      <section class="sProxS sNovaP"><h2>${fazer.length ? 'A próxima etapa: a implantação' : 'Conclusão'}</h2>
+      ${fazer.length ? `<p>Este diagnóstico mostra o que encontramos e por que cada ponto importa. O passo a passo de cada solução, com os documentos, o treinamento e o acompanhamento, não está neste relatório: ele faz parte da implantação, que a Aratan faz junto com a equipe do condomínio.</p>
+      <h3>O que há para tratar</h3><table class="sTab">${porTratar.map(([a, xs]) => `<tr><td>${esc(a)}</td><td><b>${xs.length}</b> ${xs.length === 1 ? 'ponto' : 'pontos'}</td></tr>`).join('')}</table>
+      <h3>Como a Aratan trabalha na implantação</h3><ol class="steps"><li><b>Prioridades.</b> Definimos com o síndico a ordem dos trabalhos, começando pelo que é urgente.</li><li><b>Procedimentos.</b> Elaboramos os documentos de acordo com a realidade do condomínio.</li><li><b>Treinamento.</b> Preparamos a equipe em cada posto.</li><li><b>Acompanhamento.</b> Voltamos para conferir se está funcionando e corrigir o que for preciso.</li></ol>` : '<p>Todos os itens avaliados estão em ordem. Rotinas mudam com a equipe e com o tempo, e por isso vale repetir o diagnóstico periodicamente.</p>'}
+      ${v.conclusao.trim() ? `<div class="sConcl"><h3>${fazer.length ? 'O que propomos' : 'Próximos passos'}</h3><p>${texto(v.conclusao.trim())}</p></div>` : ''}
+      ${fazer.length ? '<p class="sConvite">Para continuar, agende com a Aratan a apresentação do plano de implantação. aratangerenciamento.com.br</p>' : ''}
+      <div class="cp-reg sAss"><div class="cp-ass"><span>${esc(v.responsavel) || 'Responsável'}<br>ARATAN Gerenciamento e Supervisão</span><span>${esc(v.sindico) || 'Síndico(a)'}<br>Síndico(a), recebido em ____/____/______</span></div></div></section></div></article>`;
+  el.innerHTML = `<div class="cp-acoes"><button class="primary" type="button" data-imp>Imprimir ou salvar em PDF</button><button class="ghost" type="button" data-fecha>Fechar</button></div>
+    ${interno ? folhaInterna() : folhaSindico()}`;
   document.body.append(el); document.body.classList.add('com-compr'); el.scrollTop = 0;
   const fechar = () => { el.remove(); document.body.classList.remove('com-compr'); window.removeEventListener('hashchange', fechar); };
   window.addEventListener('hashchange', fechar); el.querySelector('[data-fecha]').onclick = fechar;
-  const imp = el.querySelector('[data-imp]'), caminhos = fotosDe(rs);
+  const imp = el.querySelector('[data-imp]'), caminhos = interno ? [] : fotosDe(rs);
   if (caminhos.length) {   // só libera a impressão com as fotos na tela
     imp.disabled = true; imp.textContent = 'Carregando as fotos…';
     const m = await enderecos(sb, caminhos).catch(() => new Map()); let faltou = 0;
@@ -216,5 +234,5 @@ async function relatorio(sb, v) {
     imp.disabled = false; imp.textContent = 'Imprimir ou salvar em PDF';
     if (faltou) el.querySelector('.cp-acoes').insertAdjacentHTML('afterend', `<div class="alert amber sSemF"><b>${faltou === 1 ? '1 foto não carregou' : `${faltou} fotos não carregaram`}</b>Verifique a internet, feche e abra o relatório de novo antes de enviar.</div>`);
   }
-  imp.onclick = () => { document.title = `ARATAN Solutions - ${v.condominio.replace(/[\\/:*?"<>|]/g, ' ')} - ${v.data_visita}`; window.print(); setTimeout(() => { document.title = tit; }, 1000); };
+  imp.onclick = () => { document.title = `${interno ? 'USO INTERNO - ' : ''}ARATAN Solutions - ${v.condominio.replace(/[\\/:*?"<>|]/g, ' ')} - ${v.data_visita}`; window.print(); setTimeout(() => { document.title = tit; }, 1000); };
 }
