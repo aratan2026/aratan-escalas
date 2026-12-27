@@ -10,6 +10,7 @@ import { abaPainel } from './oper-painel.js';
 import { abaLeitura } from './leitura-admin.js';
 import { abaProvas } from './prova-admin.js';
 import { abaProfissionais } from './prof-admin.js';
+import { abaSolutions } from './solutions-admin.js';
 import { abrirContabilidade, contabRota } from './contab-admin.js';
 import { abaSocios, avisoEntradas } from './socio-admin.js';
 import { abaNotificacoes, confirmar, desligar, desligarSocio } from './notificacoes.js';
@@ -20,6 +21,7 @@ export { coordenadasDe };
 let sb, raiz, opts, aba = 'painel', novoCondo = null;
 const ABAS = {
   painel: [ic('casa') + 'Painel', 'O dia da equipe em uma tela.'],
+  solutions: [ic('predio') + 'Aratan Solutions', 'Registre a visita ao condomínio, responda ao diagnóstico e gere o relatório para o síndico.'],
   registros: [ic('relogio') + 'Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
   notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe e quando um sócio investidor abrir a contabilidade ou enviar um comprovante.'],
   desvios: [ic('grafico') + 'Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
@@ -193,6 +195,7 @@ async function carregar() {
   if (minha === 'leitura') return abaLeitura(alvo, sb, opts);
   if (minha === 'socios') { raiz.querySelector('#dEnt').innerHTML = ''; return abaSocios(alvo, sb); }
   if (minha === 'provas') return abaProvas(alvo, sb);
+  if (minha === 'solutions') return abaSolutions(alvo, sb);
   if (minha === 'profissionais') return abaProfissionais(alvo, sb);
   const [c, d, k] = await Promise.all([
     sb.from('condominios').select('id, nome, endereco, ativo, latitude, longitude, raio_m').order('nome'),
