@@ -45,3 +45,15 @@ alter table public.sol_perguntas add column if not exists seguranca boolean not 
 -- Textos do relatório: título curto do ponto e a próxima etapa, sem o passo a passo.
 alter table public.sol_perguntas add column if not exists titulo text not null default '';
 alter table public.sol_perguntas add column if not exists proxima text not null default '';
+-- Quem assina o relatório. Os nomes ficam só no banco. imagem = caminho da assinatura escaneada no bucket documentos; vazia, o nome sai em letra cursiva.
+create table if not exists public.sol_responsaveis (
+  id int generated always as identity primary key,
+  nome text not null unique check (btrim(nome) <> ''),
+  imagem text not null default ''
+);
+alter table public.sol_responsaveis enable row level security;
+revoke all on public.sol_responsaveis from public, anon, authenticated;
+grant select, insert, update, delete on public.sol_responsaveis to authenticated;
+do $$ begin
+  create policy admin_tudo on public.sol_responsaveis for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+exception when duplicate_object then null; end $$;

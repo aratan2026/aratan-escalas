@@ -42,13 +42,14 @@ const aberto = (x) => x.urgente || x.seg;
 const completar = (v, ps) => ({ ...v, respostas: v.respostas.map((x) => { const p = x.titulo === undefined && ps.find((y) => y.id === x.id); return p ? { ...x, ...daLista(p) } : x; }) });
 
 export async function abaSolutions(el, sb, aviso = '') {
-  const [v, p, c] = await Promise.all([
+  const [v, p, c, a] = await Promise.all([
     sb.from('sol_visitas').select('*').order('data_visita', { ascending: false }).order('criado_em', { ascending: false }),
     sb.from('sol_perguntas').select('*').order('ordem').order('criado_em'),
-    sb.from('condominios').select('nome, endereco').eq('ativo', true).order('nome')]);
-  const er = v.error || p.error;
+    sb.from('condominios').select('nome, endereco').eq('ativo', true).order('nome'),
+    sb.from('sol_responsaveis').select('nome, imagem').order('id')]);
+  const er = v.error || p.error || a.error;
   if (er) { const falta = /PGRST205|42P01/.test(er.code); el.innerHTML = `<div class="alert red"><b>${falta ? 'Falta ativar o Aratan Solutions no banco' : 'Erro ao carregar'}</b>${falta ? 'Rode o arquivo supabase-solutions.sql no Supabase (SQL Editor) uma vez e recarregue esta página.' : esc(er.message)}</div>`; return; }
-  const X = { el, sb, visitas: v.data.map((x) => { const g = guardado(x.id); return completar(g && !x.concluida_em ? { ...x, ...g } : x, p.data); }), perguntas: p.data, condos: c.data || [] };
+  const X = { el, sb, visitas: v.data.map((x) => { const g = guardado(x.id); return completar(g && !x.concluida_em ? { ...x, ...g } : x, p.data); }), perguntas: p.data, condos: c.data || [], assinam: a.data || [] };
   telaLista(X, aviso);
 }
 const recarregar = (X, aviso) => { window.scrollTo(0, 0); return abaSolutions(X.el, X.sb, aviso); };
@@ -56,14 +57,14 @@ const recarregar = (X, aviso) => { window.scrollTo(0, 0); return abaSolutions(X.
 // ---------- Lista de visitas ----------
 function telaLista(X, aviso) {
   const ativas = X.perguntas.filter((p) => p.ativa).length;
-  X.el.innerHTML = `${aviso}<section class="card"><details${X.visitas.length ? '' : ' open'}><summary>${ic('mais')}Nova visita</summary><form class="dir-form sNova" style="margin-top:12px">${dados({ data_visita: hoje() }, X)}<button class="primary" type="submit">Começar as perguntas</button><div class="sMsg" role="status"></div></form></details></section>
+  X.el.innerHTML = `${aviso}<section class="card"><details${X.visitas.length ? '' : ' open'}><summary>${ic('mais')}Nova visita</summary><form class="dir-form sNova" style="margin-top:12px">${quemAssina({}, X)}${dados({ data_visita: hoje() }, X)}<button class="primary" type="submit">Começar as perguntas</button><div class="sMsg" role="status"></div></form></details></section>
     <section class="card"><h2>Condomínios visitados</h2>${X.visitas.length ? X.visitas.map((v) => { const n = contar(v.respostas), t = v.respostas.length; return `<button class="sVis" type="button" data-v="${v.id}"><span><b>${esc(v.condominio)}</b><small>${dataBR(v.data_visita)}${v.sindico ? ` · Síndico(a): ${esc(v.sindico)}` : ''}</small><small>${v.concluida_em ? `${n.sim} em ordem · ${n.parcial} em parte · ${n.nao} em falta` : `${t - n.falta} de ${t} respondidas`}</small></span><span class="tag ${v.concluida_em ? 'tBom' : 'gold'}">${v.concluida_em ? 'Concluída' : 'Em andamento'}</span></button>`; }).join('') : '<p class="muted">Nenhuma visita ainda. Preencha os dados acima para começar a primeira.</p>'}</section>
     <button class="instalar sPerg" type="button">${ic('lista')}<span><b>Perguntas do diagnóstico</b><small>${ativas} em uso. Toque para adicionar, editar ou tirar.</small></span></button>`;
   X.el.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => telaVisita(X, X.visitas.find((v) => v.id === b.dataset.v)); });
   X.el.querySelector('.sPerg').onclick = () => { telaPerguntas(X); window.scrollTo(0, 0); };
   const f = X.el.querySelector('.sNova');
   f.onsubmit = async (e) => {
-    e.preventDefault(); const b = f.querySelector('.primary'), l = lerDados(f), msg = f.querySelector('.sMsg');
+    e.preventDefault(); const b = f.querySelector('.primary'), l = { ...lerDados(f), responsavel: f.elements.responsavel?.value || '' }, msg = f.querySelector('.sMsg');
     if (!l.condominio) { msg.innerHTML = '<div class="conv-erro">Escreva o nome do condomínio.</div>'; return; }
     b.disabled = true; const { data, error } = await X.sb.from('sol_visitas').insert({ ...l, respostas: juntar([], X.perguntas) }).select('*').single(); b.disabled = false;
     if (error) { msg.innerHTML = `<div class="conv-erro">Não consegui criar a visita: ${esc(error.message)}</div>`; return; }
@@ -72,20 +73,21 @@ function telaLista(X, aviso) {
   // Condomínio já cadastrado: aproveita o endereço.
   f.elements.condominio.onchange = () => { const c = X.condos.find((x) => x.nome === f.elements.condominio.value.trim()); if (c?.endereco && !f.elements.endereco.value) f.elements.endereco.value = c.endereco; };
 }
+// Quem assina: vem primeiro, porque define a assinatura no fim do relatório.
+const quemAssina = (v, X) => `<fieldset class="sQuem"><legend>Quem faz o relatório</legend><div>${X.assinam.map((a) => `<label><input type="radio" name="responsavel" value="${esc(a.nome)}"${v.responsavel === a.nome ? ' checked' : ''} required>${esc(a.nome)}</label>`).join('')}</div></fieldset>`;
 const dados = (v, X) => `<label>Condomínio<input name="condominio" required maxlength="120" list="sCondos" autocomplete="off" value="${esc(v.condominio)}"></label><datalist id="sCondos">${X.condos.map((c) => `<option value="${esc(c.nome)}">`).join('')}</datalist>
   <label>Endereço (opcional)<input name="endereco" maxlength="200" autocomplete="off" value="${esc(v.endereco)}"></label>
   <label>Síndico(a) responsável<input name="sindico" maxlength="120" autocomplete="off" value="${esc(v.sindico)}"></label>
   <label>Contato do síndico (opcional)<input name="contato" maxlength="120" autocomplete="off" placeholder="Telefone ou e-mail" value="${esc(v.contato)}"></label>
-  <label>Quem da ARATAN fez a visita<input name="responsavel" maxlength="120" autocomplete="off" value="${esc(v.responsavel)}"></label>
   <label>Data da visita<input name="data_visita" type="date" required value="${esc(v.data_visita)}"></label>`;
-const lerDados = (f) => Object.fromEntries(['condominio', 'endereco', 'sindico', 'contato', 'responsavel', 'data_visita'].map((k) => [k, f.elements[k].value.trim()]));
+const lerDados = (f) => Object.fromEntries(['condominio', 'endereco', 'sindico', 'contato', 'data_visita'].map((k) => [k, f.elements[k].value.trim()]));
 
 // ---------- Visita ----------
 function telaVisita(X, v) {
   const { el, sb } = X; let vez, fila = Promise.resolve(), mexeu = 0;
   const fechada = !!v.concluida_em, tinha = JSON.stringify(v.respostas); if (!fechada) v.respostas = juntar(v.respostas, X.perguntas);
   el.innerHTML = `<button class="sVolta" type="button">${ic('voltar')}Todas as visitas</button>
-    <section class="card"><h2>${esc(v.condominio)}</h2><p class="muted">Visita de ${dataBR(v.data_visita)}</p>${fechada ? '' : '<div class="l-barra"><i></i></div><p class="sProg"></p><p class="muted sSalvo" role="status"></p>'}
+    <section class="card"><h2>${esc(v.condominio)}</h2><p class="muted">Visita de ${dataBR(v.data_visita)}</p>${quemAssina(v, X)}<div class="sQuemM" role="status"></div>${fechada ? '' : '<div class="l-barra"><i></i></div><p class="sProg"></p><p class="muted sSalvo" role="status"></p>'}
       ${fechada ? '' : `<details><summary>Dados do condomínio</summary><form class="dir-form sDados" style="margin-top:12px">${dados(v, X)}</form></details>`}</section>
     <div class="sAreas"></div>
     ${fechada ? '' : `<section class="card"><details><summary>${ic('mais')}Adicionar outra pergunta</summary><form class="dir-form sMais" style="margin-top:12px"><label>Assunto<input name="area" required maxlength="60" list="sAssuntos" autocomplete="off"></label><datalist id="sAssuntos">${porArea(v.respostas).map(([a]) => `<option value="${esc(a)}">`).join('')}</datalist><label>Pergunta<input name="pergunta" required maxlength="240" autocomplete="off"></label><label class="cAtivo"><input type="checkbox" name="padrao" checked> Usar também nas próximas visitas</label><button class="ghost" type="submit">Adicionar pergunta</button><div class="sMsg" role="status"></div></form></details></section>
@@ -139,11 +141,23 @@ function telaVisita(X, v) {
   };
   pintar(); window.scrollTo(0, 0);
   $('.sVolta').onclick = async () => { if (vez && guardado(v.id)) await gravar(); recarregar(X); };
-  $('.sRel').onclick = () => relatorio(sb, v); $('.sInt').onclick = () => relatorio(sb, v, true);
+  $('.sRel').onclick = () => { if (!semAssinatura()) relatorio(sb, v, X.assinam); }; $('.sInt').onclick = () => relatorio(sb, v, X.assinam, true);
   $('.sExc').onclick = () => {
     msg.innerHTML = `<div class="alert red" role="alert"><b>Excluir a visita ao ${esc(v.condominio)}?</b>As respostas e as fotos são apagadas e não dá para desfazer.<div class="row"><button class="primary sDelS" type="button">Sim, excluir</button><button class="ghost sDelN" type="button">Cancelar</button></div></div>`;
     $('.sDelN').onclick = () => { msg.innerHTML = ''; };
     $('.sDelS').onclick = async () => { clearTimeout(vez); await fila; const { error } = await sb.from('sol_visitas').delete().eq('id', v.id); if (error) return erro(error.message); const fs = fotosDe(v.respostas); if (fs.length) await sb.storage.from('documentos').remove(fs); clearTimeout(vez); guardar(v.id, null); recarregar(X, `<div class="alert green"><b>Visita excluída</b>${esc(v.condominio)}</div>`); };
+  };
+  const semAssinatura = () => {
+    if (!X.assinam.length || X.assinam.some((a) => a.nome === v.responsavel)) return false;
+    $('.sQuemM').innerHTML = '<div class="conv-erro">Escolha quem faz o relatório para a assinatura sair.</div>';
+    $('.sQuem').scrollIntoView({ block: 'center' }); return true;
+  };
+  // Numa visita concluída, trocar quem assina grava só o nome: as respostas não mudam.
+  $('.sQuem').onchange = async (e) => {
+    const antes = v.responsavel, m = $('.sQuemM'); v.responsavel = e.target.value; if (!fechada) return mudou();
+    const { data, error } = await sb.from('sol_visitas').update({ responsavel: v.responsavel }).eq('id', v.id).select('id'), ok = !error && data?.length === 1;
+    if (!ok) { v.responsavel = antes; el.querySelectorAll('.sQuem input').forEach((i) => { i.checked = i.value === antes; }); }
+    m.innerHTML = ok ? '<p class="muted">Salvo. A assinatura já sai no relatório.</p>' : '<div class="conv-erro">Não consegui salvar. Verifique a internet e tente de novo.</div>';
   };
   if (fechada) { $('.sReabrir').onclick = async () => { const { error } = await sb.from('sol_visitas').update({ concluida_em: null }).eq('id', v.id); if (error) return erro(error.message); v.concluida_em = null; telaVisita(X, v); }; return; }
   const fd = $('.sDados'), ff = $('.sFim');
@@ -158,9 +172,10 @@ function telaVisita(X, v) {
   };
   $('.sConc').onclick = async (e) => {
     if (!v.respostas.some((x) => x.r)) return erro('Responda pelo menos uma pergunta antes de concluir.');
+    if (semAssinatura()) return erro('Escolha, no alto da visita, quem faz o relatório.');
     const b = e.target.closest('button'), em = new Date().toISOString(); b.disabled = true; const ok = await gravar({ concluida_em: em }); b.disabled = false;
     if (!ok) return erro('Não consegui concluir. Verifique a internet e tente de novo. As respostas estão guardadas neste aparelho.');
-    clearTimeout(vez); guardar(v.id, null); v.concluida_em = em; telaVisita(X, v); relatorio(sb, v);
+    clearTimeout(vez); guardar(v.id, null); v.concluida_em = em; telaVisita(X, v); relatorio(sb, v, X.assinam);
   };
   if (guardado(v.id) || tinha !== JSON.stringify(v.respostas)) gravar();
 }
@@ -188,7 +203,8 @@ function telaPerguntas(X, aviso = '') {
 
 // ---------- Relatório para o síndico (mesmo papel timbrado dos outros) ----------
 // interno = plano de ação completo, só para a diretoria. O do síndico mostra o que foi encontrado e o risco, e diz que o como fazer é a implantação.
-async function relatorio(sb, v, interno = false) {
+async function relatorio(sb, v, assinam, interno = false) {
+  const quem = assinam.find((a) => a.nome === v.responsavel);
   document.getElementById('compr')?.remove();
   const el = document.createElement('div'), tit = document.title, rs = v.respostas.filter((x) => x.r), n = contar(rs), total = rs.length - n.na; el.id = 'compr';
   const selo = (r) => `<span class="sTag ${RESP[r][1]}">${RESP[r][0]}</span>`;
@@ -224,7 +240,7 @@ async function relatorio(sb, v, interno = false) {
       <ol class="rEt"><li><b>Prioridades</b>A ordem dos trabalhos é definida com o síndico, começando pelo que é urgente.</li><li><b>Procedimentos</b>Os documentos são feitos para a realidade do condomínio.</li><li><b>Treinamento</b>Cada pessoa aprende o que fazer no próprio posto.</li><li><b>Acompanhamento</b>A ARATAN volta, confere o que está funcionando e corrige o que for preciso.</li></ol>` : `<h2>Conclusão</h2><p>Todos os pontos avaliados estão em ordem. Rotinas mudam com a equipe e com o tempo, e por isso vale repetir o diagnóstico periodicamente.</p>`}
       ${v.conclusao.trim() ? `<div class="rProp"><h3>${fazer.length ? 'O que propomos' : 'Próximos passos'}</h3><p>${texto(v.conclusao.trim())}</p></div>` : ''}
       ${fazer.length ? '<div class="rCta"><p>Vamos agendar a apresentação do plano de implantação?</p><span>aratangerenciamento.com.br</span></div>' : ''}
-      <div class="cp-ass"><span>${esc(v.responsavel) || 'Responsável'}<br>ARATAN Gerenciamento e Supervisão</span><span>${esc(v.sindico) || 'Síndico(a)'}<br>Síndico(a), recebido em ____/____/______</span></div>
+      <div class="cp-ass"><span>${quem ? `<i class="rAss">${quem.imagem ? `<img data-foto="${esc(quem.imagem)}" alt="Assinatura de ${esc(quem.nome)}">` : esc(quem.nome)}</i>` : ''}<b>${esc(v.responsavel) || 'Responsável'}</b><br>ARATAN Gerenciamento e Supervisão</span><span>${esc(v.sindico) || 'Síndico(a)'}<br>Síndico(a), recebido em ____/____/______</span></div>
       <p class="rSlogan">A excelência de ser bem cuidado, todos os dias.</p></section></article>`;
   el.innerHTML = `<div class="cp-acoes"><button class="primary" type="button" data-imp>Imprimir ou salvar em PDF</button><button class="ghost" type="button" data-fecha>Fechar</button></div>
     ${interno ? folhaInterna() : folhaSindico()}`;
@@ -232,12 +248,12 @@ async function relatorio(sb, v, interno = false) {
   const fechar = () => { el.remove(); document.body.classList.remove('com-compr'); window.removeEventListener('hashchange', fechar); };
   window.addEventListener('hashchange', fechar); el.querySelector('[data-fecha]').onclick = fechar;
   // As letras e a foto da capa precisam estar prontas antes de imprimir.
-  const pronto = interno ? null : Promise.all([...['400 20px Gloock', '500 16px Montserrat', '700 16px Montserrat'].map((x) => document.fonts.load(x)), ...[...el.querySelectorAll('.rCapa img')].map((i) => i.decode())]).catch(() => {});
-  const imp = el.querySelector('[data-imp]'), caminhos = interno ? [] : fotosDe(rs);
+  const pronto = interno ? null : Promise.all([...['400 20px Gloock', '400 40px Assinatura', '500 16px Montserrat', '700 16px Montserrat'].map((x) => document.fonts.load(x)), ...[...el.querySelectorAll('.rCapa img')].map((i) => i.decode())]).catch(() => {});
+  const imp = el.querySelector('[data-imp]'), caminhos = interno ? [] : [...fotosDe(rs), ...(quem?.imagem ? [quem.imagem] : [])];
   if (caminhos.length) {   // só libera a impressão com as fotos na tela
     imp.disabled = true; imp.textContent = 'Carregando as fotos…';
     const m = await enderecos(sb, caminhos).catch(() => new Map()); let faltou = 0;
-    await Promise.all([...el.querySelectorAll('[data-foto]')].map(async (i) => { const u = m.get(i.dataset.foto); try { if (!u) throw 0; i.src = u; await i.decode(); } catch { faltou++; i.closest('.sFoto').remove(); } }));
+    await Promise.all([...el.querySelectorAll('[data-foto]')].map(async (i) => { const u = m.get(i.dataset.foto); try { if (!u) throw 0; i.src = u; await i.decode(); } catch { faltou++; i.closest('.sFoto, .rAss').remove(); } }));
     imp.disabled = false; imp.textContent = 'Imprimir ou salvar em PDF';
     if (faltou) el.querySelector('.cp-acoes').insertAdjacentHTML('afterend', `<div class="alert amber sSemF"><b>${faltou === 1 ? '1 foto não carregou' : `${faltou} fotos não carregaram`}</b>Verifique a internet, feche e abra o relatório de novo antes de enviar.</div>`);
   }
