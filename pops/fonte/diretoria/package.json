@@ -3,12 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild painel.js --bundle --loader:.css=text --format=esm --minify --target=es2020 --outfile=../../diretoria.js && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs ../../pdf.worker.min.mjs"
+    "build": "esbuild painel.js --bundle --loader:.css=text --format=esm --minify --target=es2020 --outfile=../../diretoria.js && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs ../../pdf.worker.min.mjs && mkdir -p ../../ocr && cp node_modules/tesseract.js/dist/tesseract.min.js node_modules/tesseract.js/dist/worker.min.js node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js node_modules/@tesseract.js-data/por/4.0.0_best_int/por.traineddata.gz ../../ocr/"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.0",
+    "@tesseract.js-data/por": "^1.0.0",
     "leaflet": "^1.9.4",
-    "pdfjs-dist": "^4.10.38"
+    "pdfjs-dist": "^4.10.38",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"

@@ -1,8 +1,9 @@
-// Acesso Sócio Investidor: área própria, com o seu menu. A diretoria lança e altera; o sócio com acesso próprio só vê.
+// Acesso Sócio Investidor: área própria, com o seu menu. A diretoria lança e altera; o sócio com acesso próprio só vê e envia o comprovante da parte dele.
 // As contas ficam em contab-lib.js; os dados, só no banco (supabase-contabilidade.sql).
 // Cada tela tem endereço (#diretoria-contabilidade/lancamentos), para o botão de voltar do celular funcionar.
 import { NAT, reais, cent, lerValor, noCaixa, resumo, porMes, porCategoria, porCondominio, porSocio, porDia, porOrigem, porProjeto, escala } from './contab-lib.js';
 import { cel } from './ponto-admin.js';
+import { conferir } from './comprovante-lib.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dataBR = (d) => d.split('-').reverse().join('/');
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -46,7 +47,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && X?
 async function ler() {
   const { el, sb, leitor } = X, x = X;
   const todos = async () => { const r = []; for (;;) { const { data, error } = await sb.from('fin_lancamentos').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).order('id').range(r.length, r.length + 999); if (error) return { error }; r.push(...data); if (data.length < 1000) return { data: r }; } };
-  const [l, s, c, a, rec] = await Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id'), sb.from('fin_recorrentes').select('*').order('criado_em')]);
+  const [l, s, c, a, rec, comp, drive] = await Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id'), sb.from('fin_recorrentes').select('*').order('criado_em'), sb.from('fin_comprovantes').select('*').order('enviado_em', { ascending: false }).limit(500), leitor ? {} : sb.rpc('fin_drive_estado')]);
   if (x !== X || !el.isConnected) return false;
   const erro = l.error || s.error || c.error || a.error;
   if (erro) {
@@ -58,7 +59,7 @@ async function ler() {
   // Quem não é investidor (diretores) fica fora das telas e do relatório: some o aporte em bens, que não passa pelo caixa.
   // Dinheiro deles que entrou ou saiu do caixa continua na lista, para o saldo fechar, com o nome "Diretoria".
   const fora = new Set(s.data.filter((y) => y.investidor === false).map((y) => y.id));
-  D = { lanc: l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, rec: rec.data || [], condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
+  D = { lanc: l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, rec: rec.data || [], comp: comp.data || [], drive: drive.data || null, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
   return true;
 }
 function moldura() {
@@ -169,12 +170,12 @@ function telaGeral(c) {
   const umPrev = (l) => `<div class="ctPrev"><a href="${url('item', l.id)}"><span class="ctLin"><b>${esc(l.descricao)}</b><b>${sinal(l)}</b></span>${l.natureza === 'aporte' ? `<span class="ctLin"><small>${esc(socio.get(l.socio_id) || '')}</small>${PEND}</span>` : ''}<small>${cor(l.natureza)}${nomeNat(l)} · ${l.data < hoje ? '<b class="tVerm">venceu em' : '<b>para'} ${dataBR(l.data)}</b></small></a>${D.leitor ? '' : `<button class="ghost p-peq" type="button" data-pagar="${l.id}">${NAT[l.natureza].sinal > 0 ? 'Marcar como recebido' : 'Marcar como pago'}</button>`}</div>`;
   const falta = prev.filter((l) => l.natureza === 'aporte' && !l.em_bens).reduce((t, l) => t + cent(l.valor), 0);
   const lucro = r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', eu = D.eu && porSocio(D.lanc, D.socios).find((s) => s.id === D.eu.id), ult = D.lanc.filter((l) => l.pago && l.data.startsWith(E.periodo)).slice(0, 5);
-  c.innerHTML = `${X.padrao ? `<a class="instalar ctPadrao" href="${url('conta')}">${ic('chave')}<span><b>Troque a sua senha</b><small>Você ainda usa a senha padrão. Crie uma só sua.</small></span></a>` : ''}${botoesMes()}<section class="ctSaldo"><div class="ctTopo"><span>${E.periodo ? `Saldo no fim de ${E.periodo.length === 4 ? E.periodo : mesTxt(E.periodo)}` : 'Saldo em caixa hoje'}</span></div>
+  c.innerHTML = `${X.padrao ? `<a class="instalar ctPadrao" href="${url('conta')}">${ic('chave')}<span><b>Troque a sua senha</b><small>Você ainda usa a senha padrão. Crie uma só sua.</small></span></a>` : ''}${D.leitor ? cartaoPagar() : cartaoRecebidos()}${botoesMes()}<section class="ctSaldo"><div class="ctTopo"><span>${E.periodo ? `Saldo no fim de ${E.periodo.length === 4 ? E.periodo : mesTxt(E.periodo)}` : 'Saldo em caixa hoje'}</span></div>
       <strong>${reais(r.saldo)}</strong><span class="tag ${cls}">${sit}</span>
       ${r.saldo < 0 ? '<p>Foi gasto mais do que entrou até aqui. Alguém pagou do próprio bolso, ou falta lançar uma entrada.</p>' : ''}<div class="ctEvo"></div></section>
     <div class="ctNum">${kpi('desce', 'var(--ok)', 'Entrou', r.entrou, r.receita ? 'Sócios e receitas' : 'Dinheiro dos sócios')}${kpi('sobe', NAT.aporte.cor, 'Saiu', r.saiu, r.saiu && r.saiu === r.investimento ? 'Tudo em investimento' : r.investimento ? `${reais(r.investimento)} em investimento` : 'Despesas e pagamentos')}${kpi('grafico', r.resultado < 0 ? NAT.despesa.cor : 'var(--ok)', lucro, r.resultado, r.receita || r.despesa ? 'Receitas menos despesas' : 'Ainda sem receita e despesa')}${falta ? kpi('alerta', NAT.despesa.cor, 'Pendente', falta, 'Falta algum sócio pagar', ' ctRuim') : kpi('ok', 'var(--ok)', 'Pendente', 0, 'Sócios em dia')}</div>
     ${D.leitor ? '' : `<div class="ctAcoes">${[['receita', 'Recebi'], ['despesa', 'Paguei'], ['investimento', 'Investi'], ['aporte', 'Aporte']].map(([n, t]) => `<a href="${url('novo', n)}">${pastilha(n)}${t}</a>`).join('')}</div>`}
-    ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos investidores</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu de volta ${reais(eu.recebeu)}.</p>` : ''}${eu.pendentes.map(pendente).join('')}${eu.destinos.map(destino).join('')}</section>` : ''}
+    ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos investidores</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu de volta ${reais(eu.recebeu)}.</p>` : ''}${eu.destinos.map(destino).join('')}</section>` : ''}
     <div class="ctGrade ctDash">
     <section class="card ctBalC"><h2>Balancete ${NOME_BAL(E.periodo)}</h2>${balancete(r)}<button class="ghost ctPdfB" type="button">${ic('doc')}Abrir o balancete em PDF</button></section>
     <section class="card"><h2>Quem colocou o dinheiro</h2>${rosca(porOrigem(D.lanc, E.periodo, D.socios))}</section>
@@ -190,6 +191,7 @@ function telaGeral(c) {
   const fila = c.querySelector('.ctMeses'), on = fila.querySelector('[aria-pressed=true]'); if (on) fila.scrollLeft = Math.max(0, on.offsetLeft - fila.offsetLeft - 90);
   fila.querySelectorAll('[data-per]').forEach((b) => { b.onclick = () => { E.periodo = b.dataset.per; E.mes = ''; telaGeral(c); c.querySelector('.ctMeses [aria-pressed=true]').focus({ preventScroll: true }); }; }); c.querySelector('.ctPdfB').onclick = () => relatorio(E.periodo);
   grafico(c.querySelector('.ctGraf'), porMes(D.lanc, E.periodo)); evolucao(c.querySelector('.ctEvo'), porDia(D.lanc, E.periodo, hoje));
+  ligarEnvio(c); ligarRecebidos(c);
   c.querySelectorAll('[data-pagar]').forEach((b) => { b.onclick = async () => {
     b.disabled = true; const { error } = await X.sb.from('fin_lancamentos').update({ pago: true, data: hojeISO() }).eq('id', b.dataset.pagar);
     if (error) { b.disabled = false; c.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(error.message)}</div>`; return; }
@@ -271,8 +273,9 @@ function telaItem(c, id) {
       <dl class="ctDados">${d('Data', dataBR(l.data))}${d('Sócio', socio.get(l.socio_id))}${d('Categoria', l.categoria)}${d('Projeto', l.projeto)}${d('Condomínio', condo.get(l.condominio_id))}${d('Situação', l.pago ? 'Pago' : l.natureza === 'aporte' ? 'Pendente de pagamento. Ainda não conta no saldo' : 'Ainda não conta no saldo')}${d('Observação', l.observacao)}</dl>
       <p class="muted">${NAT[l.natureza].dica}</p>
       ${l.comprovante ? `<button class="ghost" type="button" data-comp="${l.id}">${ic('doc')}Ver comprovante</button>` : l.pago ? '<p class="muted"><b>Sem comprovante.</b></p>' : ''}
+      ${minhaPendente(l) ? envio(l) : ''}${doItem(l)}
       ${D.leitor ? '' : `<div class="ctRelB"><a class="primary btnlink" href="${url('corrigir', l.id)}">${ic('lapis')}Corrigir</a><button class="ghost ctExc" type="button">${ic('lixo')}Excluir</button></div>`}<div class="ctMsg" role="status"></div></section>`;
-  const msg = c.querySelector('.ctMsg'), erro = (t) => { msg.innerHTML = `<div class="conv-erro">${esc(t)}</div>`; }; ligarComprovantes(c, X.sb, erro);
+  const msg = c.querySelector('.ctMsg'), erro = (t) => { msg.innerHTML = `<div class="conv-erro">${esc(t)}</div>`; }; ligarComprovantes(c, X.sb, erro); ligarEnvio(c); ligarRecebidos(c);
   if (!D.leitor) c.querySelector('.ctExc').onclick = () => {
     msg.innerHTML = `<div class="alert red" role="alert"><b>Excluir este lançamento?</b>O valor sai do saldo e dos gráficos. O histórico guarda quem excluiu e quando.<div class="row"><button class="primary ctSim" type="button">Sim, excluir</button><button class="ghost ctNao" type="button">Cancelar</button></div></div>`;
     msg.querySelector('.ctNao').onclick = () => { msg.innerHTML = ''; };
@@ -353,13 +356,71 @@ function ligarForm(tela) {
     pronto(aviso(l ? 'Alterado' : 'Lançado', `${NAT[n].nome}: ${esc(v.descricao)}, ${reais(cent(valor))}.${quem ? ' O mesmo valor entrou como aporte do sócio que pagou.' : ''}${rep ? ` Mais ${plural(rep, 'mês previsto', 'meses previstos')}.` : ''}`), 'lancamentos');
   };
 }
+// ---------- Comprovante enviado pelo sócio ----------
+const quandoFoi = (iso) => { const d = new Date(iso); return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
+const minhaPendente = (l) => D.leitor && D.eu && !l.pago && l.natureza === 'aporte' && !l.em_bens && l.socio_id === D.eu.id;
+const devolvido = (l) => D.comp.find((x) => x.lancamento_id === l.id)?.desfeito_em;
+const envio = (l) => `<div class="ctEnvio" data-env="${l.id}">${devolvido(l) ? '<p class="ctDevol"><b>A diretoria devolveu o comprovante anterior.</b> Confira e envie o certo.</p>' : ''}<button class="primary" type="button">${ic('recibo')}Enviar comprovante</button><input type="file" accept="image/*,application/pdf" hidden><div class="ctEnvM" role="status"></div></div>`;
+function cartaoPagar() {
+  const xs = D.lanc.filter(minhaPendente).sort((a, b) => a.data.localeCompare(b.data)); if (!xs.length) return '';
+  return `<section class="card ctPagar"><h2>Falta você pagar</h2><p class="muted">Pagou? Envie a foto, o print ou o PDF do comprovante. A sua parte vira "Pago" na hora.</p>${xs.map((l) => `<div class="ctPrev"><a href="${url('item', l.id)}"><span class="ctLin"><b>${esc(l.descricao)}</b><b>${reais(cent(l.valor))}</b></span><span class="ctLin"><small>${l.data < hojeISO() ? '<b class="tVerm">Venceu em' : '<b>Vence em'} ${dataBR(l.data)}</b></small>${PEND}</span></a>${envio(l)}</div>`).join('')}</section>`;
+}
+function ligarEnvio(c) {
+  c.querySelectorAll('[data-env]').forEach((q) => {
+    const l = D.lanc.find((x) => x.id === q.dataset.env), b = q.querySelector('.primary'), inp = q.querySelector('input'), m = q.querySelector('.ctEnvM'), dizer = (t) => { m.innerHTML = `<p class="muted">${t}</p>`; };
+    const erro = (t) => { b.hidden = false; b.disabled = false; m.innerHTML = `<div class="conv-erro">${esc(t)}</div>`; };
+    const mandar = async (arq, lido) => {
+      b.hidden = false; b.disabled = true; dizer('Enviando o comprovante…');
+      const ext = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heic' }[arq.type] || 'jpg', dono = (await X.sb.auth.getSession()).data.session?.user.id;
+      const caminho = `financeiro/socio/${dono}/${crypto.randomUUID()}.${ext}`, up = await X.sb.storage.from('documentos').upload(caminho, arq, { contentType: arq.type });
+      if (up.error) return erro('Não consegui enviar. Verifique a internet e tente de novo.');
+      const { error } = await X.sb.rpc('fin_enviar_comprovante', { p_lancamento: l.id, p_caminho: caminho, p_valor_lido: lido });
+      if (error) return erro(error.code === 'P0001' ? error.message : 'Não consegui registrar. Verifique a internet e tente de novo.');
+      pronto(aviso('Comprovante recebido', `${esc(l.descricao)}, ${reais(cent(l.valor))}: agora está como "Pago". A diretoria foi avisada.`), 'resumo');
+    };
+    b.onclick = () => inp.click();
+    inp.onchange = async () => {
+      const arq = inp.files[0]; inp.value = ''; if (!arq) return;
+      if (arq.size > 10485760 || !/^(image\/|application\/pdf)/.test(arq.type)) return erro('O comprovante precisa ser foto ou PDF, com até 10 MB.');
+      b.disabled = true; dizer('Lendo o comprovante…'); const r = await conferir(arq, cent(l.valor)); if (!q.isConnected) return;
+      if (r === 'achou') return mandar(arq, true);
+      // Não trava: a foto pode estar ruim, ou um pagamento só cobrir mais de uma parte. A diretoria fica sabendo que o valor não foi encontrado.
+      b.hidden = true; m.innerHTML = `<div class="alert amber" role="alert"><b>${r === 'nao' ? `Não encontrei ${reais(cent(l.valor))} neste comprovante` : 'Não consegui ler este comprovante'}</b>Confira se é o arquivo certo. Se for, pode enviar: a diretoria vai conferir o valor.<div class="row"><button class="primary ctMesmo" type="button">Enviar assim mesmo</button><button class="ghost ctOutro" type="button">Escolher outro</button></div></div>`;
+      m.querySelector('.ctMesmo').onclick = () => mandar(arq, false); m.querySelector('.ctOutro').onclick = () => { m.innerHTML = ''; b.hidden = false; b.disabled = false; inp.click(); };
+    };
+  });
+}
+// Diretoria: o que chegou e ainda não foi conferido. O sócio já aparece como "Pago"; aqui se confere e, se preciso, se desfaz.
+const lidoTxt = (x) => (x.valor_lido ? '<span class="tag tPago">Valor encontrado no comprovante</span>' : '<span class="tag gold">Valor não encontrado: confira</span>');
+const noDrive = (x) => (x.drive_id ? ' · copiado para o Drive' : D.drive ? ' · aguardando a cópia no Drive' : ' · guardado na plataforma');
+function cartaoRecebidos() {
+  const xs = D.comp.filter((x) => !x.visto_em && !x.desfeito_em); if (!xs.length) return '';
+  return `<section class="card ctReceb"><h2>${ic('sino')}Comprovantes recebidos</h2><p class="muted">O sócio enviou e a parte já está como "Pago". Confira se o dinheiro caiu na conta.</p>${xs.map((x) => `<div class="ctPrev" data-rec="${x.id}"><span class="ctLin"><b>${esc(x.descricao)}</b><b>${reais(cent(x.valor))}</b></span><p>${esc(x.socio_nome)}<br><small>${quandoFoi(x.enviado_em)}${noDrive(x)}</small>${lidoTxt(x)}</p><div class="row"><button class="ghost p-peq" type="button" data-ver>${ic('doc')}Ver</button><button class="primary p-peq" type="button" data-ok>Está certo</button><button class="ghost p-peq" type="button" data-desf>Desfazer</button></div><div class="ctRecM" role="status"></div></div>`).join('')}</section>`;
+}
+function doItem(l) {
+  const x = !D.leitor && l.pago && l.comprovante && D.comp.find((y) => y.lancamento_id === l.id && y.caminho === l.comprovante && !y.desfeito_em); if (!x) return '';
+  return `<div class="ctPrev" data-rec="${x.id}"><p>Comprovante enviado pelo sócio em ${quandoFoi(x.enviado_em)}${noDrive(x)}.${lidoTxt(x)}</p><button class="ghost p-peq" type="button" data-desf>Desfazer e voltar para pendente</button><div class="ctRecM" role="status"></div></div>`;
+}
+function ligarRecebidos(c) {
+  c.querySelectorAll('[data-rec]').forEach((q) => {
+    const x = D.comp.find((y) => y.id === q.dataset.rec), m = q.querySelector('.ctRecM'), erro = (t) => { m.innerHTML = `<div class="conv-erro">${esc(t)}</div>`; };
+    const agir = async (b, fn, txt) => { b.disabled = true; const { error } = await X.sb.rpc(fn, { p_id: x.id }); if (error) { b.disabled = false; return erro('Não consegui salvar. Verifique a internet e tente de novo.'); } pronto(txt, 'resumo'); };
+    const ver = q.querySelector('[data-ver]'), ok = q.querySelector('[data-ok]'), d = q.querySelector('[data-desf]');
+    if (ver) ver.onclick = () => abrirArquivo(x.caminho, X.sb, erro);
+    if (ok) ok.onclick = () => agir(ok, 'fin_comprovante_visto', aviso('Conferido', `${esc(x.descricao)}, de ${esc(x.socio_nome)}.`));
+    d.onclick = () => { if (!d.dataset.sim) { d.dataset.sim = 1; d.textContent = 'Toque de novo para desfazer'; return; } agir(d, 'fin_comprovante_desfazer', aviso('Voltou para pendente', `${esc(x.descricao)}, de ${esc(x.socio_nome)}. O sócio vê que o comprovante foi devolvido e pode enviar outro.`)); };
+  });
+}
+async function abrirArquivo(caminho, sb, erro) {
+  const w = window.open('', '_blank');   // aberta no toque: depois da espera o celular bloquearia
+  const { data, error } = await sb.storage.from('documentos').createSignedUrl(caminho, 300);
+  if (error) { w?.close(); return erro(`Não consegui abrir o comprovante: ${error.message}`); }
+  if (w) { w.opener = null; w.location = data.signedUrl; } else location.href = data.signedUrl;
+}
 function ligarComprovantes(raiz, sb, erro) {
   raiz.querySelectorAll('[data-comp]').forEach((b) => { b.onclick = async () => {
     const l = D.lanc.find((x) => x.id === b.dataset.comp); if (l.comprovante.startsWith('https')) { window.open(l.comprovante, '_blank', 'noopener'); return; }
-    const w = window.open('', '_blank');   // aberta no toque: depois da espera o celular bloquearia
-    const { data, error } = await sb.storage.from('documentos').createSignedUrl(l.comprovante, 300);
-    if (error) { w?.close(); return erro(`Não consegui abrir o comprovante: ${error.message}`); }
-    if (w) { w.opener = null; w.location = data.signedUrl; } else location.href = data.signedUrl; }; });
+    abrirArquivo(l.comprovante, sb, erro); }; });
 }
 
 

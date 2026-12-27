@@ -87,7 +87,7 @@ end $$;
 revoke all on function public.fin_ler_planilha(text) from public, anon, authenticated;
 do $$ begin grant execute on function public.fin_ler_planilha(text) to service_role; exception when undefined_object then null; end $$;
 
--- ---------- Acesso do sócio (só para ver) ----------
+-- ---------- Acesso do sócio (só vê; a única ação é enviar o comprovante da própria parte, mais abaixo) ----------
 -- Cada sócio pode ter um login próprio, que lê a contabilidade e nada mais. Quem cria e desliga é a diretoria, pela função "socio-acesso".
 -- Sócio com acesso ligado não pode ser excluído: primeiro desligue o acesso.
 create table if not exists public.fin_acessos (
@@ -267,3 +267,115 @@ begin
 end $$;
 revoke all on function public.fin_gerar_recorrentes() from public, anon;
 grant execute on function public.fin_gerar_recorrentes() to authenticated;
+
+-- ---------- Comprovante enviado pelo sócio ----------
+-- O sócio manda o comprovante da própria parte pendente e ela vira "Pago" na hora. É a única coisa que ele altera, e só por fin_enviar_comprovante.
+-- A diretoria é avisada, abre o arquivo e pode desfazer. Este registro fica mesmo se o lançamento for excluído, para o arquivo não se perder.
+create table if not exists public.fin_comprovantes (
+  id uuid primary key default gen_random_uuid(),
+  lancamento_id uuid references public.fin_lancamentos(id) on delete set null,
+  socio_id uuid references public.fin_socios(id) on delete set null,
+  socio_nome text not null,
+  descricao text not null,
+  valor numeric(12,2) not null,
+  vencimento date not null,                                               -- data que o lançamento tinha antes, para desfazer
+  antes text not null default '',                                        -- comprovante que o lançamento tinha antes
+  caminho text not null unique,                                          -- arquivo no bucket documentos
+  valor_lido boolean not null default false,                             -- o aparelho do sócio achou o valor escrito no comprovante (não prova que o dinheiro caiu)
+  enviado_em timestamptz not null default now(),
+  visto_em timestamptz,
+  desfeito_em timestamptz,
+  drive_id text, drive_em timestamptz, drive_marcado boolean not null default false   -- cópia no Google Drive; marcado = nome trocado depois de desfeito
+);
+create index if not exists fin_comprovantes_lanc on public.fin_comprovantes (lancamento_id);
+create index if not exists fin_comprovantes_socio on public.fin_comprovantes (socio_id);
+alter table public.fin_comprovantes enable row level security;
+revoke all on public.fin_comprovantes from public, anon, authenticated;
+grant select on public.fin_comprovantes to authenticated;
+do $$ begin
+  create policy admin_le on public.fin_comprovantes for select to authenticated using ((select public.is_admin()));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy socio_le_seu on public.fin_comprovantes for select to authenticated using (socio_id = (select a.socio_id from public.fin_acessos a where a.user_id = (select auth.uid())));
+exception when duplicate_object then null; end $$;
+-- O sócio só grava arquivo novo na pasta dele: não troca nem apaga nada.
+do $$ begin
+  create policy socio_envia_comprovante on storage.objects for insert to authenticated with check (bucket_id = 'documentos' and (select public.fin_leitor())
+    and name ~ ('^financeiro/socio/' || (select auth.uid())::text || '/[0-9a-f-]{36}\.(pdf|jpg|png|webp|heic)$'));
+exception when duplicate_object then null; end $$;
+
+create or replace function public.fin_avisar_comprovante(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare c record; e public.fin_comprovantes;
+begin
+  if not exists (select 1 from public.push_aparelhos where ativo) then return; end if;
+  select url, segredo into c from public.push_config where id = 1;
+  select * into e from public.fin_comprovantes where id = p_id;
+  perform net.http_post(url := c.url, body := jsonb_build_object('tag', 'comprovante-' || p_id, 'abrir', 'comprovantes',
+      'titulo', split_part(trim(e.socio_nome), ' ', 1) || case when position(' ' in trim(e.socio_nome)) > 0 then ' ' || regexp_replace(trim(e.socio_nome), '^.* ', '') else '' end || ' enviou um comprovante',
+      'corpo', e.descricao || case when e.valor_lido then ' · valor encontrado no comprovante' else ' · confira o valor' end),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-aratan-segredo', c.segredo), timeout_milliseconds := 20000);
+exception when others then raise warning 'Notificação não enviada: %', sqlerrm;
+end $$;
+
+create or replace function public.fin_enviar_comprovante(p_lancamento uuid, p_caminho text, p_valor_lido boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_socio public.fin_socios; l public.fin_lancamentos; n uuid;
+begin
+  select s.* into v_socio from public.fin_acessos a join public.fin_socios s on s.id = a.socio_id where a.user_id = auth.uid();
+  if not found then raise exception 'Sem acesso.' using errcode = '42501'; end if;
+  select * into l from public.fin_lancamentos where id = p_lancamento and socio_id = v_socio.id and natureza = 'aporte' and not em_bens for update;
+  if not found then raise exception 'Esta parte não é sua.' using errcode = '42501'; end if;
+  if l.pago then raise exception 'Esta parte já está paga.' using errcode = 'P0001'; end if;
+  if p_caminho is null or p_caminho not like 'financeiro/socio/' || auth.uid() || '/%' or not exists (select 1 from storage.objects where bucket_id = 'documentos' and name = p_caminho) then
+    raise exception 'O arquivo não chegou. Envie de novo.' using errcode = 'P0001'; end if;
+  insert into public.fin_comprovantes (lancamento_id, socio_id, socio_nome, descricao, valor, vencimento, antes, caminho, valor_lido)
+  values (l.id, v_socio.id, v_socio.nome, l.descricao, l.valor, l.data, l.comprovante, p_caminho, coalesce(p_valor_lido, false)) returning id into n;
+  update public.fin_lancamentos set pago = true, data = (now() at time zone 'America/Sao_Paulo')::date, comprovante = p_caminho where id = l.id;
+  perform public.fin_avisar_comprovante(n);
+end $$;
+
+create or replace function public.fin_comprovante_visto(p_id uuid) returns void
+language sql security definer set search_path = '' as $$ update public.fin_comprovantes set visto_em = now() where id = p_id and visto_em is null and (select public.is_admin()); $$;
+-- Volta a parte para "Pendente", com a data de antes. O arquivo continua guardado.
+create or replace function public.fin_comprovante_desfazer(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare c public.fin_comprovantes;
+begin
+  if public.is_admin() is not true then raise exception 'Sem acesso.' using errcode = '42501'; end if;
+  update public.fin_comprovantes set desfeito_em = now(), visto_em = coalesce(visto_em, now()) where id = p_id and desfeito_em is null returning * into c;
+  if not found then return; end if;
+  update public.fin_lancamentos set pago = false, data = c.vencimento, comprovante = c.antes where id = c.lancamento_id and comprovante = c.caminho;
+end $$;
+revoke all on function public.fin_avisar_comprovante(uuid) from public, anon, authenticated;
+revoke all on function public.fin_enviar_comprovante(uuid, text, boolean), public.fin_comprovante_visto(uuid), public.fin_comprovante_desfazer(uuid) from public, anon;
+grant execute on function public.fin_enviar_comprovante(uuid, text, boolean), public.fin_comprovante_visto(uuid), public.fin_comprovante_desfazer(uuid) to authenticated;
+
+-- ---------- Cópia dos comprovantes no Google Drive ----------
+-- Um script na conta Google da empresa (comprovantes-drive/script-google.js) busca a fila pela função "comprovantes-drive", com uma chave. Aqui fica só o SHA-256 dela.
+-- Enquanto o Drive não confirma, o comprovante continua na fila: nada se perde se o envio falhar.
+create table if not exists public.fin_drive (id int primary key default 1 check (id = 1), chave_hash text not null, lida_em timestamptz);
+alter table public.fin_drive enable row level security;
+revoke all on public.fin_drive from public, anon, authenticated;
+create or replace function public.fin_drive_fila(p_chave text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.fin_drive set lida_em = now() where id = 1 and chave_hash = encode(sha256(convert_to(coalesce(p_chave, ''), 'UTF8')), 'hex');
+  if not found then return null; end if;
+  return coalesce((select jsonb_agg(to_jsonb(x)) from (select id, socio_nome, descricao, valor, caminho, drive_id, (desfeito_em is not null) devolvido, (enviado_em at time zone 'America/Sao_Paulo')::date dia
+    from public.fin_comprovantes where drive_id is null or (desfeito_em is not null and not drive_marcado) order by enviado_em limit 20) x), '[]'::jsonb);
+end $$;
+create or replace function public.fin_drive_feito(p_chave text, p_id uuid, p_drive_id text, p_devolvido boolean) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.fin_drive where id = 1 and chave_hash = encode(sha256(convert_to(coalesce(p_chave, ''), 'UTF8')), 'hex')) then return null; end if;
+  update public.fin_comprovantes set drive_id = left(p_drive_id, 100), drive_em = coalesce(drive_em, now()), drive_marcado = coalesce(p_devolvido, false) where id = p_id and btrim(coalesce(p_drive_id, '')) <> '';
+  return found;
+end $$;
+-- Para a diretoria saber se a cópia está ligada: nulo = nunca conectou.
+create or replace function public.fin_drive_estado() returns timestamptz
+language sql stable security definer set search_path = '' as $$ select lida_em from public.fin_drive where id = 1 and (select public.is_admin()); $$;
+revoke all on function public.fin_drive_fila(text), public.fin_drive_feito(text, uuid, text, boolean) from public, anon, authenticated;
+revoke all on function public.fin_drive_estado() from public, anon;
+grant execute on function public.fin_drive_estado() to authenticated;
+do $$ begin grant execute on function public.fin_drive_fila(text), public.fin_drive_feito(text, uuid, text, boolean) to service_role; exception when undefined_object then null; end $$;

@@ -21,7 +21,7 @@ let sb, raiz, opts, aba = 'painel', novoCondo = null;
 const ABAS = {
   painel: [ic('casa') + 'Painel', 'O dia da equipe em uma tela.'],
   registros: [ic('relogio') + 'Registros de ponto', 'Veja a hora de entrada, almoço e saída de cada colaborador, com destaque para quem está no horário e quem está fora, e há quantos dias seguidos.'],
-  notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe e quando um sócio investidor abrir a contabilidade.'],
+  notificacoes: [ic('sino') + 'Notificações', 'Receba no celular um aviso a cada ponto da equipe e quando um sócio investidor abrir a contabilidade ou enviar um comprovante.'],
   desvios: [ic('grafico') + 'Antecipações e atrasos', 'Relatório de quem bateu ponto antes ou depois do horário, com o aviso lido, o ciente e o motivo. Dá para salvar em PDF ou planilha.'],
   colaboradores: [ic('equipe') + 'Colaboradores', 'Cadastre a equipe: nome, usuário, senha, condomínio e jornada de trabalho. O mesmo login serve para o ponto e para a leitura de POPs.'],
   socios: [ic('carteira') + 'Sócios investidores', 'Cadastre o sócio, dê o acesso à contabilidade com a senha padrão e veja quando cada um abriu o painel.'],
