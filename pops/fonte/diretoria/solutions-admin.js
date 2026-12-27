@@ -46,7 +46,7 @@ export async function abaSolutions(el, sb, aviso = '') {
     sb.from('sol_visitas').select('*').order('data_visita', { ascending: false }).order('criado_em', { ascending: false }),
     sb.from('sol_perguntas').select('*').order('ordem').order('criado_em'),
     sb.from('condominios').select('nome, endereco').eq('ativo', true).order('nome'),
-    sb.from('sol_responsaveis').select('nome, imagem').order('id')]);
+    sb.from('sol_responsaveis').select('nome, imagem, letra').order('id')]);
   const er = v.error || p.error || a.error;
   if (er) { const falta = /PGRST205|42P01/.test(er.code); el.innerHTML = `<div class="alert red"><b>${falta ? 'Falta ativar o Aratan Solutions no banco' : 'Erro ao carregar'}</b>${falta ? 'Rode o arquivo supabase-solutions.sql no Supabase (SQL Editor) uma vez e recarregue esta página.' : esc(er.message)}</div>`; return; }
   const X = { el, sb, visitas: v.data.map((x) => { const g = guardado(x.id); return completar(g && !x.concluida_em ? { ...x, ...g } : x, p.data); }), perguntas: p.data, condos: c.data || [], assinam: a.data || [] };
@@ -240,7 +240,7 @@ async function relatorio(sb, v, assinam, interno = false) {
       <ol class="rEt"><li><b>Prioridades</b>A ordem dos trabalhos é definida com o síndico, começando pelo que é urgente.</li><li><b>Procedimentos</b>Os documentos são feitos para a realidade do condomínio.</li><li><b>Treinamento</b>Cada pessoa aprende o que fazer no próprio posto.</li><li><b>Acompanhamento</b>A ARATAN volta, confere o que está funcionando e corrige o que for preciso.</li></ol>` : `<h2>Conclusão</h2><p>Todos os pontos avaliados estão em ordem. Rotinas mudam com a equipe e com o tempo, e por isso vale repetir o diagnóstico periodicamente.</p>`}
       ${v.conclusao.trim() ? `<div class="rProp"><h3>${fazer.length ? 'O que propomos' : 'Próximos passos'}</h3><p>${texto(v.conclusao.trim())}</p></div>` : ''}
       ${fazer.length ? '<div class="rCta"><p>Vamos agendar a apresentação do plano de implantação?</p><span>aratangerenciamento.com.br</span></div>' : ''}
-      <div class="cp-ass"><span>${quem ? `<i class="rAss">${quem.imagem ? `<img data-foto="${esc(quem.imagem)}" alt="Assinatura de ${esc(quem.nome)}">` : esc(quem.nome)}</i>` : ''}<b>${esc(v.responsavel) || 'Responsável'}</b><br>ARATAN Gerenciamento e Supervisão</span><span>${esc(v.sindico) || 'Síndico(a)'}<br>Síndico(a), recebido em ____/____/______</span></div>
+      <div class="cp-ass"><span>${quem ? `<i class="rAss" data-letra="${esc(quem.letra)}">${quem.imagem ? `<img data-foto="${esc(quem.imagem)}" alt="Assinatura de ${esc(quem.nome)}">` : esc(quem.nome)}</i>` : ''}<b>${esc(v.responsavel) || 'Responsável'}</b><br>ARATAN Gerenciamento e Supervisão</span><span>${esc(v.sindico) || 'Síndico(a)'}<br>Síndico(a), recebido em ____/____/______</span></div>
       <p class="rSlogan">A excelência de ser bem cuidado, todos os dias.</p></section></article>`;
   el.innerHTML = `<div class="cp-acoes"><button class="primary" type="button" data-imp>Imprimir ou salvar em PDF</button><button class="ghost" type="button" data-fecha>Fechar</button></div>
     ${interno ? folhaInterna() : folhaSindico()}`;
@@ -248,7 +248,7 @@ async function relatorio(sb, v, assinam, interno = false) {
   const fechar = () => { el.remove(); document.body.classList.remove('com-compr'); window.removeEventListener('hashchange', fechar); };
   window.addEventListener('hashchange', fechar); el.querySelector('[data-fecha]').onclick = fechar;
   // As letras e a foto da capa precisam estar prontas antes de imprimir.
-  const pronto = interno ? null : Promise.all([...['400 20px Gloock', '400 40px Assinatura', '500 16px Montserrat', '700 16px Montserrat'].map((x) => document.fonts.load(x)), ...[...el.querySelectorAll('.rCapa img')].map((i) => i.decode())]).catch(() => {});
+  const pronto = interno ? null : Promise.all([...['400 20px Gloock', '400 40px "Alex Brush"', '400 40px Sacramento', '500 16px Montserrat', '700 16px Montserrat'].map((x) => document.fonts.load(x)), ...[...el.querySelectorAll('.rCapa img')].map((i) => i.decode())]).catch(() => {});
   const imp = el.querySelector('[data-imp]'), caminhos = interno ? [] : [...fotosDe(rs), ...(quem?.imagem ? [quem.imagem] : [])];
   if (caminhos.length) {   // só libera a impressão com as fotos na tela
     imp.disabled = true; imp.textContent = 'Carregando as fotos…';

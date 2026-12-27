@@ -57,3 +57,5 @@ grant select, insert, update, delete on public.sol_responsaveis to authenticated
 do $$ begin
   create policy admin_tudo on public.sol_responsaveis for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
 exception when duplicate_object then null; end $$;
+-- Letra cursiva de cada assinatura.
+alter table public.sol_responsaveis add column if not exists letra text not null default 'Alex Brush' check (letra in ('Alex Brush', 'Sacramento'));

@@ -335,7 +335,7 @@ summary:has(>.sCont){display:flex;align-items:center;gap:10px;min-height:44px}.s
 .sTxt{margin:0!important;padding-top:6px!important}.sTxt label{margin-top:10px}.sComo{font-weight:400}.sTag.sUrg{background:var(--red);color:#fff}
 .sAviso{margin:0 0 16px}
 /* Relatório do síndico: letras e cores do Manual de Marca, as mesmas do site */
-@font-face{font-family:Assinatura;src:url(assinatura.woff2) format("woff2")}@font-face{font-family:Gloock;src:url(../site/fonts/gloock.woff2) format("woff2")}@font-face{font-family:Montserrat;font-weight:500;src:url(../site/fonts/montserrat-500.woff2) format("woff2")}@font-face{font-family:Montserrat;font-weight:700;src:url(../site/fonts/montserrat-700.woff2) format("woff2")}
+@font-face{font-family:"Alex Brush";src:url(assinatura-alex-brush.woff2) format("woff2")}@font-face{font-family:Sacramento;src:url(assinatura-sacramento.woff2) format("woff2")}@font-face{font-family:Gloock;src:url(../site/fonts/gloock.woff2) format("woff2")}@font-face{font-family:Montserrat;font-weight:500;src:url(../site/fonts/montserrat-500.woff2) format("woff2")}@font-face{font-family:Montserrat;font-weight:700;src:url(../site/fonts/montserrat-700.woff2) format("woff2")}
 .rel{--az:#0F2747;--ou:#C9A96A;--ta:#A7A19A;--be:#EDE7DD;--ca:#2B2B2B;font:500 14px/1.55 Montserrat,Lato,sans-serif;color:var(--ca);-webkit-print-color-adjust:exact;print-color-adjust:exact}.rel *{-webkit-print-color-adjust:inherit;print-color-adjust:inherit}.rel p{margin:0 0 10px}.rel dl,.rel dd{margin:0}
 #compr .rel :is(h1,h2){font-family:Gloock,Georgia,serif;font-weight:400;letter-spacing:0;color:var(--az);margin:0}#compr .rel .rPag>h2,#compr .rel .rSeg>h2{font-size:32px;line-height:1.15;margin-bottom:12px}#compr .rel h3{font-size:16px;font-weight:700;color:var(--az);margin:0 0 6px}
 .rCapa{background:var(--az);color:#fff;display:flex;flex-direction:column}.rFoto{height:330px;overflow:hidden}.rFoto img{width:100%;height:100%;object-fit:cover;display:block}.rCapaL{background:#fff;padding:20px 26px;margin:-52px 0 0 32px;align-self:flex-start;position:relative}.rCapaL img{display:block;width:230px;max-width:100%;height:auto}
@@ -351,8 +351,8 @@ summary:has(>.sCont){display:flex;align-items:center;gap:10px;min-height:44px}.s
 .rOks{list-style:none;margin:0;padding:0;columns:2;column-gap:28px;font-size:13px}.rOks li{display:flex;gap:10px;padding:7px 0;break-inside:avoid;line-height:1.4}.rOks .ic{margin:1px 0 0;color:#A98543;font-size:16px}.rOks b{color:var(--az)}
 .rEt{list-style:none;counter-reset:e;margin:20px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:18px 26px}.rEt li{counter-increment:e;border-top:2px solid var(--ou);padding-top:10px;break-inside:avoid}.rEt b{display:block;color:var(--az);font-size:16px}.rEt b:before{content:counter(e) ". "}
 .rProp{background:var(--be);padding:18px 22px 10px;break-inside:avoid}.rCta{background:var(--az);color:#fff;padding:26px 24px;margin:16px 0;break-inside:avoid}.rel .rCta p{font:400 26px/1.25 Gloock,Georgia,serif;margin-bottom:8px}.rCta span{color:var(--ou);font-weight:700}.rFim .cp-ass{break-inside:avoid}.rel .rSlogan{text-align:center;color:#8A6A2C;font-style:italic}
-.rel .cp-ass{margin-top:84px}.rel .cp-ass span{position:relative}.rAss{position:absolute;left:0;right:0;bottom:calc(100% - 12px);font:400 46px/1 Assinatura,cursive;color:var(--az);white-space:nowrap}.rAss img{display:block;height:64px;max-width:100%;object-fit:contain;margin:0 auto}
-@media (max-width:559px){.rAss{font-size:28px;bottom:calc(100% - 5px)}.rel .cp-ass{gap:14px}.rPt{grid-template-columns:36px 1fr}.rPt .rN{font-size:26px}.rPt dl{grid-template-columns:1fr}.rPt dt{padding-bottom:0}.rPt dd{padding-top:0}.rel dt.rJa{margin-bottom:0;padding-bottom:0}.rel dd.rJa{margin-top:0;padding-top:2px}.rOks{columns:1}.rEt{grid-template-columns:1fr}.rTab thead{display:none}.rel .rTab td{display:block;border:0;padding:0 0 6px}.rel .rTab tr{display:block;border-bottom:1px solid var(--ta);padding:12px 0 6px}.rel .rTab td:nth-child(2):before{content:"O risco: ";font-weight:700}.rel .rTab td:nth-child(3):before{content:"Próxima etapa: ";font-weight:700}}
+.rel .cp-ass{margin-top:84px}.rel .cp-ass span{position:relative}.rAss{position:absolute;left:0;right:0;bottom:calc(100% - 12px);font:400 42px/1 "Alex Brush",cursive;color:var(--az);white-space:nowrap}.rAss[data-letra=Sacramento]{font-family:Sacramento,cursive}.rAss img{display:block;height:64px;max-width:100%;object-fit:contain;margin:0 auto}
+@media (max-width:559px){.rAss{font-size:23px;bottom:calc(100% - 5px)}.rel .cp-ass{gap:14px}.rPt{grid-template-columns:36px 1fr}.rPt .rN{font-size:26px}.rPt dl{grid-template-columns:1fr}.rPt dt{padding-bottom:0}.rPt dd{padding-top:0}.rel dt.rJa{margin-bottom:0;padding-bottom:0}.rel dd.rJa{margin-top:0;padding-top:2px}.rOks{columns:1}.rEt{grid-template-columns:1fr}.rTab thead{display:none}.rel .rTab td{display:block;border:0;padding:0 0 6px}.rel .rTab tr{display:block;border-bottom:1px solid var(--ta);padding:12px 0 6px}.rel .rTab td:nth-child(2):before{content:"O risco: ";font-weight:700}.rel .rTab td:nth-child(3):before{content:"Próxima etapa: ";font-weight:700}}
 @media print{.rCapa{height:268mm;break-after:page}.rFoto{height:122mm}.rPag{padding:0 0 14px;break-before:page}.rCapa+.rPag{break-before:auto}.rSeg{padding:26px 0 0}}
 @media print{.sSemF{display:none}.sCp h2{break-after:avoid}}
 @media (min-width:640px){.sOp{grid-template-columns:repeat(4,1fr)}}
@@ -2471,7 +2471,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=c17c965d60");
+const dirModulo = () => import("./diretoria.js?v=6c9dd1ac1f");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2511,7 +2511,7 @@ const dirModulo = () => import("./diretoria.js?v=c17c965d60");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "c8a1c96d77bb", VERSAO_EM = "27/12/2026, 17:05";
+const VERSAO = "981bede9cac8", VERSAO_EM = "27/12/2026, 17:07";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;
