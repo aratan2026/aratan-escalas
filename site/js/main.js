@@ -15,7 +15,6 @@ const EMAIL = "diretoria.aratan@gmail.com";
 
   const SERVICOS = [
     "Gerente ou supervisor residente",
-    "Gerente ou supervisor compartilhado",
     "Auditoria e implantação",
     "Consultoria continuada",
     "Síndico profissional (Partner ou Embedded)",
