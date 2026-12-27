@@ -13,12 +13,15 @@ const EMAIL = "diretoria.aratan@gmail.com";
   const modal = document.querySelector("#modal");
   const content = document.querySelector("#modal-content");
 
-  const copy = {
-    marca: ["A excelência de ser bem cuidado. Todos os dias.", "A ARATAN nasce em João Pessoa. Administração, Resiliência, Atitude, Técnica, Aprimoramento e atuação Normatizada orientam a identidade da marca.", "Valorizando pessoas. Preservando patrimônios."],
-    gestao: ["Gestão responsável", "Uma administração próxima, estratégica e orientada a resultados. Organização e responsabilidade para proporcionar uma vivência condominial mais tranquila.", "Vamos conversar sobre as necessidades do seu condomínio."],
-    supervisao: ["Supervisão técnica", "Conhecimento, método e precisão aplicados à gestão e supervisão. Uma atuação pautada por boas práticas e processos estruturados.", "O escopo de atendimento será definido na proposta da ARATAN."],
-    patrimonio: ["Valorização patrimonial", "Cuidar do patrimônio começa por cuidar das pessoas e da rotina do condomínio. Nossa identidade une liderança, organização e atendimento de excelência.", "Conheça a abordagem da ARATAN para o seu empreendimento."],
-  };
+  const SERVICOS = [
+    "Gerente ou supervisor residente",
+    "Gerente ou supervisor compartilhado",
+    "Auditoria e implantação",
+    "Consultoria continuada",
+    "Síndico profissional (Partner ou Embedded)",
+    "Gestão multicondomínios (Enterprise)",
+    "ARATAN Academy",
+  ];
 
   function show(html) {
     content.innerHTML = html;
@@ -34,21 +37,24 @@ const EMAIL = "diretoria.aratan@gmail.com";
   }
 
   // formulário "Solicitar uma apresentação": e-mail para a diretoria e WhatsApp com a mensagem pronta
-  function contact() {
+  function contact(servico, mensagem) {
     show(
-      '<div class="eyebrow">VAMOS CONVERSAR</div>' +
       '<h2 id="modal-title">Seu condomínio,<br>nosso próximo assunto.</h2>' +
       '<p class="form-lead">Conte um pouco sobre o seu condomínio e a nossa equipe fala com você.</p>' +
       '<form id="leadForm" novalidate>' +
       '<label>Seu nome<input name="nome" type="text" autocomplete="name" required></label>' +
       '<label>Nome do condomínio<input name="condominio" type="text" required></label>' +
       '<label>Telefone / WhatsApp<input name="telefone" type="tel" autocomplete="tel" required></label>' +
+      '<label>Serviço de interesse<select name="servico"><option value="">Ainda não sei, quero orientação</option>' +
+      SERVICOS.map((s) => "<option>" + s + "</option>").join("") + "</select></label>" +
       '<label>O que seu condomínio precisa<textarea name="mensagem" rows="3"></textarea></label>' +
       '<button class="gold" type="submit">Enviar solicitação</button>' +
       '<p id="result" role="status" hidden></p>' +
       "</form>"
     );
     const form = content.querySelector("#leadForm");
+    if (SERVICOS.includes(servico)) form.elements.servico.value = servico;
+    if (mensagem) form.elements.mensagem.value = mensagem;
     const status = content.querySelector("#result");
     function showStatus(text) { status.textContent = text; status.hidden = false; }
 
@@ -58,6 +64,7 @@ const EMAIL = "diretoria.aratan@gmail.com";
       const nome = (data.get("nome") || "").toString().trim();
       const cond = (data.get("condominio") || "").toString().trim();
       const tel = (data.get("telefone") || "").toString().trim();
+      const serv = (data.get("servico") || "").toString();
       const msg = (data.get("mensagem") || "").toString().trim();
 
       if (!nome || !cond || !tel) {
@@ -69,6 +76,7 @@ const EMAIL = "diretoria.aratan@gmail.com";
         "Nome: " + nome + "\n" +
         "Condomínio: " + cond + "\n" +
         "Telefone: " + tel +
+        (serv ? "\nServiço de interesse: " + serv : "") +
         (msg ? "\nMensagem: " + msg : "");
 
       const wa = "https://wa.me/" + WHATSAPPS[0].numero + "?text=" + encodeURIComponent(texto);
@@ -84,7 +92,7 @@ const EMAIL = "diretoria.aratan@gmail.com";
           _subject: "Nova solicitação de apresentação — site ARATAN",
           _template: "table",
           _captcha: "false",
-          Nome: nome, Condomínio: cond, Telefone: tel, Mensagem: msg || "—",
+          Nome: nome, Condomínio: cond, Telefone: tel, "Serviço de interesse": serv || "A definir", Mensagem: msg || "—",
         }),
       }).catch(() => {});
 
@@ -105,16 +113,26 @@ const EMAIL = "diretoria.aratan@gmail.com";
   }
 
   document.addEventListener("click", (e) => {
-    if (e.target.closest("[data-contact]")) { contact(); return; }
-    const b = e.target.closest("[data-modal]");
-    if (b && copy[b.dataset.modal]) {
-      const d = copy[b.dataset.modal];
-      show(
-        '<div class="eyebrow">ARATAN</div><h2 id="modal-title">' + d[0] + "</h2><p>" + d[1] + "</p><p>" + d[2] + "</p>" +
-        '<button class="gold" data-contact="' + d[0] + '">Conversar sobre esta solução</button>'
-      );
+    const c = e.target.closest("[data-contact]");
+    if (c) { contact(c.dataset.contact); return; }
+    if (e.target.closest("[data-list]")) {
+      const itens = marcadas();
+      contact("", itens.length ? "No meu condomínio acontece:\n- " + itens.join("\n- ") : "");
     }
   });
+
+  // lista de situações: conta as marcadas e leva para a mensagem do formulário
+  const caixas = document.querySelectorAll(".checks input");
+  const tally = document.querySelector("#tally");
+  function marcadas() { return [...caixas].filter((x) => x.checked).map((x) => x.value); }
+  function contar() {
+    const n = marcadas().length;
+    tally.textContent = n === 0 ? "Marcou alguma? Leve a sua lista para a nossa conversa."
+      : n === 1 ? "1 situação marcada. É esse tipo de problema que a ARATAN acompanha."
+      : n + " situações marcadas. São problemas como esses que a ARATAN acompanha.";
+  }
+  caixas.forEach((x) => x.addEventListener("change", contar));
+  contar();
 
   document.querySelector(".close").addEventListener("click", close);
   modal.addEventListener("close", () => document.body.classList.remove("lock"));
@@ -122,9 +140,9 @@ const EMAIL = "diretoria.aratan@gmail.com";
   // menu no celular
   document.querySelector("[data-menu]").addEventListener("click", () => {
     show(
-      '<div class="eyebrow">ARATAN</div><h2 id="modal-title">Explore a ARATAN</h2>' +
-      '<nav class="mobile-nav"><a href="#inicio">Início</a><a href="#essencia">A ARATAN</a><a href="#solucoes">Soluções</a><a href="#plataforma">Plataforma</a><a href="#metodo">Nossa abordagem</a><a href="https://aratan2026.github.io/aratan-escalas/pops/" target="_blank" rel="noopener">Acesso do colaborador</a>' +
-      '<button class="gold" data-contact="Conversa inicial">Vamos conversar</button></nav>'
+      '<h2 id="modal-title">Explore a ARATAN</h2>' +
+      '<nav class="mobile-nav"><a href="#situacoes">O que muda</a><a href="#servicos">Serviços</a><a href="#solucoes">Soluções específicas</a><a href="#plataforma">Plataforma</a><a href="#comecar">Como começar</a><a href="#essencia">A ARATAN</a><a href="https://aratan2026.github.io/aratan-escalas/pops/" target="_blank" rel="noopener">Acesso do colaborador</a>' +
+      '<button class="gold" data-contact="">Vamos conversar</button></nav>'
     );
     content.querySelectorAll("a").forEach((a) => a.addEventListener("click", close));
   });

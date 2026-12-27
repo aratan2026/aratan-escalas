@@ -4,40 +4,39 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ARATAN — Gerenciamento e Supervisão</title>
-<meta name="description" content="ARATAN — Gerenciamento e Supervisão. A excelência de ser bem cuidado. Todos os dias.">
+<meta name="description" content="Gerenciamento e supervisão de condomínios: vistorias, fiscalização de terceirizados, relatórios ao síndico, auditoria e consultoria. Solicite uma apresentação.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0f2747">
 <link rel="icon" type="image/png" href="assets/favicon.png">
-<link rel="stylesheet" href="css/style.css?v=8">
-<script src="js/main.js?v=6" defer></script>
+<link rel="preload" href="fonts/gloock.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css?v=10">
+<script src="js/main.js?v=7" defer></script>
 </head>
 <body>
-
 <header>
 <a href="#inicio" class="logo" aria-label="ARATAN, início">
-<span role="img" aria-label="ARATAN Gerenciamento e Supervisão">
-</span>
+<img src="assets/logo-aratan-oficial.jpg" alt="ARATAN Gerenciamento e Supervisão" width="225" height="75">
 </a>
 <button class="mobile-menu line" data-menu aria-label="Abrir menu">Menu</button>
 <nav aria-label="Principal">
-<a href="#essencia">A ARATAN</a>
-<a href="#solucoes">Soluções</a>
+<a href="#situacoes">O que muda</a>
+<a href="#servicos">Serviços</a>
 <a href="#plataforma">Plataforma</a>
-<a href="#metodo">Nossa abordagem</a>
+<a href="#comecar">Como começar</a>
+<a href="#essencia">A ARATAN</a>
 </nav>
-<button class="gold" data-contact="Conversa inicial">Vamos conversar</button>
+<button class="gold" data-contact="">Vamos conversar</button>
 </header>
 <main>
 <section id="inicio" class="hero">
 <div class="hero-copy">
-<div class="eyebrow">ARATAN — GERENCIAMENTO E SUPERVISÃO</div>
-<h1>A excelência de<br>ser bem cuidado.<br>
-<em>Todos os dias.</em>
-</h1>
-<p>Gestão próxima. Supervisão de alto padrão.<br>Um novo cuidado com o seu condomínio.</p>
-<button class="gold" data-contact="Solicitação de apresentação">Conhecer a solução para meu condomínio</button>
-<a class="textlink" href="#solucoes">Explorar nossa atuação</a>
-<div class="signature">VALORIZANDO PESSOAS.<br>PRESERVANDO PATRIMÔNIOS.</div>
+<h1>Muitas vezes, não falta gente. <em>Falta supervisão.</em></h1>
+<p>A ARATAN acompanha o seu condomínio de perto. Vistoria as áreas comuns, confere os serviços, cobra a correção das falhas e mantém o síndico informado.</p>
+<div class="actions">
+<button class="gold" data-contact="">Solicitar uma apresentação</button>
+<a class="textlink" href="#servicos">Ver os serviços</a>
+</div>
+<p class="signature">A excelência de ser bem cuidado, todos os dias.</p>
 </div>
 <div class="hero-video">
 <div class="hero-player">
@@ -47,70 +46,116 @@
 </video>
 <button class="sound" type="button" data-sound hidden>Ativar o som</button>
 </div>
-<p>Condomínios mais valorizados. Pessoas mais tranquilas.</p>
 </div>
 </section>
-<div class="values">
-<span>Gestão responsável</span>
-<i>
-</i>
-<span>Rigor técnico</span>
-<i>
-</i>
-<span>Presença e confiança</span>
-<i>
-</i>
-<span>Valorização patrimonial</span>
+
+<section id="situacoes" class="section">
+<div class="head">
+<h2>Alguma destas situações é familiar?</h2>
+<p>Marque as que acontecem no seu condomínio e veja o que muda com a ARATAN.</p>
 </div>
-<section id="essencia" class="intro section">
-<div>
-<div class="eyebrow">A ESSÊNCIA ARATAN</div>
-<h2>Mais do que administrar.<br>
-<em>Supervisionar com propósito.</em>
-</h2>
-</div>
-<div>
-<p>Unimos gestão, experiência, disciplina e visão estratégica para valorizar condomínios de alto padrão.</p>
-<p>Uma administração próxima, orientada a resultados e comprometida com a organização, a segurança e a tranquilidade das pessoas.</p>
-<button class="line" data-modal="marca">Conheça nossa essência</button>
+<ul class="checks">
+<li><label for="s1"><input type="checkbox" id="s1" value="O mesmo problema volta toda semana"><span>O mesmo problema volta toda semana</span></label><p>Cada falha é registrada, ganha um responsável e um plano de ação. Depois, a nossa equipe volta para conferir.</p></li>
+<li><label for="s2"><input type="checkbox" id="s2" value="O serviço foi pago, mas ninguém conferiu"><span>O serviço foi pago, mas ninguém conferiu</span></label><p>Fiscalizamos a limpeza, a conservação e a manutenção, e cobramos a correção direto do responsável de cada empresa.</p></li>
+<li><label for="s3"><input type="checkbox" id="s3" value="O síndico resolve tudo pelo celular, até tarde da noite"><span>O síndico resolve tudo pelo celular, até tarde da noite</span></label><p>Nós acompanhamos o dia a dia. O síndico recebe as pendências organizadas e decide com a informação na mão.</p></li>
+<li><label for="s4"><input type="checkbox" id="s4" value="O defeito só aparece quando um morador reclama"><span>O defeito só aparece quando um morador reclama</span></label><p>Fazemos vistorias das áreas comuns com checklist, para encontrar o problema antes da reclamação.</p></li>
+<li><label for="s5"><input type="checkbox" id="s5" value="Cada equipe trabalha de um jeito"><span>Cada equipe trabalha de um jeito</span></label><p>Conferimos se os procedimentos do condomínio estão sendo seguidos e apontamos o que precisa ser ajustado.</p></li>
+<li><label for="s6"><input type="checkbox" id="s6" value="Ninguém sabe o que ficou pendente no mês passado"><span>Ninguém sabe o que ficou pendente no mês passado</span></label><p>Relatórios, indicadores e reuniões com o síndico mostram o que foi resolvido e o que ainda falta.</p></li>
+</ul>
+<div class="tally">
+<p id="tally" role="status">Marcou alguma? Leve a sua lista para a nossa conversa.</p>
+<button class="gold" data-list>Conversar sobre o meu condomínio</button>
 </div>
 </section>
-<section id="solucoes" class="solutions section">
-<div class="section-head">
+
+<section class="statement"><p>Em um condomínio de alto padrão, a gestão não é julgada pelo que promete. <em>É julgada pelo que se vê.</em></p></section>
+
+<section id="servicos" class="section ops">
+<div class="head">
+<h2>Supervisão presente, no formato do seu condomínio</h2>
+<p>O ARATAN Operations é o nosso serviço principal: um contrato fixo, com gerente, supervisor ou os dois, conforme a necessidade.</p>
+</div>
+<div class="ops-grid">
+<img src="assets/fachada-aratan.jpg" alt="Fachada de um condomínio com a marca ARATAN" width="670" height="900" loading="lazy">
+<div class="formats">
+<article>
+<h3>Residente</h3>
+<p>Gerente ou supervisor da ARATAN com presença fixa no seu condomínio, acompanhando a operação durante o horário contratado.</p>
+<p class="fit"><strong>Combina com</strong> condomínios de muito movimento, com várias equipes e áreas comuns para acompanhar.</p>
+<button class="gold" data-contact="Gerente ou supervisor residente">Quero presença fixa</button>
+</article>
+<article>
+<h3>Compartilhado</h3>
+<p>Gerente ou supervisor da ARATAN em uma rotina programada de visitas, com o mesmo método de vistoria, registro e cobrança.</p>
+<p class="fit"><strong>Combina com</strong> condomínios que precisam de supervisão profissional, mas não de alguém no local o tempo todo.</p>
+<button class="gold" data-contact="Gerente ou supervisor compartilhado">Quero visitas programadas</button>
+</article>
+</div>
+</div>
+<div class="scope">
 <div>
-<div class="eyebrow">NOSSA ATUAÇÃO</div>
-<h2>Cuidado em cada decisão.<br>Excelência em cada detalhe.</h2>
+<h3>O que a nossa supervisão faz</h3>
+<ul>
+<li>Vistorias das áreas comuns, com checklist</li>
+<li>Fiscalização das empresas de limpeza, conservação e manutenção</li>
+<li>Registro de falhas, com cobrança e plano de ação</li>
+<li>Comunicação imediata de riscos e ocorrências graves ao síndico</li>
+<li>Relatórios de pendências e indicadores</li>
+<li>Reuniões com o síndico</li>
+</ul>
 </div>
-<p>Explore os pilares que orientam<br>nosso gerenciamento e supervisão.</p>
+<div>
+<h3>O que pode entrar na proposta</h3>
+<ul>
+<li>Atendimento aos moradores e mediação de conflitos</li>
+<li>Recepção e orientação de visitantes</li>
+<li>Apoio em orçamentos e análise de fornecedores</li>
+<li>Acompanhamento de manutenções e obras</li>
+</ul>
+<p>A frequência e a equipe são definidas com cada condomínio.</p>
 </div>
-<div class="cards">
-<button class="card" data-modal="gestao">
-<span class="icon">⌂</span>
-<h3>Gestão responsável</h3>
-<p>Organização e visão estratégica para uma rotina mais tranquila.</p>
-<span class="more">Conhecer abordagem <b>+</b>
-</span>
-</button>
-<button class="card" data-modal="supervisao">
-<span class="icon">◇</span>
-<h3>Supervisão técnica</h3>
-<p>Conhecimento, método e atenção aos detalhes do condomínio.</p>
-<span class="more">Conhecer abordagem <b>+</b>
-</span>
-</button>
-<button class="card" data-modal="patrimonio">
-<span class="icon">☼</span>
-<h3>Valorização patrimonial</h3>
-<p>Uma visão de cuidado que conecta pessoas e patrimônio.</p>
-<span class="more">Conhecer abordagem <b>+</b>
-</span>
-</button>
 </div>
 </section>
+
+<section id="solucoes" class="section">
+<div class="head">
+<h2>Para quem precisa de uma solução específica</h2>
+<p>O ARATAN Solutions atende condomínios, síndicos profissionais e grupos que têm um problema definido para resolver.</p>
+</div>
+<div class="solutions">
+<article>
+<div><h3>Auditoria e implantação</h3><p class="model">ARATAN Inspect e ARATAN Implement</p></div>
+<div><p class="pain">Algo não vai bem, mas ninguém sabe dizer onde.</p><p>Com o Inspect, examinamos a operação e mostramos onde ela falha. Com o Implement, colocamos as correções em prática.</p></div>
+<button class="line" data-contact="Auditoria e implantação" aria-label="Conversar sobre Auditoria e implantação">Conversar sobre isso</button>
+</article>
+<article>
+<div><h3>Consultoria continuada</h3><p class="model">ARATAN Inspect e ARATAN Implement</p></div>
+<div><p class="pain">O condomínio melhora por um tempo e depois volta ao que era.</p><p>Um acompanhamento periódico para avaliar a operação, ajustar a rotina e manter o que já foi conquistado.</p></div>
+<button class="line" data-contact="Consultoria continuada" aria-label="Conversar sobre Consultoria continuada">Conversar sobre isso</button>
+</article>
+<article>
+<div><h3>Síndicos profissionais</h3><p class="model">Modelo Partner e Modelo Embedded</p></div>
+<div><p class="pain">A sua carteira cresceu, e o seu tempo em cada condomínio diminuiu.</p><p>A ARATAN apoia a operação dos condomínios que você administra. Na conversa, apresentamos os dois modelos e vemos qual combina com a sua carteira.</p></div>
+<button class="line" data-contact="Síndico profissional (Partner ou Embedded)" aria-label="Conversar sobre Síndicos profissionais">Conversar sobre isso</button>
+</article>
+<article>
+<div><h3>Gestão multicondomínios</h3><p class="model">ARATAN Enterprise</p></div>
+<div><p class="pain">Cada condomínio do grupo funciona de um jeito diferente.</p><p>Para quem responde por vários empreendimentos e quer o mesmo padrão de supervisão em todos eles.</p></div>
+<button class="line" data-contact="Gestão multicondomínios (Enterprise)" aria-label="Conversar sobre Gestão multicondomínios">Conversar sobre isso</button>
+</article>
+</div>
+<div class="academy">
+<div>
+<h3>ARATAN Academy</h3>
+<p>O nosso conhecimento, para quem trabalha com condomínios: cursos livres, licenças, materiais didáticos por assinatura e newsletter semanal.</p>
+</div>
+<button class="line" data-contact="ARATAN Academy">Consultar disponibilidade</button>
+</div>
+</section>
+
 <section id="plataforma" class="platform section">
 <div class="platform-top">
 <div>
-<div class="eyebrow">PLATAFORMA ARATAN</div>
 <h2>Nossa equipe, orientada<br>
 <em>todos os dias, no celular.</em>
 </h2>
@@ -146,44 +191,44 @@
 </li>
 </ol>
 </section>
-<section id="metodo" class="method section">
-<div class="brand-photo" role="img" aria-label="Aplicação da marca ARATAN na fachada de um condomínio">
+
+<section id="comecar" class="section start">
+<div>
+<h2>Começar é simples</h2>
+<ol>
+<li><h3>Conversamos</h3><p>Você conta a realidade, as necessidades e as prioridades do seu condomínio.</p></li>
+<li><h3>Montamos a proposta</h3><p>Definimos com você o formato, a frequência e o que será acompanhado.</p></li>
+<li><h3>Entramos em campo</h3><p>Começamos com um relatório de implantação e seguimos com vistorias, registros e reuniões.</p></li>
+</ol>
 </div>
 <div>
-<div class="eyebrow">PROXIMIDADE QUE FAZ DIFERENÇA</div>
-<h2>Planejamento.<br>Supervisão.<br>
-<em>Resultados que perduram.</em>
-</h2>
-<details open>
-<summary>Entender o seu condomínio</summary>
-<p>Uma conversa para conhecer a realidade, as necessidades e as prioridades do empreendimento.</p>
-</details>
-<details>
-<summary>Alinhar o cuidado e a atuação</summary>
-<p>Apresentar uma proposta de gerenciamento e supervisão adequada ao contexto do condomínio.</p>
-</details>
-<details>
-<summary>Construir uma relação de confiança</summary>
-<p>Organização, responsabilidade e atendimento próximo como base de uma relação duradoura.</p>
-</details>
+<h2>Perguntas de quem está avaliando</h2>
+<details><summary>A ARATAN substitui o síndico?</summary><p>Não. O síndico continua no comando, com todas as suas atribuições e decisões. A ARATAN cuida do acompanhamento diário e entrega a informação para ele decidir.</p></details>
+<details><summary>Preciso trocar as empresas que já atendem o condomínio?</summary><p>Não. Trabalhamos com os fornecedores que o condomínio já tem. Contratar, manter ou trocar uma empresa é sempre uma decisão do condomínio.</p></details>
+<details><summary>A ARATAN faz a limpeza, a portaria ou a manutenção?</summary><p>Não, e isso é uma vantagem para o condomínio: quem confere o serviço não é quem o executa. A nossa função é fiscalizar, registrar e cobrar.</p></details>
+<details><summary>O que não está incluído?</summary><p>Execução de limpeza, portaria e manutenção, segurança privada, engenharia, gestão financeira, cobrança, boletos, assessoria jurídica e aplicação de multas a moradores. Qualquer inclusão precisa ser combinada por escrito.</p></details>
+<details><summary>Quanto custa?</summary><p>Depende do tamanho do condomínio, do formato escolhido e da frequência do acompanhamento. Primeiro conhecemos a sua realidade, depois enviamos uma proposta com o escopo definido.</p></details>
 </div>
 </section>
+
+<section id="essencia" class="section essence">
+<h2>Valorizando pessoas. Preservando patrimônios.</h2>
+<div>
+<p>A ARATAN nasceu em João Pessoa para unir gestão, disciplina e atendimento próximo em condomínios de alto padrão.</p>
+<p>O nome reúne os valores que orientam o nosso trabalho: Administração, Resiliência, Atitude, Técnica, Aprimoramento e atuação Normatizada.</p>
+</div>
+</section>
+
 <section id="contato" class="contact section">
-<div class="eyebrow">VAMOS CONVERSAR</div>
-<h2>Seu patrimônio merece cuidado.<br>
-<em>As pessoas, tranquilidade.</em>
-</h2>
-<p>Conte o que seu condomínio precisa.<br>O primeiro passo é uma boa conversa.</p>
-<button class="gold" data-contact="Quero conhecer a ARATAN">Solicitar uma apresentação</button>
+<h2>Quem está cuidando do seu condomínio <em>agora?</em></h2>
+<p>Conte o que está acontecendo. O primeiro passo é uma boa conversa.</p>
+<button class="gold" data-contact="">Solicitar uma apresentação</button>
 </section>
 </main>
 <footer>
-<div>
-<strong>ARATAN</strong>
-<p>GERENCIAMENTO E SUPERVISÃO</p>
-</div>
+<img class="footer-logo" src="assets/logo-aratan-oficial.jpg" alt="ARATAN Gerenciamento e Supervisão" width="240" height="80" loading="lazy">
+<a class="footer-link" href="https://wa.me/558399483994" target="_blank" rel="noopener">WhatsApp (83) 9948-3994</a>
 <a class="footer-link" href="https://aratan2026.github.io/aratan-escalas/pops/" target="_blank" rel="noopener">Acesso do colaborador</a>
-<p>Valorizando pessoas.<br>Preservando patrimônios.</p>
 </footer>
 <dialog id="modal" aria-labelledby="modal-title">
 <button class="close" aria-label="Fechar">×</button>
