@@ -37,5 +37,7 @@ self.addEventListener('fetch', function (e) {
     return r;
   });
   var demorou = new Promise(function (ok) { setTimeout(ok, 4000); }).then(guardado).then(function (r) { return r || rede; });
-  e.respondWith(Promise.race([rede, demorou]).catch(function () { return guardado().then(function (r) { return r || Response.error(); }); }));
+  // Sem internet logo depois de uma atualização: vale o painel da versão anterior, se o novo ainda não chegou ao aparelho.
+  var anterior = function () { return /\/diretoria\.js$/.test(new URL(e.request.url).pathname) ? caches.match(e.request, { ignoreSearch: true }) : undefined; };
+  e.respondWith(Promise.race([rede, demorou]).catch(function () { return guardado().then(function (r) { return r || anterior(); }).then(function (r) { return r || Response.error(); }); }));
 });

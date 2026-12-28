@@ -1,0 +1,84 @@
+// Teste do Aratan Solutions sem internet, com o service worker de verdade: abrir, destravar, responder, fotografar, criar e concluir visita, fechar, reabrir e enviar sozinho.
+// Uso: sh teste-ponto.sh --so-criar && node teste-solutions-offline.cjs
+const { chromium } = require('playwright'); const { spawnSync } = require('child_process');
+const http = require('http'), fs = require('fs'), path = require('path');
+const RAIZ = path.resolve(__dirname, '../../..'), PG = process.env.PONTO_PG || '/tmp/pontopg', OUT = '/tmp/ghtest'; fs.mkdirSync(OUT, { recursive: true });
+const srv = http.createServer((q, s) => { let f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(8779);
+const sql = (t) => { const r = spawnSync('psql', ['-q', '-At', '-h', PG, '-p', '5544', '-U', 'postgres', '-d', 'ponto', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'], { input: t, encoding: 'utf8' }); if (r.status) { const m = r.stderr.match(/ERROR:\s+(\w{5}): (.*)/) || [0, 'XX', r.stderr]; throw Object.assign(new Error(m[2]), { code: m[1] }); } return r.stdout.trim(); };
+const ADM = '00000000-0000-0000-0000-00000000000a', OUTRO = '00000000-0000-0000-0000-00000000000b';
+const lit = (v) => (v == null ? 'null' : typeof v === 'boolean' || typeof v === 'number' ? String(v) : `'${(typeof v === 'object' ? JSON.stringify(v) : String(v)).replace(/'/g, "''")}'`);
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), jwt = `${b64({ alg: 'HS256' })}.${b64({ sub: ADM, role: 'authenticated', exp: 4e9 })}.c2ln`;
+let falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ ') + n); if (!c) falhas++; };
+(async () => {
+  for (let i = 0; i < 2; i++) sql(fs.readFileSync(path.join(__dirname, 'supabase-solutions.sql'), 'utf8'));
+  sql(`insert into auth.users values ('${ADM}','diretoria@aratan.com'),('${OUTRO}','outro@x.com'); insert into admins values ('${ADM}','Dir'); insert into condominios (nome, endereco) values ('Residencial Jardins', 'Rua A, 10');
+    insert into sol_perguntas (area, pergunta, ajuda, recomendacao, ordem, ativa) values ('Rotinas','Tem A?','Olhe A','Fazer A',10,true),('Rotinas','Tem B?','','Fazer B',11,true),('Acesso','Tem <b>C</b>?','','Fazer C',20,true),('Acesso','Tem D?','','Fazer D',21,true),('Extra','Sugestão E?','','Fazer E',30,false)`);
+  sql("update sol_perguntas set risco = 'Risco de ' || pergunta, proxima = 'Etapa de ' || pergunta; update sol_perguntas set titulo = 'Título B' where pergunta = 'Tem B?'; update sol_perguntas set seguranca = true where pergunta = 'Tem <b>C</b>?'");
+  sql("insert into sol_responsaveis (nome, letra) values ('Bruno Costa', 'Alex Brush'), ('Carla Dias', 'Sacramento') on conflict do nothing");
+  const como = (papel, id, q) => { try { return sql(`set role ${papel}; set request.jwt.claim.sub='${id}'; ${q}`); } catch (e) { return e.code; } };
+  for (const t of ['sol_perguntas', 'sol_visitas', 'sol_responsaveis']) chk(`${t}: só a diretoria`, como('anon', '', `select count(*) from ${t}`) === '42501' && como('authenticated', OUTRO, `select count(*) from ${t}`) === '0' && /^\d+$/.test(como('authenticated', ADM, `select count(*) from ${t}`)));
+  chk('login comum não grava', como('authenticated', OUTRO, "insert into sol_visitas (condominio) values ('x')") === '42501');
+
+  const b = await chromium.launch({ args: ['--host-resolver-rules=MAP *.supabase.co 127.0.0.1:9'] }), ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), H = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }; let caiu = false; const arquivos = new Map();
+  await ctx.addInitScript(() => localStorage.setItem('ara_instalar', '1'));
+  await ctx.route('https://trnifuwkcrftwugjoprn.supabase.co/**', (rt) => {
+    const q = rt.request(), u = new URL(q.url()), p = u.pathname, m = q.method(); if (m === 'OPTIONS') return rt.fulfill({ status: 200, headers: { ...H, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    if (caiu) return rt.abort();
+    if (p === '/auth/v1/token' && q.postDataJSON().password === 'errada') return rt.fulfill({ status: 400, headers: H, json: { code: 'invalid_credentials', message: 'Invalid login credentials' } });
+    if (p === '/auth/v1/token') return rt.fulfill({ headers: H, json: { access_token: jwt, refresh_token: 'r', expires_in: 1e9, expires_at: 4e9, token_type: 'bearer', user: { id: ADM, email: 'diretoria@aratan.com', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01' } } });
+    if (p.startsWith('/storage/v1/object/sign/documentos') && m === 'POST') return rt.fulfill({ headers: H, json: q.postDataJSON().paths.map((c) => ({ path: c, signedURL: `/object/ver/${c}`, error: null })) });
+    if (p.startsWith('/storage/v1/object/ver/')) return rt.fulfill({ headers: { ...H, 'content-type': 'image/jpeg' }, body: arquivos.get(p.split('/ver/')[1]) || Buffer.from('') });
+    if (p.startsWith('/storage')) { if (m === 'DELETE') { q.postDataJSON().prefixes.forEach((c) => arquivos.delete(c)); return rt.fulfill({ headers: H, json: [] }); }
+      const corpo = q.postDataBuffer(), i = corpo ? corpo.indexOf(Buffer.from([0xff, 0xd8, 0xff])) : -1; arquivos.set(p.split('/documentos/')[1], i < 0 ? corpo : corpo.subarray(i)); return rt.fulfill({ headers: H, json: { Key: 'x', Id: 'x' } }); }
+    const papel = `set role authenticated; set request.jwt.claim.sub='${ADM}';`;
+    try {
+      if (p.includes('/rpc/')) { const x = sql(`${papel} select to_json(public.${p.split('/').pop()}())`); return rt.fulfill({ headers: H, json: x ? JSON.parse(x) : null }); }
+      const t = p.replace('/rest/v1/', ''), id = (u.searchParams.get('id') || '').replace('eq.', ''), um = (q.headers().accept || '').includes('vnd.pgrst.object');
+      if (m === 'GET') return rt.fulfill({ headers: H, json: JSON.parse(sql(`${papel} select coalesce(json_agg(x),'[]') from (select * from public.${t} order by ${t === 'sol_perguntas' ? 'ordem, criado_em' : t === 'sol_visitas' ? 'data_visita desc, criado_em desc' : '1'}) x`)) });
+      const d = q.postDataJSON(), x = JSON.parse(sql(`${papel} with z as (${m === 'POST' ? `insert into ${t} (${Object.keys(d)}) values (${Object.values(d).map(lit)})${/merge-duplicates/.test(q.headers().prefer || '') ? ` on conflict (id) do update set ${Object.keys(d).map((k) => `${k}=excluded.${k}`)}` : ''}` : m === 'PATCH' ? `update ${t} set ${Object.entries(d).map(([k, v]) => `${k}=${lit(v)}`)} where id='${id}'` : `delete from ${t} where id='${id}'`} returning *) select coalesce(json_agg(z),'[]') from z`));
+      return rt.fulfill({ headers: H, json: um ? x[0] : x });
+    } catch (e) { return rt.fulfill({ status: e.code === '42883' ? 404 : 400, headers: H, json: { code: e.code === '42883' ? 'PGRST202' : e.code, message: e.message } }); }
+  });
+  const erros = [], U = 'http://localhost:8779/pops/'; let pg;
+  const abrir = async (hash) => { pg = await ctx.newPage(); pg.setDefaultTimeout(9000); pg.on('pageerror', (e) => erros.push(e.message)); await pg.goto(U + hash); };
+  const rede = async (v) => { caiu = !v; await ctx.setOffline(!v); }, t = (s) => pg.textContent(s), foto = (n) => pg.screenshot({ path: `${OUT}/${n}.png`, fullPage: true });
+  const ate = async (f, n = 150) => { for (let i = 0; i < n; i++) { try { if (await f()) return true; } catch { /* ainda não */ } await pg.waitForTimeout(100); } return false; };
+  const visitas = () => JSON.parse(sql("select coalesce(json_agg(v order by condominio), '[]') from sol_visitas v")), op = async (q, r) => { await pg.evaluate(() => document.querySelectorAll('.sArea').forEach((d) => { d.open = true; })); await pg.click(`.sQ:has(legend:text-is("${q}")) .sOp label:has([value=${r}])`); };
+  const jpg = async () => ({ name: 'f.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = '#7a8'; x.fillRect(0, 0, 1600, 1200); return c.toDataURL('image/jpeg').split(',')[1]; }), 'base64') });
+  const venceu = () => pg.evaluate(() => { const k = 'aratan-pops-diretoria', s = JSON.parse(localStorage.getItem(k)); s.expires_at = 1000; localStorage.setItem(k, JSON.stringify(s)); });
+  const destravar = async (s) => { await pg.fill('#tSenha', s); await pg.click('#tEntrar'); };
+
+  // 1. Com internet: entra uma vez. A visita em andamento já tem uma resposta guardada pela versão antiga do app.
+  sql("insert into sol_visitas (id, condominio, sindico, data_visita, responsavel, respostas) select '20000000-0000-0000-0000-000000000001', 'Em andamento', 'Ana', current_date, 'Bruno Costa', json_agg(json_build_object('id', id, 'area', area, 'pergunta', pergunta, 'ajuda', '', 'sugestao', recomendacao, 'ordem', ordem, 'r', '', 'obs', '', 'fotos', '[]'::json, 'urgente', false) order by ordem) from sol_perguntas where ativa");
+  await abrir(''); await pg.evaluate(() => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)); await pg.waitForFunction(() => navigator.serviceWorker.controller);
+  await pg.evaluate((v) => { const r = v.respostas; r[0].r = 'nao'; r[0].obs = 'Da versão antiga'; localStorage.setItem('ara_sol_' + v.id, JSON.stringify({ condominio: v.condominio, endereco: '', sindico: 'Ana', contato: '', responsavel: 'Bruno Costa', data_visita: v.data_visita, resumo: '', conclusao: '', respostas: r })); }, visitas()[0]);
+  await pg.goto(U + '#diretoria-operacional/solutions'); await pg.fill('#dEmail', 'd@x.com'); await pg.fill('#dSenha', 'segredo'); await pg.click('#dEntrar'); await pg.locator('.sVis, .bio-convite .ghost').first().waitFor(); if (await pg.locator('.bio-convite .ghost').count()) await pg.locator('.bio-convite .ghost').last().click(); await pg.waitForSelector('.sVis');
+  chk('resposta guardada pela versão antiga sobe', await ate(() => visitas()[0].respostas[0].obs === 'Da versão antiga'));
+  await pg.reload(); await pg.waitForSelector('#tSenha'); chk('painel e imagens ficam no aparelho', await ate(() => pg.evaluate(async () => (await Promise.all(['../site/assets/fachada.jpg', '../site/fonts/gloock.woff2', 'assinatura-alex-brush.woff2'].map((u) => caches.match(u)))).every(Boolean) && !!(await caches.match('diretoria.js', { ignoreSearch: true })))));
+  await venceu(); await pg.close();
+
+  // 2. Sem internet e com o acesso vencido
+  await rede(false); await abrir('#diretoria-operacional/solutions'); await pg.waitForSelector('#tSenha'); await destravar('errada'); await pg.waitForSelector('#tMsg .alert'); chk('sem internet: senha errada não destrava', /Senha incorreta/.test(await t('#tMsg')));
+  await destravar('segredo'); await pg.waitForSelector('.sVis'); chk('sem internet: abre a lista e avisa', /Em andamento/.test(await t('.op')) && /Sem internet/.test(await t('#dRede'))); await foto('f1-lista');
+  await pg.click('.sVis'); await op('Tem B?', 'nao'); await pg.fill('.sQ:has(legend:text-is("Tem B?")) [data-k=obs]', 'Visto sem internet'); await pg.setInputFiles('.sQ:has(legend:text-is("Tem B?")) input[type=file]', await jpg()); await pg.waitForFunction(() => document.querySelector('.sQ .sFoto img')?.naturalWidth === 1400);
+  await pg.click('.sMelh summary'); await pg.setInputFiles('.sFMel input[multiple]', [await jpg(), await jpg()]); await pg.waitForFunction(() => document.querySelectorAll('.sMel').length === 2); await pg.fill('[data-m="1"]', 'Trocar a lâmpada');
+  await pg.click('.sMais >> xpath=../summary'); await pg.fill('.sMais [name=area]', 'Acesso'); await pg.fill('.sMais [name=pergunta]', 'Tem G?'); await pg.click('.sMais button'); await pg.waitForSelector('.sMais .alert.green');
+  chk('sem internet: diz que está no aparelho', await ate(async () => /Guardado neste aparelho, com 3 fotos/.test(await t('.sSalvo')))); await foto('f2-visita'); chk('nada subiu ainda', arquivos.size === 0 && visitas()[0].respostas[1].obs === '');
+  // Tirar foto esconde o app e não pode travar; sair de verdade trava
+  const some = (v) => pg.evaluate((h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v), travado = () => pg.locator('#dTrava').isVisible();
+  await pg.evaluate(() => { const i = document.querySelector('.sFMel input[multiple]'); i.addEventListener('click', (e) => e.preventDefault(), { once: true }); i.click(); }); await some(true); await some(false); chk('tirar foto não trava o painel', !(await travado())); await pg.waitForTimeout(100); await some(true); await some(false); chk('sair do app continua travando', await travado()); await destravar('segredo'); await pg.waitForSelector('#dTrava', { state: 'detached' }); chk('destrava sem perder a tela', (await pg.inputValue('[data-m="1"]')) === 'Trocar a lâmpada');
+  await pg.close(); await abrir('#diretoria-operacional/solutions'); await pg.waitForSelector('#tSenha'); await destravar('segredo'); await pg.waitForSelector('.sVis'); chk('fechou e abriu: marca o que falta enviar', /Falta enviar 3 fotos/.test(await t('.sVis')));
+  await pg.click('.sVis'); await pg.waitForFunction(() => document.querySelector('.sFoto img')?.naturalWidth === 1400 && [...document.querySelectorAll('.sArea .sFoto img')].length === 1); chk('fechou e abriu sem internet: tudo continua lá', (await pg.inputValue('.sQ:has(legend:text-is("Tem B?")) [data-k=obs]')) === 'Visto sem internet' && (await pg.locator('.sMel').count()) === 2 && (await pg.locator('.sQ legend:text-is("Tem G?")').count()) === 1);
+  // Visita nova, do começo ao relatório
+  await pg.click('.sVolta'); await pg.click('details:has(.sNova) > summary'); await pg.click('.sNova .sQuem label:has-text("Bruno")'); await pg.fill('.sNova [name=condominio]', 'Nova sem rede'); await pg.click('.sNova .primary'); await pg.waitForSelector('.sArea'); await op('Tem A?', 'nao'); await pg.setInputFiles('.sQ:has(legend:text-is("Tem A?")) input[type=file]', await jpg()); await pg.waitForFunction(() => document.querySelector('.sQ .sFoto img')?.naturalWidth > 0); await pg.click('.sConc'); await pg.waitForSelector('#compr [data-imp]:not([disabled])', { timeout: 15000 });
+  chk('sem internet: conclui e abre o relatório completo', (await pg.locator('.sSemF').count()) === 0 && await ate(() => pg.evaluate(() => [...document.querySelectorAll('#compr img')].every((i) => i.naturalWidth > 0) && document.fonts.check('20px Gloock') && document.fonts.check('40px "Alex Brush"')))); await foto('f3-relatorio'); await pg.click('[data-fecha]');
+  await pg.click('[data-aba=registros]'); await pg.waitForTimeout(600); chk('outra aba sem cópia: explica', /Sem internet/.test(await t('#dConteudo'))); await foto('f4-outra');
+  await venceu(); await pg.close();
+
+  // 3. A internet volta: basta abrir o app, sem entrar no painel
+  await rede(true); await abrir(''); chk('volta a internet: envia tudo sozinho', await ate(() => { const v = visitas(); return v.length === 2 && arquivos.size === 4 && v[0].respostas[1].obs === 'Visto sem internet' && v[0].melhorias[1].texto === 'Trocar a lâmpada' && v[1].condominio === 'Nova sem rede' && !!v[1].concluida_em; }));
+  chk('fotos certas no lugar certo', visitas().every((v) => [...v.respostas.flatMap((x) => x.fotos || []), ...v.melhorias.map((m) => m.foto)].every((c) => arquivos.has(c)))); chk('pergunta nova entra na lista', sql("select count(*) from sol_perguntas where pergunta = 'Tem G?'") === '1'); chk('nada fica pendente nem duplicado', await ate(() => pg.evaluate(() => !Object.keys(localStorage).some((k) => k.startsWith('ara_sol')))) && visitas()[0].respostas[0].obs === 'Da versão antiga');
+  await pg.goto(U + '#diretoria-operacional/solutions'); await pg.waitForSelector('#tSenha'); await destravar('segredo'); await pg.waitForSelector('.sVis, .bio-convite .ghost'); if (await pg.locator('.bio-convite .ghost').count()) await pg.locator('.bio-convite .ghost').last().click(); await pg.waitForSelector('.sVis'); chk('com internet: sem aviso', !/Sem internet|Falta enviar/.test(await t('.op')));
+  await pg.click('#dSair'); await pg.waitForSelector('#dLogin'); chk('ao sair, apaga a cópia do aparelho', await ate(() => pg.evaluate(() => new Promise((ok) => { const r = indexedDB.open('aratan-diretoria', 1); r.onsuccess = () => { const q = r.result.transaction('lidos').objectStore('lidos').count(); q.onsuccess = () => { r.result.close(); ok(q.result === 0); }; }; })) ));
+  chk('sem erros na página' + (erros.length ? ': ' + erros.join(' | ') : ''), !erros.length); await b.close(); srv.close(); console.log(falhas ? `${falhas} falhas` : 'Tudo certo'); process.exit(falhas ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

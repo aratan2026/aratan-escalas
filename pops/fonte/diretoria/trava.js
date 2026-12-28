@@ -1,13 +1,19 @@
 // Painel da diretoria travado: sempre que a pessoa sai do app e volta, ou abre o app de novo, confere a digital, o rosto ou a senha.
 // O acesso continua aberto por trás: as notificações seguem chegando e o que estava na tela não se perde.
+import { semInternet, conferirSenha, lembrarSenha } from './rede.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let sb, painel, sair, dono = null, tela = null, seguir = null, tentar = false;
 
 export function travaMontar(cliente, raiz, aoSair) {
   sb = cliente; painel = raiz; sair = aoSair;
   // Trava já na saída, para o conteúdo não aparecer na lista de apps abertos.
+  // Tirar ou escolher uma foto também esconde o app, mas foi a pessoa que pediu: não trava, a menos que demore mais de 5 minutos.
+  let escolheu = 0, saiu = 0;
+  document.addEventListener('click', (e) => { if (e.target.type === 'file') escolheu = Date.now(); }, true);
   document.addEventListener('visibilitychange', () => {
     if (bioUsando) return;
+    if (document.hidden && dono && !tela && Date.now() - escolheu < 4000) { saiu = Date.now(); escolheu = 0; return; }
+    if (!document.hidden && saiu) { const demorou = Date.now() - saiu > 5 * 6e4; saiu = 0; if (demorou && dono) travar(dono); return; }
     if (document.hidden) { if (tela) tentar = true; else if (dono) travar(dono); } else if (tela && tentar) pedir();
   });
   window.addEventListener('hashchange', () => setTimeout(() => { if (tela && tentar) pedir(); }));
@@ -44,8 +50,14 @@ function desenhar(aviso = '', verSenha = false) {
   el('#tSair').onclick = () => { seguir = null; sair(); };
   if (el('#tForm')) el('#tForm').onsubmit = async (e) => {
     e.preventDefault(); const minha = tela, b = el('#tEntrar'); b.disabled = true; b.textContent = 'Conferindo…';
-    const { error } = await sb.auth.signInWithPassword({ email: dono, password: el('#tSenha').value });
+    const senha = el('#tSenha').value, { error } = semInternet() ? { error: { name: 'AuthRetryableFetchError', message: '' } } : await sb.auth.signInWithPassword({ email: dono, password: senha });
     if (tela !== minha) return;
+    if (error?.name === 'AuthRetryableFetchError') {   // sem internet: confere no próprio aparelho
+      const certa = await conferirSenha(dono, senha); if (tela !== minha) return;
+      if (certa) return destravou(false);
+      return desenhar(certa === null ? 'Sem internet, este celular ainda não consegue conferir a senha. Entre uma vez com internet, e depois passa a funcionar.' : 'Senha incorreta.', true);
+    }
+    if (!error) lembrarSenha(dono, senha);
     if (error) return desenhar(/invalid/i.test(error.message) ? 'Senha incorreta.' : 'Não consegui conferir a senha. Verifique a internet e tente de novo.', true);
     destravou(true);
   };

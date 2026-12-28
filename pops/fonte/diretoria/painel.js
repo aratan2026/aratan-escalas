@@ -16,6 +16,8 @@ import { abaSocios, avisoEntradas } from './socio-admin.js';
 import { abaNotificacoes, confirmar, desligar, desligarSocio } from './notificacoes.js';
 import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
 import { travaMontar, travar, travaDono } from './trava.js';
+import { buscar, sessaoSemRede, lembrarSenha, esquecer, copiaDe, semInternet } from './rede.js';
+import { ligarFila, sincronizar, temPendencia } from './solutions-envio.js';
 export { coordenadasDe };
 
 let sb, raiz, opts, aba = 'painel', novoCondo = null;
@@ -48,7 +50,12 @@ const AREAS = {
 };
 let area = null, aberto = null;
 
-const cliente = (o) => (sb ||= createClient(o.url, o.key, { auth: { persistSession: true, storageKey: 'aratan-pops-diretoria' } }));
+function cliente(o) {
+  if (!sb) { sb = createClient(o.url, o.key, { auth: { persistSession: true, storageKey: 'aratan-pops-diretoria' }, global: { fetch: buscar } }); sessaoSemRede(sb); ligarFila(sb); }
+  return sb;
+}
+// O que ficou no aparelho sobe assim que o app abre com internet, mesmo sem entrar no painel.
+export const enviarPendentes = (o) => sincronizar(cliente(o));
 // Chave de acesso atual, renovada se tiver vencido. Vazia = a pessoa não está mais dentro. Sem conexão, dá erro.
 export async function acessoAtual(o) {
   const { data, error } = await cliente(o).auth.getSession();
@@ -77,7 +84,11 @@ function telaEscolha() {
     <div class="opcoes">${Object.entries(AREAS).map(([k, a]) => `<a class="opcao larga" href="#diretoria-${k}"><span class="op-i">${ic(a.icone)}</span><span><b>${a.nome}</b><small>${a.resumo}</small></span>${ic('seta').replace('class="ic"', 'class="ic op-s"')}</a>`).join('')}</div>`;
 }
 
-async function sair() { aberto = null; await desligar(sb); await sb.auth.signOut(); if (raiz) telaLogin(); }
+async function sair() {
+  aberto = null; await desligar(sb); const { error } = await sb.auth.signOut();
+  if (error) localStorage.removeItem('aratan-pops-diretoria');   // sem internet, sai do aparelho do mesmo jeito
+  await esquecer(); if (raiz) telaLogin();
+}
 // "Sair" da tela inicial, com o painel aberto ou não.
 export async function encerrar(o) { cliente(o); await sair(); }
 
@@ -122,6 +133,7 @@ function telaLogin(msg = '') {
     <h1>${a.nome}</h1><div class="rule"></div>
     <p class="lead">${a.entrar}</p>
     ${msg ? `<div class="alert red" style="margin:0 0 12px"><b>Não entrou</b>${esc(msg)}</div>` : ''}
+    ${temPendencia() ? '<div class="alert amber" style="margin:0 0 12px"><b>Há uma visita guardada neste aparelho</b>Entre com internet para enviar as respostas e as fotos.</div>' : ''}
     ${bioBotao('diretoria')}<form id="dLogin" class="dir-form">
       <label>${porNome ? 'Nome ou e-mail' : 'E-mail'}<input id="dEmail" type="${porNome ? 'text' : 'email'}" autocomplete="username" ${porNome ? 'autocapitalize="words" spellcheck="false" ' : ''}required></label>
       <label>Senha<input id="dSenha" type="password" autocomplete="current-password" required></label>
@@ -142,8 +154,9 @@ function telaLogin(msg = '') {
       if (erro) { telaLogin(erro); raiz.querySelector('#dEmail').value = quem; return; }
       return iniciar(true);
     }
-    const { error } = await sb.auth.signInWithPassword({ email: quem, password: senha });
-    if (error) return telaLogin(/invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message);
+    const { data, error } = await sb.auth.signInWithPassword({ email: quem, password: senha });
+    if (error) return telaLogin(/invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : semInternet() || error.name === 'AuthRetryableFetchError' ? 'O primeiro acesso precisa de internet, para conferir a senha.' : error.message);
+    lembrarSenha(data.user.email, senha);
     iniciar(true);
   };
 }
@@ -152,9 +165,17 @@ async function telaPainel(email) {
   raiz.innerHTML = `<div class="op"><nav class="abas" role="tablist" aria-label="Áreas da Diretoria Operacional">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" role="tab" data-aba="${k}">${t}</button>`).join('')}</nav>
     <div class="opMain"><div class="dir-top opCab"><div><small>Gerência e Supervisão</small><h1>Diretoria Operacional</h1></div>
     <div class="dir-user"><span>${esc(email)}</span><a class="ghost btnlink" href="#diretoria">Trocar de área</a><button class="ghost" id="dBio" type="button" hidden></button><button class="ghost" id="dSair" type="button">Sair</button></div></div>
-    <div id="dEnt"></div><div id="dSino"></div><p class="aba-exp" id="dExp"></p><div id="dConteudo"></div></div></div>`;
+    <div id="dRede" role="status"></div><div id="dEnt"></div><div id="dSino"></div><p class="aba-exp" id="dExp"></p><div id="dConteudo"></div></div></div>`;
   raiz.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; carregar(); }; });
   raiz.querySelector('#dSair').onclick = sair;
+  // Sem internet: diz de quando são os dados e abre direto na visita, que é o que dá para fazer na rua.
+  const rd = raiz.querySelector('#dRede'), avisoRede = () => {
+    if (!rd.isConnected) { ['dir-rede', 'online', 'offline'].forEach((x) => window.removeEventListener(x, avisoRede)); return; }
+    const c = copiaDe(), h = c && new Date(c).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    rd.innerHTML = semInternet() || c ? `<div class="alert amber" style="margin:0 0 12px"><b>Sem internet</b>As visitas do Aratan Solutions funcionam normalmente e são enviadas depois.${h ? ` O que aparece na tela é a cópia de ${h}.` : ''}</div>` : '';
+  };
+  ['dir-rede', 'online', 'offline'].forEach((x) => window.addEventListener(x, avisoRede)); avisoRede();
+  if ((semInternet() || copiaDe()) && aba === 'painel') aba = 'solutions';
   confirmar(sb).then(convidar);
   const ent = raiz.querySelector('#dEnt'), olhar = () => { if (!document.hidden && ent.isConnected && aba !== 'socios') avisoEntradas(ent, sb, () => { ent.innerHTML = ''; aba = 'socios'; carregar(); raiz.querySelector('#dExp').scrollIntoView(); }); };
   olhar(); const vez = setInterval(() => (ent.isConnected ? olhar() : clearInterval(vez)), 60e3);   // com o painel aberto, o aviso chega em até 1 minuto

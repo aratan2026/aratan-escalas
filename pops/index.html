@@ -1527,12 +1527,16 @@ async function bioAtivar(area, acesso){
 
 // Devolve a resposta do servidor: { token } para o colaborador, { codigo } para a diretoria. "destravar" só confere a pessoa, sem abrir outro acesso.
 async function bioEntrar(area, destravar){
-  const b = bioLocal(area), o = await bioPreparar("entrar:" + area, { acao: "desafio", area }); bioPronto = null;
+  // Para destravar sem internet, quem confere a digital é o próprio celular: o acesso já estava aberto nele.
+  const b = bioLocal(area), semRede = () => { if (!destravar) throw new Error("Não consegui conectar para usar a biometria. Verifique a internet e tente de novo."); return null; };
+  const o = navigator.onLine === false ? semRede() : await bioPreparar("entrar:" + area, { acao: "desafio", area }).catch(semRede); bioPronto = null;
   let c; bioUsando = true;
-  try { c = await navigator.credentials.get({ publicKey: { challenge: bioBytes(o.desafio), rpId: location.hostname, userVerification: "required", timeout: 60000, allowCredentials: [{ type: "public-key", id: bioBytes(b.id), transports: ["internal"] }] } }); }
+  try { c = await navigator.credentials.get({ publicKey: { challenge: o ? bioBytes(o.desafio) : crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, userVerification: "required", timeout: 60000, allowCredentials: [{ type: "public-key", id: bioBytes(b.id), transports: ["internal"] }] } }); }
   catch (e) { throw bioFalha(e, "Não consegui ler sua biometria. Tente de novo ou use a senha."); }
   finally { bioUsando = false; }
-  const r = await bioChamar({ acao: "entrar", area, destravar: !!destravar, resposta: { id: c.id, rawId: bioB64(c.rawId), type: c.type, clientExtensionResults: {}, response: { clientDataJSON: bioB64(c.response.clientDataJSON), authenticatorData: bioB64(c.response.authenticatorData), signature: bioB64(c.response.signature) } } });
+  const local = () => { if (!(new Uint8Array(c.response.authenticatorData)[32] & 4)) throw new Error("Não consegui confirmar sua biometria. Tente de novo ou entre com a senha."); return { ok: true }; };   // o aparelho confirmou que é a pessoa
+  if (!o) return local();
+  const r = await bioChamar({ acao: "entrar", area, destravar: !!destravar, resposta: { id: c.id, rawId: bioB64(c.rawId), type: c.type, clientExtensionResults: {}, response: { clientDataJSON: bioB64(c.response.clientDataJSON), authenticatorData: bioB64(c.response.authenticatorData), signature: bioB64(c.response.signature) } } }).catch(e => { if (destravar) return local(); throw e; });
   if (r.ok) return r;
   if (r.erro === "revogada") { bioEsquecer(area); throw Object.assign(new Error("A biometria deste celular foi desligada, porque a senha ou o cadastro mudou. Entre com a senha e ative de novo."), { revogada: true }); }
   throw new Error("Não consegui confirmar sua biometria. Tente de novo ou entre com a senha.");
@@ -2472,7 +2476,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=584118640a");
+const dirModulo = () => import("./diretoria.js?v=e402732eda");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2504,6 +2508,16 @@ const dirModulo = () => import("./diretoria.js?v=584118640a");
     window.scrollTo(0, 0); relogioTique();
     if (tela === "pops") { popsAbrir(); convIniciar(); } else if (COM_LOGIN.includes(tela)) pontoAbrir(); else if (tela === "inicio") leituraInicio(); else if (tela === "dir") abrirDir();
   };
+  // Diretoria: deixa o painel e as imagens do relatório no aparelho, para abrir sem internet, e envia o que ficou guardado de uma visita.
+  const preparar = async () => {
+    if (!acessoDiretoria() || navigator.onLine === false) return;
+    if (Object.keys(localStorage).some(k => k.startsWith("ara_sol"))) dirModulo().then(m => m.enviarPendentes({ url: SB_URL, key: SB_KEY })).catch(() => {});
+    if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+    const js = "diretoria.js?v=e402732eda", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
+    for (const u of [js, "assinatura-alex-brush.woff2", "assinatura-sacramento.woff2", "../assets/logo-horizontal.png", "../site/assets/fachada.jpg", ...letras]) if (!await caches.match(u)) await fetch(u);
+    for (const n of await caches.keys()) { const c = await caches.open(n); for (const r of await c.keys()) if (/\/diretoria\.js\?v=/.test(r.url) && !r.url.endsWith(js)) await c.delete(r); }
+  };
+  setTimeout(() => preparar().catch(() => {}), 1500); window.addEventListener("online", () => preparar().catch(() => {}));
   btn.onclick = () => { location.hash = atual === "inicio" ? "diretoria" : ""; if (atual !== "inicio" && !location.hash) rota(); };
   window.addEventListener("hashchange", rota); window.aratanRota = rota;
   rota();
@@ -2512,7 +2526,7 @@ const dirModulo = () => import("./diretoria.js?v=584118640a");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "3da6f484f26f", VERSAO_EM = "28/12/2026, 09:28";
+const VERSAO = "eb38addfd57e", VERSAO_EM = "28/12/2026, 09:46";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;
