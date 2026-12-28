@@ -181,6 +181,56 @@ begin
   return jsonb_build_object('ok', true, 'id', r.id, 'ciente_em', r.ciente_em, 'codigo', r.codigo);
 end $$;
 
+-- ---------- Leitura sem internet ----------
+-- Os próximos POPs da pessoa, para ficarem guardados no celular. Só consulta: não abre leitura nem reserva POP. O que já está aberto vem primeiro.
+create or replace function public.leitura_guardar(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v_id uuid := public.ponto_sessao(p_token); v_ciclo int; v_col text[]; v_ult int; v_max int; v_tot int; v_lidos int; v_pend text;
+begin
+  if v_id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
+  v_ciclo := public.leitura_ciclo(v_id); v_col := public.leitura_dos_colegas(v_id);
+  select count(*), max(ordem) into v_tot, v_max from public.leitura_versoes where vigente;
+  select count(*) into v_lidos from public.leitura_cientes x where x.colaborador_id = v_id and x.ciclo = v_ciclo and exists (select 1 from public.leitura_versoes n where n.vigente and n.code = x.code);
+  select a.code into v_pend from public.leitura_pendentes p join public.leitura_versoes a on a.id = p.versao_id where p.colaborador_id = v_id;
+  select n.ordem into v_ult from public.leitura_cientes x join public.leitura_versoes n on n.code = x.code and n.vigente where x.colaborador_id = v_id order by x.id desc limit 1;
+  return jsonb_build_object('ok', true, 'itens', coalesce((select jsonb_agg(jsonb_build_object('ok', true, 'versao_id', q.id, 'versao', q.versao, 'liberado_em', q.liberado_em, 'conteudo', q.conteudo,
+      'ciclo', v_ciclo, 'posicao', v_lidos + q.pos, 'total', v_tot, 'minimo', public.leitura_minimo(q.conteudo)) order by q.pos) from (
+    select n.*, row_number() over (order by (n.code is not distinct from v_pend) desc, (n.code = any (v_col)), (u.versao_id is null or u.versao_id <> n.id) desc,
+        mod(n.ordem - coalesce(v_ult, 0) - 1 + 2 * (v_max + 1), v_max + 1), n.code) pos
+      from public.leitura_versoes n left join lateral (select x.versao_id from public.leitura_cientes x where x.colaborador_id = v_id and x.code = n.code order by x.id desc limit 1) u on true
+      where n.vigente and not exists (select 1 from public.leitura_cientes x where x.colaborador_id = v_id and x.ciclo = v_ciclo and x.code = n.code) order by pos limit 5) q), '[]'::jsonb));
+end $$;
+
+-- Ciente dado sem internet, enviado depois. Vale a hora do celular, corrigida pela diferença do relógio dele para o servidor no envio; a declaração diz que foi assim.
+-- p_dados: versao, aberto, ciente, aparelho. Repetir o envio não duplica.
+create or replace function public.leitura_ciente_offline(p_token text, p_dados jsonb, p_agora timestamptz) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid := public.ponto_sessao(p_token); r public.leitura_cientes; v public.leitura_versoes; v_ab timestamptz; v_ci timestamptz;
+begin
+  if v_id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
+  begin
+    v_ab := (p_dados->>'aberto')::timestamptz + (now() - p_agora); v_ci := least(now(), (p_dados->>'ciente')::timestamptz + (now() - p_agora));
+    select * into v from public.leitura_versoes where id = (p_dados->>'versao')::bigint;
+  exception when others then v_ci := null;
+  end;
+  if v.id is null or v_ab is null or v_ci is null or p_dados->>'ciente' is null or p_agora is null or v_ci < now() - interval '30 days' or v_ci < v.liberado_em or extract(epoch from v_ci - v_ab) < public.leitura_minimo(v.conteudo) - 3 then
+    return jsonb_build_object('ok', false, 'erro', 'dados'); end if;
+  perform 1 from public.ponto_colaboradores where id = v_id for update;
+  r.dia := (v_ci at time zone 'America/Sao_Paulo')::date; r.ciclo := public.leitura_ciclo(v_id);
+  if exists (select 1 from public.leitura_cientes where colaborador_id = v_id and (dia = r.dia or (ciclo = r.ciclo and code = v.code))) then return jsonb_build_object('ok', true, 'repetido', true); end if;
+  select c.id, c.nome, c.usuario, co.nome into r.colaborador_id, r.nome, r.usuario, r.condominio from public.ponto_colaboradores c join public.condominios co on co.id = c.condominio_id where c.id = v_id;
+  r.versao_id := v.id; r.code := v.code; r.aberto_em := v_ab; r.ciente_em := v_ci; r.aparelho := left(coalesce(p_dados->>'aparelho', ''), 60);
+  r.declaracao := 'Declaro que li o ' || v.code || ' (' || v.titulo || '), versão ' || v.versao || ', que fui orientado sobre este procedimento e que devo segui-lo no meu trabalho. Se tiver dúvida, vou procurar a Gerência e Supervisão. (Ciente dado sem internet, com a hora do celular; recebido pelo sistema em '
+    || to_char(now() at time zone 'America/Sao_Paulo', 'DD/MM/YYYY "às" HH24:MI') || '.)';
+  r.codigo := public.leitura_codigo(r);
+  insert into public.leitura_cientes (colaborador_id, nome, usuario, condominio, versao_id, code, ciclo, dia, aberto_em, ciente_em, aparelho, declaracao, codigo)
+  values (r.colaborador_id, r.nome, r.usuario, r.condominio, r.versao_id, r.code, r.ciclo, r.dia, r.aberto_em, r.ciente_em, r.aparelho, r.declaracao, r.codigo) returning id into r.id;
+  delete from public.leitura_pendentes p using public.leitura_versoes a where p.colaborador_id = v_id and a.id = p.versao_id and a.code = v.code;
+  return jsonb_build_object('ok', true, 'id', r.id);
+end $$;
+revoke all on function public.leitura_guardar(text), public.leitura_ciente_offline(text, jsonb, timestamptz) from public, anon, authenticated;
+grant execute on function public.leitura_guardar(text), public.leitura_ciente_offline(text, jsonb, timestamptz) to anon, authenticated;
+
 -- ---------- Diretoria ----------
 -- Compara os POPs do app com os que estão em leitura.
 create or replace function public.leitura_estado(p_pops jsonb) returns jsonb

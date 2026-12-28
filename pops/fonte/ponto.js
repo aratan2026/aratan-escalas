@@ -101,7 +101,7 @@ async function pontoSincronizar(){
     if (navigator.onLine !== false) await filaEnviar();
   } catch (e) {}
 }
-async function pontoVerFila(){ try { if ((await filaLer()).some(filaFalta) || ((await filaMeta("sair")) || []).length) pontoSincronizar(); } catch (e) {} }
+async function pontoVerFila(){ try { if ((await filaLer()).some(filaFalta) || ((await filaMeta("sair")) || []).length || (await cientesLer()).length) pontoSincronizar(); } catch (e) {} }
 window.addEventListener("online", pontoVerFila);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) pontoVerFila(); });
 setInterval(pontoVerFila, 60000);
@@ -118,7 +118,7 @@ function pontoLogin(msg){
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
       <button class="${bioLocal("ponto") ? "ghost" : "primary"}" id="pEntrar" type="submit">Entrar</button></form>
     <p class="muted">${ler ? "É o mesmo usuário e senha do ponto. " : ""}O usuário e a senha são criados pela diretoria. Depois de entrar no ponto, você pode trocar a senha. Esqueceu? Peça uma nova à Gerência.</p>${geral || pop ? `<div class="row"><a class="ghost btnlink" href="#diretoria">${ic("cadeado")}Sou da diretoria</a></div>` : ""}</section>`;
-  const entrou = token => { PONTO.token = token; localStorage.setItem("ara_ponto", token); acessoMudou(); };
+  const entrou = token => { PONTO.token = token; localStorage.setItem("ara_ponto", token); acessoMudou(); setTimeout(() => convPreparar().catch(() => {}), 4000); };
   bioLigarBotao(pontoEl(), "ponto", r => { localStorage.setItem("ara_ponto_usu", bioLocal("ponto").usuario); entrou(r.token); pontoAbrir(); });
   document.getElementById("pLogin").onsubmit = async ev => {
     ev.preventDefault();

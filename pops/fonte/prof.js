@@ -104,12 +104,12 @@ function profLigar(el, lista){
   }; });
 }
 
-// Devolve {ok, lista} ou {ok:false, erro: "login" | "sessao" | "cargo"}. Guarda só na memória, enquanto o app está aberto.
+// Devolve {ok, lista} ou {ok:false, erro: "login" | "sessao" | "cargo"}. A lista fica guardada no aparelho para consulta sem internet e some ao sair.
 async function profCarregar(){
   const token = convToken(); if (!token) return { ok: false, erro: "login" };
-  if (PROF.lista && PROF.token === token && Date.now() - PROF.em < 6e5) return { ok: true, lista: PROF.lista };
+  if (PROF.lista && PROF.token === token && Date.now() - PROF.em < 6e5) return { ok: true, lista: PROF.lista, copia: PROF.copia };
   const r = await provaRpc("prof_listar", { p_token: token });
-  if (r.ok) Object.assign(PROF, { lista: r.lista, token, em: Date.now() });
+  if (r.ok) Object.assign(PROF, { lista: r.lista, token, copia: r.copia, em: r.copia ? 0 : Date.now() });
   return r;
 }
 
@@ -143,7 +143,7 @@ async function profAbrir(){
     const r = await profCarregar(); if (vez !== PONTO.vez) return;
     if (r.erro === "cargo") { pontoEl().innerHTML = `<section class="hero"><h1>Lista da Gerência e Supervisão</h1><p class="lead">Os contatos dos profissionais ficam com o supervisor e o gerente do condomínio. Se precisar de um serviço, fale com eles.</p><div class="row"><a class="primary btnlink" href="#">Voltar ao início</a></div></section>`; return; }
     if (!r.ok) return pontoSessaoCaiu();
-    profTela(pontoEl(), r.lista);
+    profTela(pontoEl(), r.lista); if (r.copia) pontoEl().querySelector(".topo").insertAdjacentHTML("afterend", convCopiaTxt(r));
   } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, profAbrir); }
 }
 function profTela(el, lista){

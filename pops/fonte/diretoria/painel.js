@@ -10,13 +10,14 @@ import { abaPainel } from './oper-painel.js';
 import { abaLeitura } from './leitura-admin.js';
 import { abaProvas } from './prova-admin.js';
 import { abaProfissionais } from './prof-admin.js';
-import { abaSolutions } from './solutions-admin.js';
-import { abrirContabilidade, contabRota } from './contab-admin.js';
+import { abaSolutions, pedirVisitas } from './solutions-admin.js';
+import { abrirContabilidade, contabRota, pedirContas } from './contab-admin.js';
 import { abaSocios, avisoEntradas } from './socio-admin.js';
 import { abaNotificacoes, confirmar, desligar, desligarSocio } from './notificacoes.js';
 import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
 import { travaMontar, travar, travaDono } from './trava.js';
-import { buscar, sessaoSemRede, lembrarSenha, esquecer, copiaDe, semInternet } from './rede.js';
+import { buscar, sessaoSemRede, lembrarSenha, esquecer, copiaDe, semInternet, limparVelhas, noAparelho, quemSou } from './rede.js';
+import { ligarAlteracoes, enviarAlteracoes, temAlteracao, avisoRede } from './alteracoes.js';
 import { ligarFila, sincronizar, temPendencia } from './solutions-envio.js';
 export { coordenadasDe };
 
@@ -51,11 +52,30 @@ const AREAS = {
 let area = null, aberto = null;
 
 function cliente(o) {
-  if (!sb) { sb = createClient(o.url, o.key, { auth: { persistSession: true, storageKey: 'aratan-pops-diretoria' }, global: { fetch: buscar } }); sessaoSemRede(sb); ligarFila(sb); }
+  if (!sb) { sb = createClient(o.url, o.key, { auth: { persistSession: true, storageKey: 'aratan-pops-diretoria' }, global: { fetch: buscar } }); sessaoSemRede(sb); ligarFila(sb); ligarAlteracoes(sb); limparVelhas().catch(() => {}); }
   return sb;
 }
 // O que ficou no aparelho sobe assim que o app abre com internet, mesmo sem entrar no painel.
-export const enviarPendentes = (o) => sincronizar(cliente(o));
+export const enviarPendentes = (o) => { cliente(o); return Promise.all([sincronizar(sb), enviarAlteracoes()]); };
+// Com internet, abre as telas por trás, uma de cada vez, para ficarem guardadas no aparelho. No máximo a cada 3 horas.
+export async function precarregar(o) {
+  const c = cliente(o), k = `preparado ${quemSou()}`, feito = await noAparelho('lidos', 'readonly', (l) => l.get(k)).catch(() => null);
+  if (semInternet() || (feito && Date.now() - feito.em < 3 * 36e5)) return;
+  const { data } = await c.auth.getSession(); if (!data.session) return;
+  if (data.session.user.app_metadata?.papel === 'socio') { await c.rpc('fin_leitor'); await pedirContas(c, true); }
+  else {
+    const { data: adm } = await c.rpc('is_admin'); if (adm !== true) return;
+    const fora = () => document.createElement('div');
+    await pedirContas(c, false); await pedirCondominios(c); await pedirVisitas(c);
+    for (const f of [abaRegistros, abaAvisos, abaDesvios, abaRegras, (e, s) => abaLeitura(e, s, o), abaProvas, abaProfissionais, abaPainel]) try { await f(fora(), c, () => {}); } catch { /* fica para a próxima */ }
+  }
+  await noAparelho('lidos', 'readwrite', (l) => l.put({ em: Date.now() }, k));
+}
+const pedirCondominios = (c) => Promise.all([
+  c.from('condominios').select('id, nome, endereco, ativo, latitude, longitude, raio_m').order('nome'),
+  c.from('documentos').select('*'),
+  c.rpc('pops_codigo_definido'),
+]);
 // Chave de acesso atual, renovada se tiver vencido. Vazia = a pessoa não está mais dentro. Sem conexão, dá erro.
 export async function acessoAtual(o) {
   const { data, error } = await cliente(o).auth.getSession();
@@ -123,7 +143,7 @@ async function iniciarSocio(quem, comSenha) {
   const { data: leitor, error } = await sb.rpc('fin_leitor'); if (area !== minha) return;
   if (error) return semRede(() => iniciar());
   if (leitor !== true) { await sb.auth.signOut({ scope: 'local' }); return telaLogin('Seu acesso foi desligado ou a senha mudou. Fale com a diretoria.'); }
-  abrirContabilidade(raiz, sb, { leitor: true, email: quem, comSenha, sair: async () => { await sb.auth.signOut(); telaLogin(); } });
+  abrirContabilidade(raiz, sb, { leitor: true, email: quem, comSenha, sair: async () => { const { error: e } = await sb.auth.signOut(); if (e) localStorage.removeItem('aratan-pops-diretoria'); await esquecer(); telaLogin(); } });
 }
 
 function telaLogin(msg = '') {
@@ -134,6 +154,7 @@ function telaLogin(msg = '') {
     <p class="lead">${a.entrar}</p>
     ${msg ? `<div class="alert red" style="margin:0 0 12px"><b>Não entrou</b>${esc(msg)}</div>` : ''}
     ${temPendencia() ? '<div class="alert amber" style="margin:0 0 12px"><b>Há uma visita guardada neste aparelho</b>Entre com internet para enviar as respostas e as fotos.</div>' : ''}
+    ${temAlteracao() ? '<div class="alert amber" style="margin:0 0 12px"><b>Há alterações guardadas neste aparelho</b>Quem as fez precisa entrar com internet para enviar.</div>' : ''}
     ${bioBotao('diretoria')}<form id="dLogin" class="dir-form">
       <label>${porNome ? 'Nome ou e-mail' : 'E-mail'}<input id="dEmail" type="${porNome ? 'text' : 'email'}" autocomplete="username" ${porNome ? 'autocapitalize="words" spellcheck="false" ' : ''}required></label>
       <label>Senha<input id="dSenha" type="password" autocomplete="current-password" required></label>
@@ -169,12 +190,7 @@ async function telaPainel(email) {
   raiz.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; carregar(); }; });
   raiz.querySelector('#dSair').onclick = sair;
   // Sem internet: diz de quando são os dados e abre direto na visita, que é o que dá para fazer na rua.
-  const rd = raiz.querySelector('#dRede'), avisoRede = () => {
-    if (!rd.isConnected) { ['dir-rede', 'online', 'offline'].forEach((x) => window.removeEventListener(x, avisoRede)); return; }
-    const c = copiaDe(), h = c && new Date(c).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    rd.innerHTML = semInternet() || c ? `<div class="alert amber" style="margin:0 0 12px"><b>Sem internet</b>As visitas do Aratan Solutions funcionam normalmente e são enviadas depois.${h ? ` O que aparece na tela é a cópia de ${h}.` : ''}</div>` : '';
-  };
-  ['dir-rede', 'online', 'offline'].forEach((x) => window.addEventListener(x, avisoRede)); avisoRede();
+  avisoRede(raiz.querySelector('#dRede'), 'As visitas do Aratan Solutions funcionam normalmente. Lançamentos, profissionais e localização de condomínio também podem ser feitos.', carregar);
   if ((semInternet() || copiaDe()) && aba === 'painel') aba = 'solutions';
   confirmar(sb).then(convidar);
   const ent = raiz.querySelector('#dEnt'), olhar = () => { if (!document.hidden && ent.isConnected && aba !== 'socios') avisoEntradas(ent, sb, () => { ent.innerHTML = ''; aba = 'socios'; carregar(); raiz.querySelector('#dExp').scrollIntoView(); }); };
@@ -188,7 +204,7 @@ async function telaPainel(email) {
     raiz.querySelector('[data-aba=codigo]')?.remove();
     if (aba === 'codigo') { aba = 'condominios'; carregar(); }
   });
-  await carregar();
+  await carregar(); setTimeout(() => precarregar(opts).catch(() => {}), 5000);
 }
 
 // Enquanto este aparelho não recebe os avisos, o painel lembra no alto da tela.
@@ -218,11 +234,7 @@ async function carregar() {
   if (minha === 'provas') return abaProvas(alvo, sb);
   if (minha === 'solutions') return abaSolutions(alvo, sb);
   if (minha === 'profissionais') return abaProfissionais(alvo, sb);
-  const [c, d, k] = await Promise.all([
-    sb.from('condominios').select('id, nome, endereco, ativo, latitude, longitude, raio_m').order('nome'),
-    sb.from('documentos').select('*'),
-    sb.rpc('pops_codigo_definido'),
-  ]);
+  const [c, d, k] = await pedirCondominios(sb);
   if (!alvo.isConnected) return;
   if (c.error && /latitude/.test(c.error.message)) { alvo.innerHTML = `<div class="alert red"><b>Falta um passo no Supabase</b>${SEM_TABELAS}</div>`; return; }
   if (c.error) { alvo.innerHTML = `<div class="alert red"><b>Erro ao carregar</b>${esc(c.error.message)}</div>`; return; }

@@ -35,12 +35,14 @@ const dirModulo = () => import("./diretoria.js?v=__DIR_VER__");
   // Diretoria: deixa o painel e as imagens do relatório no aparelho, para abrir sem internet, e envia o que ficou guardado de uma visita.
   const preparar = async () => {
     if (!acessoDiretoria() || navigator.onLine === false) return;
-    if (Object.keys(localStorage).some(k => k.startsWith("ara_sol"))) dirModulo().then(m => m.enviarPendentes({ url: SB_URL, key: SB_KEY })).catch(() => {});
+    if (Object.keys(localStorage).some(k => k.startsWith("ara_sol") || k === "ara_dir_fila")) dirModulo().then(m => m.enviarPendentes({ url: SB_URL, key: SB_KEY })).catch(() => {});
     if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
     const js = "diretoria.js?v=__DIR_VER__", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
     for (const u of [js, "assinatura-alex-brush.woff2", "assinatura-sacramento.woff2", "../assets/logo-horizontal.png", "../site/assets/fachada.jpg", ...letras]) if (!await caches.match(u)) await fetch(u);
     for (const n of await caches.keys()) { const c = await caches.open(n); for (const r of await c.keys()) if (/\/diretoria\.js\?v=/.test(r.url) && !r.url.endsWith(js)) await c.delete(r); }
+    (await dirModulo()).precarregar({ url: SB_URL, key: SB_KEY, popCompleto }).catch(() => {});
   };
+  setTimeout(() => convPreparar().catch(() => {}), 4000); window.addEventListener("online", () => convPreparar().catch(() => {}));
   setTimeout(() => preparar().catch(() => {}), 1500); window.addEventListener("online", () => preparar().catch(() => {}));
   btn.onclick = () => { location.hash = atual === "inicio" ? "diretoria" : ""; if (atual !== "inicio" && !location.hash) rota(); };
   window.addEventListener("hashchange", rota); window.aratanRota = rota;

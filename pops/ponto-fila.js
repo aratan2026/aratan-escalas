@@ -19,6 +19,11 @@ const filaGuardar = item => filaOp("fila", "readwrite", l => l.put(item));
 const filaApagar = n => filaOp("fila", "readwrite", l => l.delete(n));
 const filaMeta = k => filaOp("meta", "readonly", l => l.get(k));
 const filaMetaGuardar = (k, v) => filaOp("meta", "readwrite", l => l.put(v, k));
+// POP lido sem internet: cada ciente espera com a sua própria chave em "meta" ("ciente:..."), separado dos pontos.
+const CIENTES = () => IDBKeyRange.bound("ciente:", "ciente:\uffff"), COPIAS = () => IDBKeyRange.bound("copia:", "copia:\uffff");
+const cientesLer = () => filaOp("meta", "readonly", l => l.getAll(CIENTES()));
+const cienteGuardar = c => filaMetaGuardar("ciente:" + c.chave, c);
+const cienteApagar = c => filaOp("meta", "readwrite", l => l.delete("ciente:" + c.chave));
 const filaFalta = i => !i.enviado && !i.invalido;
 
 async function filaChamar(srv, fn, args){
@@ -45,10 +50,17 @@ async function filaEnviarAgora(){
         if (r.erro === "dados") { await filaGuardar({ ...i, invalido: true }); break; }
       }
     }
+    for (const c of await cientesLer()) {
+      const tokens = [...new Set([acesso && c.numero && acesso.numero === c.numero ? acesso.token : c.token, c.token])];
+      for (const token of tokens) {
+        const r = await filaChamar(srv, "leitura_ciente_offline", { p_token: token, p_dados: c.dados, p_agora: new Date().toISOString() });
+        if (r.ok || r.erro === "dados") { await cienteApagar(c); break; }
+      }
+    }
     // Quem tocou em Sair com ponto guardado só tem o acesso encerrado depois do envio.
     const sair = (await filaMeta("sair")) || [];
     if (sair.length) {
-      const usados = (await filaLer()).filter(filaFalta).map(i => i.token);
+      const usados = [...(await filaLer()).filter(filaFalta), ...await cientesLer()].map(i => i.token);
       for (const t of sair.filter(t => !usados.includes(t))) await filaChamar(srv, "ponto_sair", { p_token: t });
       await filaMetaGuardar("sair", sair.filter(t => usados.includes(t)));
     }

@@ -9,8 +9,36 @@ const SB_KEY = "__SB_KEY__";
 const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimento interno do condomínio", regulamento: "Regulamento Interno da ARATAN" };
 const CONV = { modo: "", login: null, codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
 
-// "sair": o pedido termina mesmo se a tela fechar no meio. "chave": acesso da diretoria.
+// O que a pessoa consulta fica guardado no aparelho e reaparece sem internet, com a hora da cópia em "copia". Só vale para o mesmo acesso e some ao sair.
+const CONV_COPIA = ["pops_minhas_regras", "leitura_situacao", "leitura_guardar", "prova_ranking", "prof_listar"];
 async function convRpc(fn, args, sair, chave){
+  if (!CONV_COPIA.includes(fn) || !args.p_token) return convPedir(fn, args, sair, chave);
+  let t;
+  try {
+    if (navigator.onLine === false) throw new TypeError("sem rede");
+    const r = await Promise.race([convPedir(fn, args), new Promise((_, falha) => { t = setTimeout(() => falha(new TypeError("demorou")), 10000); })]);
+    if (r && r.ok && args.p_token === convToken()) filaMetaGuardar("copia:" + fn, { token: args.p_token, em: Date.now(), r }).catch(() => {});
+    return r;
+  } catch (e) {
+    if (!(e instanceof TypeError) && !(e.status >= 500)) throw e;
+    const c = await filaMeta("copia:" + fn).catch(() => null);
+    if (c && c.token === args.p_token) return { ...c.r, copia: c.em };
+    throw e;
+  } finally { clearTimeout(t); }
+}
+const convCopiaTxt = r => r && r.copia ? `<div class="alert amber" style="margin:0 0 12px"><b>Sem internet</b>Esta é a cópia de ${pontoDia(r.copia)}, às ${pontoHora(r.copia)}.</div>` : "";
+const convApagarCopias = () => filaOp("meta", "readwrite", l => l.delete(COPIAS())).catch(() => {});
+// Com internet, busca por trás o que falta ou está velho, para as telas abrirem sem conexão.
+async function convPreparar(){
+  const token = convToken(); if (!token || navigator.onLine === false) return;
+  for (const fn of CONV_COPIA) {
+    const c = await filaMeta("copia:" + fn).catch(() => null), h = { pops_minhas_regras: 12, prof_listar: 12, prova_ranking: 3 }[fn] || 0;
+    if (!c || c.token !== token || Date.now() - c.em > h * 36e5) try { await convRpc(fn, { p_token: token }); } catch (e) {}
+  }
+}
+
+// "sair": o pedido termina mesmo se a tela fechar no meio. "chave": acesso da diretoria.
+async function convPedir(fn, args, sair, chave){
   const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json", ...(chave ? { Authorization: "Bearer " + chave } : {}) }, body: JSON.stringify(args), keepalive: !!sair });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; e.status = r.status; throw e; }
@@ -41,7 +69,7 @@ function convGps(){
 }
 
 function convToken(){ return (typeof PONTO !== "undefined" && PONTO.token) || localStorage.getItem("ara_ponto") || ""; }
-function convLimparLogin(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); }
+function convLimparLogin(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); convApagarCopias(); }
 
 async function convIniciar(){
   CONV.erro = ""; CONV.carregando = true; convPintar();

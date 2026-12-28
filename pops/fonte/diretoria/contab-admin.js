@@ -3,6 +3,8 @@
 // Cada tela tem endereço (#diretoria-contabilidade/lancamentos), para o botão de voltar do celular funcionar.
 import { NAT, reais, cent, lerValor, noCaixa, marcarReservas, resumo, porMes, porCategoria, porCondominio, porSocio, porDia, porOrigem, porProjeto, escala } from './contab-lib.js';
 import { cel } from './ponto-admin.js';
+import { avisoRede } from './alteracoes.js';
+import { semInternet } from './rede.js';
 import { conferir } from './comprovante-lib.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dataBR = (d) => d.split('-').reverse().join('/');
@@ -44,10 +46,14 @@ async function registrar() {
   const { data } = await x.sb.rpc('fin_entrar', { p_aparelho: ap }); if (data) x.padrao = data.senha_padrao;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && X?.leitor && X.el.isConnected && X.el.querySelector('.ct') && location.hash.startsWith(BASE)) registrar(); });
+// Tudo o que a contabilidade mostra. O painel também chama isto por trás, para deixar uma cópia no aparelho.
+export function pedirContas(sb, leitor) {
+  const todos = async () => { const r = []; for (;;) { const { data, error } = await sb.from('fin_lancamentos').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).order('id').range(r.length, r.length + 999); if (error) return { error }; r.push(...data); if (data.length < 1000) return { data: r }; } };
+  return Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id'), sb.from('fin_recorrentes').select('*').order('criado_em'), sb.from('fin_comprovantes').select('*').order('enviado_em', { ascending: false }).limit(500), leitor ? {} : sb.rpc('fin_drive_estado')]);
+}
 async function ler() {
   const { el, sb, leitor } = X, x = X;
-  const todos = async () => { const r = []; for (;;) { const { data, error } = await sb.from('fin_lancamentos').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).order('id').range(r.length, r.length + 999); if (error) return { error }; r.push(...data); if (data.length < 1000) return { data: r }; } };
-  const [l, s, c, a, rec, comp, drive] = await Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id'), sb.from('fin_recorrentes').select('*').order('criado_em'), sb.from('fin_comprovantes').select('*').order('enviado_em', { ascending: false }).limit(500), leitor ? {} : sb.rpc('fin_drive_estado')]);
+  const [l, s, c, a, rec, comp, drive] = await pedirContas(sb, leitor);
   if (x !== X || !el.isConnected) return false;
   const erro = l.error || s.error || c.error || a.error;
   if (erro) {
@@ -66,7 +72,8 @@ function moldura() {
   const nome = D.eu ? `Olá, ${esc(D.eu.nome.split(' ')[0])}` : 'Acesso Sócio Investidor';
   X.el.innerHTML = `<div class="ct"><nav class="ctNav" aria-label="Contabilidade">${MENU.filter(([k]) => k !== 'novo' || !X.leitor).map(([k, i, t]) => `<a href="${url(k)}" data-sub="${k || 'resumo'}">${ic(i)}<span>${t}</span></a>`).join('')}</nav>
     <div class="ctMain"><div class="ctCab"><div><small>${X.leitor ? 'Acesso Sócio Investidor' : 'Gerência e Supervisão'}</small><h1>${nome}</h1></div><a class="ctAv" href="${url('conta')}" aria-label="Minha conta">${esc(iniciais(D.eu?.nome || X.email))}</a></div>
-    <div class="ctAviso" role="status"></div><div class="ctC"></div></div></div>`;
+    <div class="ctRede" role="status"></div><div class="ctAviso" role="status"></div><div class="ctC"></div></div></div>`;
+  avisoRede(X.el.querySelector('.ctRede'), X.leitor ? 'Você pode consultar e mandar comprovante normalmente.' : 'Você pode consultar e lançar normalmente.', async () => { await ler(); contabRota(); });
   contabRota();
 }
 const TELAS = { resumo: telaGeral, lancamentos: telaLista, item: telaItem, novo: telaNovo, corrigir: telaCorrigir, socios: telaSocios, entenda: telaEntenda, conta: telaConta, mensais: telaMensais };
@@ -376,7 +383,7 @@ function ligarEnvio(c) {
       if (up.error) return erro('Não consegui enviar. Verifique a internet e tente de novo.');
       const { error } = await X.sb.rpc('fin_enviar_comprovante', { p_lancamento: l.id, p_caminho: caminho, p_valor_lido: lido });
       if (error) return erro(error.code === 'P0001' ? error.message : 'Não consegui registrar. Verifique a internet e tente de novo.');
-      pronto(aviso('Comprovante recebido', `${esc(l.descricao)}, ${reais(cent(l.valor))}: agora está como "Pago". A diretoria foi avisada.`), 'resumo');
+      pronto(aviso('Comprovante recebido', `${esc(l.descricao)}, ${reais(cent(l.valor))}: ${semInternet() ? 'ficou guardado neste aparelho. Quando a internet voltar, ele é enviado e a diretoria é avisada.' : 'agora está como "Pago". A diretoria foi avisada.'}`), 'resumo');
     };
     b.onclick = () => inp.click();
     inp.onchange = async () => {

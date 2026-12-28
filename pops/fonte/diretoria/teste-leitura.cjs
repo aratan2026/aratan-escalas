@@ -52,8 +52,10 @@ let ok = 0, falhas = 0, offline = false; const chk = (n, c) => { console.log((c 
   await pg.waitForSelector('#lErro'); chk('adiantar o relógio do celular não engana o servidor', /com calma/.test(await txt('#lErro')) && sql('select count(*) from leitura_cientes') === '0');
   sql("update leitura_pendentes set aberto_em = now() - interval '4 minutes'"); await pg.evaluate(() => { const d = Date.now; Date.now = () => d() + 200000; }); await pg.waitForTimeout(700);
   if (!(await pg.isChecked('#lLi'))) await pg.check('#lLi');
-  offline = true; await pg.click('#lOk'); await pg.waitForSelector('text=Sem internet'); offline = false; chk('sem internet avisa e mantém o texto', await pg.locator('#lOk').isVisible());
-  await pg.waitForTimeout(700); await pg.click('#lOk'); await pg.waitForSelector('text=Leitura de hoje concluída'); chk('grava o ciente', sql('select code, ciclo, nome from leitura_cientes') === 'POP-ARA-006|1|Roberto Silva'); await foto('l6-feito');
+  offline = true; await pg.click('#lOk'); await pg.waitForTimeout(900); chk('sem internet: adiantar o relógio também não libera', /com calma/.test(await txt('#lErro')));
+  await pg.evaluate(() => { const p = performance.now.bind(performance), d = Date.now; performance.now = () => p() + 4e5; Date.now = () => d() + 2e5; }); await pg.waitForTimeout(700); if (!(await pg.isChecked('#lLi'))) await pg.check('#lLi'); await pg.click('#lOk');
+  await pg.waitForSelector('text=Guardado neste celular'); chk('sem internet guarda o ciente no celular', sql('select count(*) from leitura_cientes') === '0'); await foto('l6-guardado');
+  offline = false; await pg.evaluate(() => window.dispatchEvent(new Event('online'))); await pg.waitForTimeout(1500); chk('internet voltou: grava o ciente sozinho', sql("select code, ciclo, nome, declaracao like '%sem internet%' from leitura_cientes") === 'POP-ARA-006|1|Roberto Silva|t'); await foto('l6-feito');
   await pg.click('#btnDir'); await pg.waitForTimeout(400); chk('início sem pendência', (await pg.locator('#opLeitura.l-pend').count()) === 0);
   // Diretoria consulta
   await pg.goto(U + '#diretoria-operacional'); await pg.reload(); await pg.fill('#tSenha', 'x'); await pg.click('#tEntrar'); await pg.click('[data-aba=leitura]'); await pg.waitForSelector('text=1 de 2 leram'); chk('nome com HTML é escapado', /Ana <b>/.test(await txt('.lHoje'))); await foto('l7-diretoria');

@@ -37,12 +37,14 @@ const aberto = (x) => x.urgente || x.seg;
 // Visita feita antes de existir o texto do risco: usa o da lista.
 const completar = (v, ps) => ({ ...v, respostas: v.respostas.map((x) => { const p = x.titulo === undefined && ps.find((y) => y.id === x.id); return p ? { ...x, ...daLista(p) } : x; }) });
 
+export const pedirVisitas = (sb) => Promise.all([
+  sb.from('sol_visitas').select('*').order('data_visita', { ascending: false }).order('criado_em', { ascending: false }),
+  sb.from('sol_perguntas').select('*').order('ordem').order('criado_em'),
+  sb.from('condominios').select('nome, endereco').eq('ativo', true).order('nome'),
+  sb.from('sol_responsaveis').select('nome, imagem, letra').order('id')]);
+
 export async function abaSolutions(el, sb, aviso = '') {
-  const [v, p, c, a] = await Promise.all([
-    sb.from('sol_visitas').select('*').order('data_visita', { ascending: false }).order('criado_em', { ascending: false }),
-    sb.from('sol_perguntas').select('*').order('ordem').order('criado_em'),
-    sb.from('condominios').select('nome, endereco').eq('ativo', true).order('nome'),
-    sb.from('sol_responsaveis').select('nome, imagem, letra').order('id')]);
+  const [v, p, c, a] = await pedirVisitas(sb);
   const er = v.error || p.error || a.error;
   if (er) { const falta = /PGRST205|42P01/.test(er.code); el.innerHTML = `<div class="alert red"><b>${falta ? 'Falta ativar o Aratan Solutions no banco' : 'Erro ao carregar'}</b>${falta ? 'Rode o arquivo supabase-solutions.sql no Supabase (SQL Editor) uma vez e recarregue esta página.' : esc(er.message)}</div>`; return; }
   visitaAberta(null); navigator.storage?.persist?.().catch(() => {}); sincronizar(sb);

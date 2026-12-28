@@ -984,6 +984,7 @@ function acessoPintar(){
     if (dentro) { a.setAttribute("href", a.dataset.para); a.removeAttribute("aria-disabled"); }
     else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); }   // link sem endereço: não recebe toque nem teclado
   });
+  if (!PONTO.token) convApagarCopias();
   if (!dentro) {
     localStorage.removeItem(POPS_CACHE); popsUsar(null, "");
     $("#out").innerHTML = ""; $("#relato").value = ""; window.__ultimoResultado = null;
@@ -1050,8 +1051,36 @@ const SB_KEY = "sb_publishable_LRITD9Dmv2Uh8mAWPxtNcQ_dlPdnhJI";
 const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimento interno do condomínio", regulamento: "Regulamento Interno da ARATAN" };
 const CONV = { modo: "", login: null, codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
 
-// "sair": o pedido termina mesmo se a tela fechar no meio. "chave": acesso da diretoria.
+// O que a pessoa consulta fica guardado no aparelho e reaparece sem internet, com a hora da cópia em "copia". Só vale para o mesmo acesso e some ao sair.
+const CONV_COPIA = ["pops_minhas_regras", "leitura_situacao", "leitura_guardar", "prova_ranking", "prof_listar"];
 async function convRpc(fn, args, sair, chave){
+  if (!CONV_COPIA.includes(fn) || !args.p_token) return convPedir(fn, args, sair, chave);
+  let t;
+  try {
+    if (navigator.onLine === false) throw new TypeError("sem rede");
+    const r = await Promise.race([convPedir(fn, args), new Promise((_, falha) => { t = setTimeout(() => falha(new TypeError("demorou")), 10000); })]);
+    if (r && r.ok && args.p_token === convToken()) filaMetaGuardar("copia:" + fn, { token: args.p_token, em: Date.now(), r }).catch(() => {});
+    return r;
+  } catch (e) {
+    if (!(e instanceof TypeError) && !(e.status >= 500)) throw e;
+    const c = await filaMeta("copia:" + fn).catch(() => null);
+    if (c && c.token === args.p_token) return { ...c.r, copia: c.em };
+    throw e;
+  } finally { clearTimeout(t); }
+}
+const convCopiaTxt = r => r && r.copia ? `<div class="alert amber" style="margin:0 0 12px"><b>Sem internet</b>Esta é a cópia de ${pontoDia(r.copia)}, às ${pontoHora(r.copia)}.</div>` : "";
+const convApagarCopias = () => filaOp("meta", "readwrite", l => l.delete(COPIAS())).catch(() => {});
+// Com internet, busca por trás o que falta ou está velho, para as telas abrirem sem conexão.
+async function convPreparar(){
+  const token = convToken(); if (!token || navigator.onLine === false) return;
+  for (const fn of CONV_COPIA) {
+    const c = await filaMeta("copia:" + fn).catch(() => null), h = { pops_minhas_regras: 12, prof_listar: 12, prova_ranking: 3 }[fn] || 0;
+    if (!c || c.token !== token || Date.now() - c.em > h * 36e5) try { await convRpc(fn, { p_token: token }); } catch (e) {}
+  }
+}
+
+// "sair": o pedido termina mesmo se a tela fechar no meio. "chave": acesso da diretoria.
+async function convPedir(fn, args, sair, chave){
   const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json", ...(chave ? { Authorization: "Bearer " + chave } : {}) }, body: JSON.stringify(args), keepalive: !!sair });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; e.status = r.status; throw e; }
@@ -1082,7 +1111,7 @@ function convGps(){
 }
 
 function convToken(){ return (typeof PONTO !== "undefined" && PONTO.token) || localStorage.getItem("ara_ponto") || ""; }
-function convLimparLogin(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); }
+function convLimparLogin(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); convApagarCopias(); }
 
 async function convIniciar(){
   CONV.erro = ""; CONV.carregando = true; convPintar();
@@ -1431,6 +1460,11 @@ const filaGuardar = item => filaOp("fila", "readwrite", l => l.put(item));
 const filaApagar = n => filaOp("fila", "readwrite", l => l.delete(n));
 const filaMeta = k => filaOp("meta", "readonly", l => l.get(k));
 const filaMetaGuardar = (k, v) => filaOp("meta", "readwrite", l => l.put(v, k));
+// POP lido sem internet: cada ciente espera com a sua própria chave em "meta" ("ciente:..."), separado dos pontos.
+const CIENTES = () => IDBKeyRange.bound("ciente:", "ciente:\uffff"), COPIAS = () => IDBKeyRange.bound("copia:", "copia:\uffff");
+const cientesLer = () => filaOp("meta", "readonly", l => l.getAll(CIENTES()));
+const cienteGuardar = c => filaMetaGuardar("ciente:" + c.chave, c);
+const cienteApagar = c => filaOp("meta", "readwrite", l => l.delete("ciente:" + c.chave));
 const filaFalta = i => !i.enviado && !i.invalido;
 
 async function filaChamar(srv, fn, args){
@@ -1457,10 +1491,17 @@ async function filaEnviarAgora(){
         if (r.erro === "dados") { await filaGuardar({ ...i, invalido: true }); break; }
       }
     }
+    for (const c of await cientesLer()) {
+      const tokens = [...new Set([acesso && c.numero && acesso.numero === c.numero ? acesso.token : c.token, c.token])];
+      for (const token of tokens) {
+        const r = await filaChamar(srv, "leitura_ciente_offline", { p_token: token, p_dados: c.dados, p_agora: new Date().toISOString() });
+        if (r.ok || r.erro === "dados") { await cienteApagar(c); break; }
+      }
+    }
     // Quem tocou em Sair com ponto guardado só tem o acesso encerrado depois do envio.
     const sair = (await filaMeta("sair")) || [];
     if (sair.length) {
-      const usados = (await filaLer()).filter(filaFalta).map(i => i.token);
+      const usados = [...(await filaLer()).filter(filaFalta), ...await cientesLer()].map(i => i.token);
       for (const t of sair.filter(t => !usados.includes(t))) await filaChamar(srv, "ponto_sair", { p_token: t });
       await filaMetaGuardar("sair", sair.filter(t => usados.includes(t)));
     }
@@ -1741,7 +1782,7 @@ async function pontoSincronizar(){
     if (navigator.onLine !== false) await filaEnviar();
   } catch (e) {}
 }
-async function pontoVerFila(){ try { if ((await filaLer()).some(filaFalta) || ((await filaMeta("sair")) || []).length) pontoSincronizar(); } catch (e) {} }
+async function pontoVerFila(){ try { if ((await filaLer()).some(filaFalta) || ((await filaMeta("sair")) || []).length || (await cientesLer()).length) pontoSincronizar(); } catch (e) {} }
 window.addEventListener("online", pontoVerFila);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) pontoVerFila(); });
 setInterval(pontoVerFila, 60000);
@@ -1758,7 +1799,7 @@ function pontoLogin(msg){
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
       <button class="${bioLocal("ponto") ? "ghost" : "primary"}" id="pEntrar" type="submit">Entrar</button></form>
     <p class="muted">${ler ? "É o mesmo usuário e senha do ponto. " : ""}O usuário e a senha são criados pela diretoria. Depois de entrar no ponto, você pode trocar a senha. Esqueceu? Peça uma nova à Gerência.</p>${geral || pop ? `<div class="row"><a class="ghost btnlink" href="#diretoria">${ic("cadeado")}Sou da diretoria</a></div>` : ""}</section>`;
-  const entrou = token => { PONTO.token = token; localStorage.setItem("ara_ponto", token); acessoMudou(); };
+  const entrou = token => { PONTO.token = token; localStorage.setItem("ara_ponto", token); acessoMudou(); setTimeout(() => convPreparar().catch(() => {}), 4000); };
   bioLigarBotao(pontoEl(), "ponto", r => { localStorage.setItem("ara_ponto_usu", bioLocal("ponto").usuario); entrou(r.token); pontoAbrir(); });
   document.getElementById("pLogin").onsubmit = async ev => {
     ev.preventDefault();
@@ -1994,12 +2035,50 @@ function popCompleto(p){
 }
 
 async function leituraRpc(fn, args){
-  try { return await convRpc(fn, Object.assign({ p_token: PONTO.token }, args)); }
+  let t;
+  try {
+    if (navigator.onLine === false && !CONV_COPIA.includes(fn)) throw new TypeError("sem rede");
+    return await Promise.race([convRpc(fn, Object.assign({ p_token: PONTO.token }, args)), new Promise((_, falha) => { t = setTimeout(() => falha(new TypeError("demorou")), 12000); })]);
+  }
   catch (e) {
     if (e.codigo === "PGRST202") throw Object.assign(new Error("A leitura diária ainda está sendo ativada pela diretoria. Tente mais tarde."), { inativo: true });
-    if (e instanceof TypeError) throw new Error("Sem internet. O ciente só é registrado com internet: verifique a conexão e tente de novo.");
+    if (e instanceof TypeError) throw Object.assign(new Error("Sem internet, e os POPs ainda não ficaram guardados neste celular. Abra esta tela uma vez com internet."), { semRede: true });
     throw e;
+  } finally { clearTimeout(t); }
+}
+// ---------- Sem internet ----------
+// Os próximos POPs ficam guardados no celular (leitura_guardar). O ciente dado sem conexão espera na fila do ponto e sobe sozinho.
+const leituraDia = iso => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+async function leituraCientes(){
+  const c = pontoCache(), n = c && c.sit.numero;
+  try { return (await cientesLer()).filter(x => x.token === PONTO.token || (n && x.numero === n)); } catch (e) { return []; }
+}
+// Situação do servidor, ou a última cópia acertada para hoje, somada aos cientes que ainda não subiram.
+async function leituraSituacao(){
+  if (navigator.onLine !== false && (await leituraCientes()).length) await filaEnviar().catch(() => {});
+  let s = await leituraRpc("leitura_situacao"); if (!s.ok) return s;
+  const hoje = leituraDia(Date.now());
+  if (s.copia && s.hoje && leituraDia(s.hoje.ciente_em) !== hoje) s = { ...s, hoje: null, pendente: s.total > 0 };
+  for (const c of await leituraCientes()) {
+    if (s.historico.some(h => h.code === c.code && h.ciclo === c.ciclo)) continue;
+    const h = { code: c.code, titulo: c.titulo, ciente_em: c.dados.ciente, ciclo: c.ciclo, local: true };
+    s = { ...s, lidos: Math.min(s.total, s.lidos + 1), historico: [h, ...s.historico] };
+    if (leituraDia(h.ciente_em) === hoje) s = { ...s, hoje: h, pendente: false };
   }
+  return s;
+}
+async function leituraLocal(){
+  const g = await leituraRpc("leitura_guardar"), feitos = (await leituraCientes()).map(c => c.dados.versao);
+  const r = g.ok && g.itens.find(i => !feitos.includes(i.versao_id));
+  return r ? { ...r, local: true } : null;
+}
+// Só se guarda o ciente quando o banco já sabe recebê-lo depois (a cópia de leitura_guardar é a prova disso).
+async function leituraGuardarCiente(r, aberto){
+  const c = pontoCache();
+  await cienteGuardar({ chave: crypto.randomUUID(), token: PONTO.token, numero: c && c.sit.numero, code: r.conteudo.code, titulo: r.conteudo.title, ciclo: r.ciclo,
+    dados: { versao: r.versao_id, aberto: new Date(Math.min(aberto, Date.now())).toISOString(), ciente: new Date().toISOString(), aparelho: pontoAparelho() } });
+  try { await filaMetaGuardar("servidor", { url: SB_URL, chave: SB_KEY }); } catch (e) {}
+  await pontoSincronizar();
 }
 function leituraParar(){ clearInterval(leituraTimer); }
 function leituraErro(msg, denovo){
@@ -2013,17 +2092,17 @@ async function leituraAbrir(){
   if (!PONTO.token) return pontoLogin();
   pontoEl().innerHTML = `<section class="hero">Carregando o POP do dia…</section>`;
   try {
-    const s = await leituraRpc("leitura_situacao"); if (vez !== PONTO.vez) return;
+    const s = await leituraSituacao(); if (vez !== PONTO.vez) return;
     if (!s.ok) return pontoSessaoCaiu();
     if (!s.ativo) return leituraErro("A diretoria ainda não liberou os POPs para leitura.", leituraAbrir);
     const pv = await provaSituacao(); if (vez !== PONTO.vez) return;
     if (!s.pendente) return leituraFeita(s, pv);
     if (pv && pv.pendente && !PONTO.pulou) return provaConvite(pv.pendente);
-    const r = await leituraRpc("leitura_abrir"); if (vez !== PONTO.vez) return;
+    const r = await leituraRpc("leitura_abrir").catch(async e => { const l = e.semRede && await leituraLocal().catch(() => null); if (l) return l; throw e; }); if (vez !== PONTO.vez) return;
     if (r.erro === "sessao") return pontoSessaoCaiu();
     if (!r.ok) return leituraErro(r.mensagem, leituraAbrir);
     if (r.feito) return leituraAbrir();
-    leituraTela(r, s);
+    leituraTela(r, s); if (!r.local) leituraRpc("leitura_guardar").catch(() => {});
   } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, leituraAbrir); }
 }
 
@@ -2034,7 +2113,7 @@ const leituraBarra = (n, t) => `<div class="l-barra" role="img" aria-label="${n}
 function leituraTela(r, s, troca){
   const p = r.conteudo, rotulo = troca ? "Dar ciente e ir para a provinha" : "Dar ciente";
   pontoEl().innerHTML = `<section class="hero">${troca ? `<div class="kicker">POP novo para a provinha</div><div class="alert amber" role="alert"><b>Você saiu da provinha de novo</b>Por isso o POP foi trocado. Leia este até o fim, dê o ciente e faça a provinha nova.</div>` : `<div class="kicker">POP do dia · ${r.posicao} de ${r.total}${r.ciclo > 1 ? ` · ciclo ${r.ciclo}` : ""}</div>${leituraBarra(r.posicao - 1, r.total)}
-      <p class="lead">${esc(s.nome.split(" ")[0])}, leia até o fim e dê o ciente. A leitura é obrigatória, um POP por dia.</p>`}
+      ${r.local ? `<div class="alert info" style="margin:0 0 12px"><b>Sem internet</b>Pode ler e dar o ciente normalmente. Ele fica guardado neste celular e é enviado sozinho quando a internet voltar.</div>` : ""}<p class="lead">${esc(s.nome.split(" ")[0])}, leia até o fim e dê o ciente. A leitura é obrigatória, um POP por dia.</p>`}
       <div class="code">${esc(p.code)}</div><h1>${esc(p.title)}</h1><div class="rule"></div><p class="muted">Versão ${r.versao}, liberada pela diretoria em ${leituraData(r.liberado_em)}.</p>
       ${popCompleto(p)}<div id="lFim"></div></section>
     <section class="card l-ciente"><label class="l-check"><input type="checkbox" id="lLi" disabled> <span>Li o ${esc(p.code)} até o fim, fui orientado sobre este procedimento e sei que devo segui-lo.</span></label>
@@ -2042,7 +2121,7 @@ function leituraTela(r, s, troca){
       <p class="muted">Ficam registrados seu nome, o texto lido, a data, a hora e o celular usado, para a ARATAN comprovar a orientação. Não entendeu alguma parte? Fale com a Gerência e Supervisão antes de dar o ciente.</p></section>${troca ? "" : leituraHist(s)}`;
   window.scrollTo(0, 0);
   const li = document.getElementById("lLi"), ok = document.getElementById("lOk"), msg = document.getElementById("lMsg"), fimEl = document.getElementById("lFim");
-  let ate = Date.now() + r.minimo * 1000, chegou = false;
+  const aberto = Date.now(), cron = performance.now(); let ate = aberto + r.minimo * 1000, chegou = false;
   const pinta = () => {
     const falta = Math.ceil((ate - Date.now()) / 1000);
     if (!chegou && fimEl.getBoundingClientRect().top < innerHeight) chegou = true;
@@ -2055,7 +2134,12 @@ function leituraTela(r, s, troca){
     leituraParar(); const vez = PONTO.vez; ok.disabled = li.disabled = true; ok.textContent = "Registrando…";
     const volta = t => { ok.textContent = rotulo; leituraTimer = setInterval(pinta, 500); pinta(); msg.textContent = ""; let e = document.getElementById("lErro"); if (!e) { e = document.createElement("div"); e.id = "lErro"; e.className = "conv-erro"; e.setAttribute("role", "alert"); msg.after(e); } e.textContent = t; };
     try {
-      const c = await (troca ? troca() : leituraRpc("leitura_ciente", { p_versao: r.versao_id, p_aparelho: pontoAparelho() })); if (vez !== PONTO.vez) return;
+      // Sem o servidor para conferir, o tempo de leitura vale pelo cronômetro, que não muda com o relógio do celular.
+      const local = async () => {
+        const lido = performance.now() - cron, faltam = Math.ceil(r.minimo - lido / 1000); if (faltam > 0) return { erro: "cedo", faltam, mensagem: "Leia o POP com calma até o fim antes de dar o ciente." };
+        await leituraGuardarCiente(r, Math.min(aberto, new Date().getTime() - r.minimo * 1000)); return { ok: true };
+      };
+      const c = await (troca ? troca() : r.local ? local() : leituraRpc("leitura_ciente", { p_versao: r.versao_id, p_aparelho: pontoAparelho() }).catch(async e => { if (e.semRede && await filaMeta("copia:leitura_guardar").catch(() => null)) return local(); throw e.semRede ? new Error("Sem internet. O texto continua aqui: verifique a conexão e tente de novo.") : e; })); if (vez !== PONTO.vez) return;
       if (c.erro === "sessao") return pontoSessaoCaiu();
       if (c.erro === "cedo") { ate = Date.now() + c.faltam * 1000; return volta(c.mensagem); }
       if (!c.ok) return leituraErro(c.mensagem, leituraAbrir);
@@ -2067,7 +2151,7 @@ function leituraTela(r, s, troca){
 function leituraFeita(s, pv){
   const h = s.hoje, fim = s.lidos >= s.total;
   pontoEl().innerHTML = `<section class="hero" role="status">${pontoFeito}<h1 style="text-align:center">Leitura de hoje concluída</h1>
-      <p class="lead" style="text-align:center"><b>${esc(h.code)}</b> · ${esc(h.titulo)}<br>Ciente em ${leituraData(h.ciente_em)} às <b>${pontoHora(h.ciente_em)}</b><br><span class="muted">Comprovante nº ${h.id} · ${esc(h.codigo.slice(0, 12))}</span></p>
+      <p class="lead" style="text-align:center"><b>${esc(h.code)}</b> · ${esc(h.titulo)}<br>Ciente em ${leituraData(h.ciente_em)} às <b>${pontoHora(h.ciente_em)}</b><br><span class="muted">${h.local ? "Guardado neste celular. Ele é enviado sozinho quando a internet voltar, e aí a provinha é liberada." : `Comprovante nº ${h.id} · ${esc(h.codigo.slice(0, 12))}`}</span></p>
       ${provaCartao(pv)}${leituraBarra(s.lidos, s.total)}<p class="muted" style="text-align:center">${fim ? `Você leu todos os ${s.total} POPs. O próximo dia começa um novo ciclo.` : `${s.lidos} de ${s.total} POPs lidos neste ciclo. Amanhã tem outro.`}</p>
       <div class="row"><a class="ghost btnlink" href="#ponto">${ic("relogio")}Ir para o ponto</a><a class="ghost btnlink" href="#pops">${ic("pops")}Consultar os POPs</a><a class="ghost btnlink" href="#ranking">${ic("trofeu")}Ver o ranking</a></div></section>${leituraHist(s)}`;
   const ir = document.getElementById("pvIr"); if (ir) ir.onclick = provaAbrir;
@@ -2075,7 +2159,7 @@ function leituraFeita(s, pv){
 }
 
 // Lembrete na tela inicial e no ponto. Nunca impede de bater o ponto nem de consultar um POP numa ocorrência.
-async function leituraPendente(){ if (!PONTO.token) return false; try { const s = await leituraRpc("leitura_situacao"); return s.ok && s.pendente; } catch (e) { return false; } }
+async function leituraPendente(){ if (!PONTO.token) return false; try { const s = await leituraSituacao(); return s.ok && s.pendente; } catch (e) { return false; } }
 async function leituraInicio(){
   const el = document.getElementById("opLeitura"); el.classList.remove("l-pend");
   const t = el.querySelector("small"); t.textContent = "Leitura obrigatória: um procedimento por dia, com o seu ciente.";
@@ -2096,7 +2180,7 @@ async function provaRpc(fn, args){
   try { return await convRpc(fn, Object.assign({ p_token: PONTO.token }, args)); }
   catch (e) {
     if (e.codigo === "PGRST202") throw new Error("Esta parte ainda está sendo ativada pela diretoria. Tente mais tarde.");
-    if (e instanceof TypeError) throw new Error("Sem internet. Verifique a conexão e tente de novo.");
+    if (e instanceof TypeError) throw new Error(/^prova_(ranking|situacao)|^prof_/.test(fn) ? "Sem internet, e esta tela ainda não ficou guardada neste celular. Abra uma vez com internet." : "Sem internet. A provinha precisa de conexão, porque as perguntas e a correção vêm do servidor. Tente de novo quando a internet voltar.");
     throw e;
   }
 }
@@ -2244,7 +2328,7 @@ function rankingTela(r, modo){
   const l = todos[modo], eu = l.find(x => x.eu), fez = eu && eu.provas > 0, nome = todos.geral.find(x => x.eu).nome.split(" ")[0];
   pontoEl().innerHTML = `<section class="topo" style="margin-bottom:16px"><div class="kicker" style="color:rgba(255,255,255,.8);font-weight:400;padding-top:8px">${RK_TITULO[modo]}</div><h1>${fez ? `${esc(nome)}, você está em ${eu.geral}º` : modo === "hoje" ? "Faça a provinha de hoje para entrar" : "Faça uma provinha para entrar"}</h1>
       <dl class="pv-meus"><div><dt>Seus pontos</dt><dd>${fez ? eu.pontos : 0}</dd></div><div><dt>Seu lugar</dt><dd>${fez ? eu.geral + "º" : "–"}</dd></div><div><dt>Provinhas</dt><dd>${fez ? eu.provas : 0}</dd></div></dl></section>
-    <section class="card">${r.rankings ? `<div class="rk-abas">${Object.keys(RK_ABAS).map(k => `<button type="button" data-rk="${k}" aria-pressed="${k === modo}">${RK_ABAS[k]}</button>`).join("")}</div>` : ""}<p class="muted">Todos os condomínios. ${RK_QUANDO[modo]}.</p>
+    ${convCopiaTxt(r)}<section class="card">${r.rankings ? `<div class="rk-abas">${Object.keys(RK_ABAS).map(k => `<button type="button" data-rk="${k}" aria-pressed="${k === modo}">${RK_ABAS[k]}</button>`).join("")}</div>` : ""}<p class="muted">Todos os condomínios. ${RK_QUANDO[modo]}.</p>
       ${l.length ? `<ol class="rk">${l.map(x => `<li class="${x.eu ? "eu" : ""}${x.provas && x.geral <= 3 ? ` p${x.geral}` : ""}"><i>${x.geral}</i><span><b>${esc(x.nome)}${x.eu ? " (você)" : ""}</b><small>${esc(x.condominio)} · ${x.provas ? `${x.provas} ${x.provas === 1 ? "provinha" : "provinhas"}, ${x.aproveitamento}% de acerto` : "ainda sem provinha"}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join("")}</ol>` : `<p class="lead">Ninguém fez provinha neste período ainda. Que tal começar?</p>`}
       ${fez ? "" : `<div class="row"><a class="primary btnlink" href="#leitura">${ic("livro")}Ir para o POP do dia</a></div>`}</section>
     <section class="card"><details><summary>Como funciona a pontuação</summary><p class="muted">Depois de ler o POP do dia e dar o ciente, você responde 5 perguntas, uma por vez, sem limite de tempo. Quem sai no meio recebe outras perguntas e, na segunda vez, outro POP para ler. Cada acerto vale 10 pontos, até 50 por dia. Os mesmos pontos contam nos quatro rankings: hoje, semana, mês e geral. O geral soma tudo, sem zerar. Se houver empate, fica na frente quem tem a maior porcentagem de acerto.</p></details></section>`;
@@ -2356,12 +2440,12 @@ function profLigar(el, lista){
   }; });
 }
 
-// Devolve {ok, lista} ou {ok:false, erro: "login" | "sessao" | "cargo"}. Guarda só na memória, enquanto o app está aberto.
+// Devolve {ok, lista} ou {ok:false, erro: "login" | "sessao" | "cargo"}. A lista fica guardada no aparelho para consulta sem internet e some ao sair.
 async function profCarregar(){
   const token = convToken(); if (!token) return { ok: false, erro: "login" };
-  if (PROF.lista && PROF.token === token && Date.now() - PROF.em < 6e5) return { ok: true, lista: PROF.lista };
+  if (PROF.lista && PROF.token === token && Date.now() - PROF.em < 6e5) return { ok: true, lista: PROF.lista, copia: PROF.copia };
   const r = await provaRpc("prof_listar", { p_token: token });
-  if (r.ok) Object.assign(PROF, { lista: r.lista, token, em: Date.now() });
+  if (r.ok) Object.assign(PROF, { lista: r.lista, token, copia: r.copia, em: r.copia ? 0 : Date.now() });
   return r;
 }
 
@@ -2395,7 +2479,7 @@ async function profAbrir(){
     const r = await profCarregar(); if (vez !== PONTO.vez) return;
     if (r.erro === "cargo") { pontoEl().innerHTML = `<section class="hero"><h1>Lista da Gerência e Supervisão</h1><p class="lead">Os contatos dos profissionais ficam com o supervisor e o gerente do condomínio. Se precisar de um serviço, fale com eles.</p><div class="row"><a class="primary btnlink" href="#">Voltar ao início</a></div></section>`; return; }
     if (!r.ok) return pontoSessaoCaiu();
-    profTela(pontoEl(), r.lista);
+    profTela(pontoEl(), r.lista); if (r.copia) pontoEl().querySelector(".topo").insertAdjacentHTML("afterend", convCopiaTxt(r));
   } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, profAbrir); }
 }
 function profTela(el, lista){
@@ -2476,7 +2560,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=e402732eda");
+const dirModulo = () => import("./diretoria.js?v=492bec2ea3");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2511,12 +2595,14 @@ const dirModulo = () => import("./diretoria.js?v=e402732eda");
   // Diretoria: deixa o painel e as imagens do relatório no aparelho, para abrir sem internet, e envia o que ficou guardado de uma visita.
   const preparar = async () => {
     if (!acessoDiretoria() || navigator.onLine === false) return;
-    if (Object.keys(localStorage).some(k => k.startsWith("ara_sol"))) dirModulo().then(m => m.enviarPendentes({ url: SB_URL, key: SB_KEY })).catch(() => {});
+    if (Object.keys(localStorage).some(k => k.startsWith("ara_sol") || k === "ara_dir_fila")) dirModulo().then(m => m.enviarPendentes({ url: SB_URL, key: SB_KEY })).catch(() => {});
     if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
-    const js = "diretoria.js?v=e402732eda", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
+    const js = "diretoria.js?v=492bec2ea3", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
     for (const u of [js, "assinatura-alex-brush.woff2", "assinatura-sacramento.woff2", "../assets/logo-horizontal.png", "../site/assets/fachada.jpg", ...letras]) if (!await caches.match(u)) await fetch(u);
     for (const n of await caches.keys()) { const c = await caches.open(n); for (const r of await c.keys()) if (/\/diretoria\.js\?v=/.test(r.url) && !r.url.endsWith(js)) await c.delete(r); }
+    (await dirModulo()).precarregar({ url: SB_URL, key: SB_KEY, popCompleto }).catch(() => {});
   };
+  setTimeout(() => convPreparar().catch(() => {}), 4000); window.addEventListener("online", () => convPreparar().catch(() => {}));
   setTimeout(() => preparar().catch(() => {}), 1500); window.addEventListener("online", () => preparar().catch(() => {}));
   btn.onclick = () => { location.hash = atual === "inicio" ? "diretoria" : ""; if (atual !== "inicio" && !location.hash) rota(); };
   window.addEventListener("hashchange", rota); window.aratanRota = rota;
@@ -2526,7 +2612,7 @@ const dirModulo = () => import("./diretoria.js?v=e402732eda");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "eb38addfd57e", VERSAO_EM = "28/12/2026, 09:46";
+const VERSAO = "2cf8d24d63d2", VERSAO_EM = "28/12/2026, 10:18";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;

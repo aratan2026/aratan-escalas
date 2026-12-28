@@ -58,6 +58,7 @@ function acessoPintar(){
     if (dentro) { a.setAttribute("href", a.dataset.para); a.removeAttribute("aria-disabled"); }
     else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); }   // link sem endereço: não recebe toque nem teclado
   });
+  if (!PONTO.token) convApagarCopias();
   if (!dentro) {
     localStorage.removeItem(POPS_CACHE); popsUsar(null, "");
     $("#out").innerHTML = ""; $("#relato").value = ""; window.__ultimoResultado = null;
