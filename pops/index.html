@@ -342,7 +342,7 @@ summary:has(>.sCont){display:flex;align-items:center;gap:10px;min-height:44px}.s
 .rCapaT{padding:36px 32px 28px}#compr .rel .rCapa h1{color:#fff;font-size:clamp(40px,10vw,60px);line-height:1.05}#compr .rel .rCapa h2{color:var(--ou);font-size:26px;margin-top:14px;overflow-wrap:anywhere}.rCapaT p{color:var(--be);font-weight:700}
 .rCapa dl{margin-top:auto;padding:0 32px 34px;display:grid;grid-template-columns:1fr 1fr;gap:16px 24px}.rCapa dt{color:var(--ta);font-size:12px}.rCapa dd{font-weight:700;font-size:15px;overflow-wrap:anywhere}
 .rPag,.rSeg{padding:32px 26px 8px}.rel .rFrase{font-family:Gloock,Georgia,serif;font-weight:400;font-size:24px;line-height:1.3;color:var(--az);margin-bottom:14px}.rFrase b{font-weight:400;box-shadow:inset 0 -.38em 0 #E9DCC0}
-.rGraf{margin:22px 0}.rLeg{display:flex;flex-wrap:wrap;gap:4px 20px}.rLeg i{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px}.rLin{display:grid;grid-template-columns:minmax(110px,34%) 1fr;gap:14px;align-items:center;padding:5px 0;break-inside:avoid}.rLin span{font-weight:700;color:var(--az);font-size:13.5px;line-height:1.3}
+.rPerf{margin:18px 0 0}.sOp .sInf:has(:checked),.sTag.sInf{background:var(--navy)!important;border-color:var(--navy)!important;color:#fff!important}.rGraf{margin:22px 0}.rLeg{display:flex;flex-wrap:wrap;gap:4px 20px}.rLeg i{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px}.rLin{display:grid;grid-template-columns:minmax(110px,34%) 1fr;gap:14px;align-items:center;padding:5px 0;break-inside:avoid}.rLin span{font-weight:700;color:var(--az);font-size:13.5px;line-height:1.3}
 .rBar{display:flex;gap:2px;height:26px}.rBar i{font-style:normal;font-weight:700;font-size:13px;display:grid;place-items:center;min-width:22px}.rel .rOk{background:var(--be);color:var(--ca)}.rel .rPar{background:var(--ou);color:var(--az)}.rel .rNao{background:var(--az);color:#fff}
 .rIni{background:var(--be);padding:18px 22px;break-inside:avoid}.rIni ol{margin:0;padding-left:20px;font-weight:700;color:var(--az)}.rIni li{padding:3px 0}.rel .rNota{color:#6A655F;font-size:12px;margin-top:18px}
 .rPt{display:grid;grid-template-columns:52px 1fr;gap:4px;padding:18px 0;border-top:1px solid var(--ta);break-inside:avoid}.rPt.rUrgP{border-top:3px solid var(--az)}.rPt .rN{font:400 34px/1 Gloock,Georgia,serif;color:#A98543}#compr .rel .rPt h3{font-size:18px;line-height:1.3;margin-bottom:6px}.rel .rTags{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.rSt{font-weight:700;font-size:12px;padding:3px 10px}.rel .rUrg{background:#fff;color:var(--az);box-shadow:inset 0 0 0 2px var(--az)}.rArea{color:#6A655F;font-size:12.5px}
@@ -2471,7 +2471,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=ecb5a37b1e");
+const dirModulo = () => import("./diretoria.js?v=4ef72a6e49");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2511,7 +2511,7 @@ const dirModulo = () => import("./diretoria.js?v=ecb5a37b1e");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "c015ce076dba", VERSAO_EM = "27/12/2026, 23:55";
+const VERSAO = "1bb299ccd3a4", VERSAO_EM = "28/12/2026, 05:43";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;
