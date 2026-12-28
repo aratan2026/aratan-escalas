@@ -14,7 +14,14 @@ export function lerValor(t) {
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   return /^\d+(\.\d{1,2})?$/.test(s) && Number(s) > 0 && Number(s) < 1e10 ? Number(s) : null;
 }
-export const noCaixa = (l) => l.pago && !l.em_bens;
+const colocado = (l) => l.pago && !l.em_bens;
+// Aporte reservado: o sócio já pagou, mas o dinheiro espera uma conta em aberto marcada com "reserva" no mesmo projeto.
+// O sócio fica em dia, e o valor só entra no saldo quando a conta é paga.
+export function marcarReservas(todos) {
+  const ps = new Set(todos.filter((l) => l.reserva && !l.pago && l.projeto).map((l) => l.projeto));
+  return todos.map((l) => ({ ...l, reservado: l.natureza === 'aporte' && colocado(l) && ps.has(l.projeto) }));
+}
+export const noCaixa = (l) => colocado(l) && !l.reservado;
 const somar = (ls) => ls.reduce((s, l) => s + cent(l.valor), 0);
 
 // periodo: '' (tudo), '2026' ou '2026-12'
@@ -25,7 +32,8 @@ export function resumo(todos, periodo = '') {
   const vida = (n) => somar(caixa.filter((l) => l.natureza === n));
   const resultado = t.receita - t.despesa, lucroVida = vida('receita') - vida('despesa');
   const saldo = ate.reduce((s, l) => s + NAT[l.natureza].sinal * cent(l.valor), 0), entrou = t.receita + t.aporte, saiu = t.despesa + t.investimento + t.retirada;
-  return { ...t, anterior: saldo - entrou + saiu, entrou, saiu, resultado, saldo,
+  const reservado = somar(todos.filter((l) => l.reservado && (!periodo || l.data.slice(0, periodo.length) <= periodo)));
+  return { ...t, reservado, anterior: saldo - entrou + saiu, entrou, saiu, resultado, saldo,
     aRecuperar: Math.max(0, vida('investimento') - lucroVida), investidoVida: vida('investimento'), lucroVida,
     bens: somar(todos.filter((l) => l.pago && l.em_bens && l.data.startsWith(periodo))) };
 }
@@ -55,7 +63,7 @@ export function porDia(todos, periodo, hoje) {
 
 // De onde veio o dinheiro do período: cada investidor, a diretoria (quem não é investidor) e o que a empresa recebeu.
 export function porOrigem(todos, periodo, socios) {
-  const ls = todos.filter((l) => noCaixa(l) && l.data.startsWith(periodo)), ap = ls.filter((l) => l.natureza === 'aporte'), dos = new Set(socios.map((s) => s.id));
+  const ls = todos.filter((l) => colocado(l) && l.data.startsWith(periodo)), ap = ls.filter((l) => l.natureza === 'aporte'), dos = new Set(socios.map((s) => s.id));
   return [...socios.map((s, i) => ({ tipo: 'socio', i, nome: s.nome, total: somar(ap.filter((l) => l.socio_id === s.id)) })),
     { tipo: 'diretoria', nome: 'Diretoria', total: somar(ap.filter((l) => !dos.has(l.socio_id))) }, { tipo: 'receita', nome: 'Receita da empresa', total: somar(ls.filter((l) => l.natureza === 'receita')) }].filter((x) => x.total);
 }

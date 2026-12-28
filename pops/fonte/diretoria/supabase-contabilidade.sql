@@ -30,6 +30,7 @@ create table if not exists public.fin_lancamentos (
   constraint fin_bens_so_aporte check (not em_bens or natureza = 'aporte'),
   constraint fin_comprovante_certo check (comprovante = '' or comprovante ~ '^(https://|financeiro/)')
 );
+alter table public.fin_lancamentos add column if not exists reserva boolean not null default false;   -- numa conta a pagar: os aportes já pagos do mesmo projeto só contam no saldo depois que ela for paga
 create index if not exists fin_lancamentos_data on public.fin_lancamentos (data);
 create index if not exists fin_lancamentos_socio on public.fin_lancamentos (socio_id);
 create index if not exists fin_lancamentos_condominio on public.fin_lancamentos (condominio_id);

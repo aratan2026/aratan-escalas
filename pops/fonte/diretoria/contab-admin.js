@@ -1,7 +1,7 @@
 // Acesso Sócio Investidor: área própria, com o seu menu. A diretoria lança e altera; o sócio com acesso próprio só vê e envia o comprovante da parte dele.
 // As contas ficam em contab-lib.js; os dados, só no banco (supabase-contabilidade.sql).
 // Cada tela tem endereço (#diretoria-contabilidade/lancamentos), para o botão de voltar do celular funcionar.
-import { NAT, reais, cent, lerValor, noCaixa, resumo, porMes, porCategoria, porCondominio, porSocio, porDia, porOrigem, porProjeto, escala } from './contab-lib.js';
+import { NAT, reais, cent, lerValor, noCaixa, marcarReservas, resumo, porMes, porCategoria, porCondominio, porSocio, porDia, porOrigem, porProjeto, escala } from './contab-lib.js';
 import { cel } from './ponto-admin.js';
 import { conferir } from './comprovante-lib.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -59,7 +59,7 @@ async function ler() {
   // Quem não é investidor (diretores) fica fora das telas e do relatório: some o aporte em bens, que não passa pelo caixa.
   // Dinheiro deles que entrou ou saiu do caixa continua na lista, para o saldo fechar, com o nome "Diretoria".
   const fora = new Set(s.data.filter((y) => y.investidor === false).map((y) => y.id));
-  D = { lanc: l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, rec: rec.data || [], comp: comp.data || [], drive: drive.data || null, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
+  D = { lanc: marcarReservas(l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id)))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, rec: rec.data || [], comp: comp.data || [], drive: drive.data || null, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
   return true;
 }
 function moldura() {
@@ -172,7 +172,7 @@ function telaGeral(c) {
   const lucro = r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', eu = D.eu && porSocio(D.lanc, D.socios).find((s) => s.id === D.eu.id), ult = D.lanc.filter((l) => l.pago && l.data.startsWith(E.periodo)).slice(0, 5);
   c.innerHTML = `${X.padrao ? `<a class="instalar ctPadrao" href="${url('conta')}">${ic('chave')}<span><b>Troque a sua senha</b><small>Você ainda usa a senha padrão. Crie uma só sua.</small></span></a>` : ''}${D.leitor ? cartaoPagar() : cartaoRecebidos()}${botoesMes()}<section class="ctSaldo"><div class="ctTopo"><span>${E.periodo ? `Saldo no fim de ${E.periodo.length === 4 ? E.periodo : mesTxt(E.periodo)}` : 'Saldo em caixa hoje'}</span></div>
       <strong>${reais(r.saldo)}</strong><span class="tag ${cls}">${sit}</span>
-      ${r.saldo < 0 ? '<p>Foi gasto mais do que entrou até aqui. Alguém pagou do próprio bolso, ou falta lançar uma entrada.</p>' : ''}<div class="ctEvo"></div></section>
+      ${r.reservado ? `<p>Reservado para conta a pagar: ${reais(r.reservado)}. Os sócios já pagaram, mas só entra no saldo quando a conta for paga.</p>` : ''}${r.saldo < 0 ? '<p>Foi gasto mais do que entrou até aqui. Alguém pagou do próprio bolso, ou falta lançar uma entrada.</p>' : ''}<div class="ctEvo"></div></section>
     <div class="ctNum">${kpi('desce', 'var(--ok)', 'Entrou', r.entrou, r.receita ? 'Sócios e receitas' : 'Dinheiro dos sócios')}${kpi('sobe', NAT.aporte.cor, 'Saiu', r.saiu, r.saiu && r.saiu === r.investimento ? 'Tudo em investimento' : r.investimento ? `${reais(r.investimento)} em investimento` : 'Despesas e pagamentos')}${kpi('grafico', r.resultado < 0 ? NAT.despesa.cor : 'var(--ok)', lucro, r.resultado, r.receita || r.despesa ? 'Receitas menos despesas' : 'Ainda sem receita e despesa')}${falta ? kpi('alerta', NAT.despesa.cor, 'Pendente', falta, 'Falta algum sócio pagar', ' ctRuim') : kpi('ok', 'var(--ok)', 'Pendente', 0, 'Sócios em dia')}</div>
     ${D.leitor ? '' : `<div class="ctAcoes">${[['receita', 'Recebi'], ['despesa', 'Paguei'], ['investimento', 'Investi'], ['aporte', 'Aporte']].map(([n, t]) => `<a href="${url('novo', n)}">${pastilha(n)}${t}</a>`).join('')}</div>`}
     ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos investidores</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu de volta ${reais(eu.recebeu)}.</p>` : ''}${eu.destinos.map(destino).join('')}</section>` : ''}
@@ -270,7 +270,7 @@ function telaItem(c, id) {
   const l = D.lanc.find((x) => x.id === id); if (!l) return sumiu(c);
   const [socio, condo] = nomes(), d = (t, v) => (v ? `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>` : '');
   c.innerHTML = `${voltar(url('lancamentos'), 'Lançamentos')}<section class="card ctFicha"><div class="ctFTopo">${pastilha(l.natureza)}<span>${nomeNat(l)}</span>${selo(l)}</div><h2>${esc(l.descricao)}</h2><b class="ctGrande">${sinal(l)}</b>
-      <dl class="ctDados">${d('Data', dataBR(l.data))}${d('Sócio', socio.get(l.socio_id))}${d('Categoria', l.categoria)}${d('Projeto', l.projeto)}${d('Condomínio', condo.get(l.condominio_id))}${d('Situação', l.pago ? 'Pago' : l.natureza === 'aporte' ? 'Pendente de pagamento. Ainda não conta no saldo' : 'Ainda não conta no saldo')}${d('Observação', l.observacao)}</dl>
+      <dl class="ctDados">${d('Data', dataBR(l.data))}${d('Sócio', socio.get(l.socio_id))}${d('Categoria', l.categoria)}${d('Projeto', l.projeto)}${d('Condomínio', condo.get(l.condominio_id))}${d('Situação', l.reservado ? 'Pago. Reservado para conta a pagar, ainda não conta no saldo' : l.pago ? 'Pago' : l.natureza === 'aporte' ? 'Pendente de pagamento. Ainda não conta no saldo' : 'Ainda não conta no saldo')}${d('Observação', l.observacao)}</dl>
       <p class="muted">${NAT[l.natureza].dica}</p>
       ${l.comprovante ? `<button class="ghost" type="button" data-comp="${l.id}">${ic('doc')}Ver comprovante</button>` : l.pago ? '<p class="muted"><b>Sem comprovante.</b></p>' : ''}
       ${minhaPendente(l) ? envio(l) : ''}${doItem(l)}
@@ -522,7 +522,7 @@ function telaConta(c) {
 // ---------- Relatório, planilha e resumo em texto ----------
 function textoResumo(p) {
   const r = resumo(D.lanc, p), puro = (s) => s.replace(/<\/?b>/g, '*');
-  return `*ARATAN · Contabilidade*\n${perTxt(p)}\n\n${p ? `Saldo anterior: ${reais(r.anterior)}\n` : ''}*Saldo ${p ? 'final' : 'em caixa'}: ${reais(r.saldo)}*\n\n${leitura(r).map(puro).join('\n')}${recuperar(r) ? `\n${puro(recuperar(r))}` : ''}\n\n*Colocado por sócio investidor, desde o começo*\n${porSocio(D.lanc, D.socios).filter((s) => s.total || s.bens).map((s) => `${s.nome}: ${[s.total && reais(s.total), s.bens && `${reais(s.bens)} em bens`].filter(Boolean).join(' e ')}`).join('\n')}`;
+  return `*ARATAN · Contabilidade*\n${perTxt(p)}\n\n${p ? `Saldo anterior: ${reais(r.anterior)}\n` : ''}*Saldo ${p ? 'final' : 'em caixa'}: ${reais(r.saldo)}*\n${r.reservado ? `Reservado para conta a pagar: ${reais(r.reservado)}\n` : ''}\n${leitura(r).map(puro).join('\n')}${recuperar(r) ? `\n${puro(recuperar(r))}` : ''}\n\n*Colocado por sócio investidor, desde o começo*\n${porSocio(D.lanc, D.socios).filter((s) => s.total || s.bens).map((s) => `${s.nome}: ${[s.total && reais(s.total), s.bens && `${reais(s.bens)} em bens`].filter(Boolean).join(' e ')}`).join('\n')}`;
 }
 function csv(p) {
   const socio = nomeSocio(), condo = new Map(D.condos.map((x) => [x.id, x.nome])), v = (l) => Number(l.valor).toFixed(2).replace('.', ',');
@@ -539,7 +539,7 @@ function relatorio(p) {   // mesmo papel timbrado dos outros relatórios
   el.innerHTML = `<div class="cp-acoes"><button class="primary" type="button" data-imp>Imprimir ou salvar em PDF</button><button class="ghost" type="button" data-fecha>Fechar</button></div>
     <article class="cp"><div class="cp-faixa"><b>ARATAN</b><span>GERENCIAMENTO E SUPERVISÃO • CONTABILIDADE</span></div><div class="cp-corpo"><img class="ctLogo" src="../assets/logo-horizontal.png" alt="ARATAN Gerenciamento e Supervisão">
       <div class="kicker">${perTxt(p)} · emitido em ${dataBR(hojeISO())}</div><h1>Balancete ${NOME_BAL(p)}</h1><div class="rule"></div>
-      <h3>Resumo</h3><table>${linhasBal(r).map(([t, v, k]) => lin(t, k === 'tot' ? `<b>${reais(v)}</b>${t === 'Saldo final' ? ` (${situacao(v)[0].toLowerCase()})` : ''}` : v ? `${v > 0 ? '+' : '−'} ${reais(Math.abs(v))}` : reais(0))).join('')}${lin('Total de entradas', reais(r.entrou))}${lin('Total de saídas', reais(r.saiu))}${lin(r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', reais(r.resultado))}</table>
+      <h3>Resumo</h3><table>${linhasBal(r).map(([t, v, k]) => lin(t, k === 'tot' ? `<b>${reais(v)}</b>${t === 'Saldo final' ? ` (${situacao(v)[0].toLowerCase()})` : ''}` : v ? `${v > 0 ? '+' : '−'} ${reais(Math.abs(v))}` : reais(0))).join('')}${r.reservado ? lin('Reservado para conta a pagar (fora do saldo)', reais(r.reservado)) : ''}${lin('Total de entradas', reais(r.entrou))}${lin('Total de saídas', reais(r.saiu))}${lin(r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', reais(r.resultado))}</table>
       ${leitura(r).map((x) => `<p>${x}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}
       ${ms.length ? `<div class="cp-reg"><h3>Entradas e saídas por mês</h3>${legenda(ms.slice(-12))}<div class="ctSvg">${svgMeses(ms.slice(-12), 640)}</div></div>` : ''}
       <h3>O que cada sócio investidor colocou, desde o começo</h3><table>${porSocio(D.lanc, D.socios).map((s) => lin(esc(s.nome), `<b>${reais(s.total)}</b> em dinheiro${s.bens ? `, ${reais(s.bens)} em bens` : ''}${s.recebeu ? `, recebeu de volta ${reais(s.recebeu)}` : ''}${s.destinos.map((d) => `<br>${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.colocou)}${d.usado == null ? '' : ` (${reais(d.usado)} já usados)`}, pago`).join('')}${s.pendentes.map((d) => `<br><span class="tVerm">${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.valor)}, pendente de pagamento</span>`).join('')}`)).join('')}</table>
