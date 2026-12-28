@@ -5,6 +5,7 @@ const { chromium } = require('./destravado.cjs'); const { spawnSync } = require(
 const http = require('http'), fs = require('fs'), path = require('path');
 const RAIZ = path.resolve(__dirname, '../../..'), PG = process.env.PONTO_PG || '/tmp/pontopg', OUT = '/tmp/ghtest'; fs.mkdirSync(OUT, { recursive: true });
 const srv = http.createServer((q, s) => { let f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(8771);
+const parado = (p, min = 61) => p.evaluate((m) => { const u = JSON.parse(localStorage.getItem('ara_dir_uso') || '{}'); u.em -= m * 6e4; localStorage.setItem('ara_dir_uso', JSON.stringify(u)); }, min);   // último uso há tantos minutos
 const sql = (t) => { const r = spawnSync('psql', ['-q', '-At', '-h', PG, '-p', '5544', '-U', 'postgres', '-d', 'ponto', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'], { input: t, encoding: 'utf8' }); if (r.status) { const m = r.stderr.match(/ERROR:\s+(\w{5}): (.*)/) || [0, 'XX', r.stderr]; throw Object.assign(new Error(m[2]), { code: m[1] }); } return r.stdout.trim(); };
 const ADM = '00000000-0000-0000-0000-00000000000a', C1 = '10000000-0000-0000-0000-000000000001', FORA = '00000000-0000-0000-0000-00000000000b';
 const lit = (v) => (v === null || v === undefined ? 'null' : typeof v === 'object' ? `'${JSON.stringify(v).replace(/'/g, "''")}'` : typeof v === 'number' || typeof v === 'boolean' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
@@ -52,7 +53,7 @@ const CHAVE = require('crypto').createECDH('prime256v1').generateKeys('base64url
   await pg.click('#dSino button'); await pg.waitForSelector('#nLigar'); await foto('n2-ativar');
   await pg.click('#nLigar'); await pg.waitForSelector('text=Aviso de teste enviado'); await foto('n3-ligado');
   chk('ativou e mandou o teste para este aparelho', sql('select ativo from push_aparelhos') === 't' && saida()[0].body.teste === 'https://push.teste/abc'); chk('largura', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await pg.reload(); await pg.fill('#tSenha', 'x'); await pg.click('#tEntrar'); await pg.waitForSelector('[data-aba=notificacoes]'); await pg.waitForTimeout(800); chk('já ligado: o lembrete some', (await pg.locator('#dSino button').count()) === 0);
+  await parado(pg); await pg.reload(); await pg.fill('#tSenha', 'x'); await pg.click('#tEntrar'); await pg.waitForSelector('[data-aba=notificacoes]'); await pg.waitForTimeout(800); chk('já ligado: o lembrete some', (await pg.locator('#dSino button').count()) === 0);
 
   // As quatro marcações
   limpar(); for (const t of ['entrada', 'almoco_saida', 'almoco_volta', 'saida']) bater(t);

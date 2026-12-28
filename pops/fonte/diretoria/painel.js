@@ -15,7 +15,7 @@ import { abrirContabilidade, contabRota, pedirContas } from './contab-admin.js';
 import { abaSocios, avisoEntradas } from './socio-admin.js';
 import { abaNotificacoes, confirmar, desligar, desligarSocio } from './notificacoes.js';
 import { cartaoLocal, ligarLocal, coordenadasDe } from './local-admin.js';
-import { travaMontar, travar, travaDono } from './trava.js';
+import { travaMontar, travar, travaDono, travaRecente, travaEsquecer } from './trava.js';
 import { buscar, sessaoSemRede, lembrarSenha, esquecer, copiaDe, semInternet, limparVelhas, noAparelho, quemSou } from './rede.js';
 import { ligarAlteracoes, enviarAlteracoes, temAlteracao, avisoRede } from './alteracoes.js';
 import { ligarFila, sincronizar, temPendencia } from './solutions-envio.js';
@@ -44,12 +44,11 @@ const dataBR = (iso) => new Date(iso).toLocaleDateString('pt-BR');
 const SEM_TABELAS = 'O banco ainda não tem as tabelas das convenções. Rode o arquivo supabase-pops.sql no Supabase (SQL Editor) uma vez.';
 
 
-// aberto = quem já confirmou que é a pessoa nesta visita: trocar de área não pede a senha de novo.
 const AREAS = {
   operacional: { nome: 'Diretoria Operacional', icone: 'equipe', resumo: 'Colaboradores, ponto, POPs, condomínios e profissionais.', entrar: 'Entre com o e-mail e a senha da diretoria.' },
   contabilidade: { nome: 'Acesso Sócio Investidor', icone: 'grafico', resumo: 'Saldo, investimentos, lucro e prejuízo. Para sócios investidores e diretoria.', entrar: 'Sócio investidor: entre com o seu nome e a sua senha. Diretoria: use o e-mail.' },
 };
-let area = null, aberto = null;
+let area = null;
 
 function cliente(o) {
   if (!sb) { sb = createClient(o.url, o.key, { auth: { persistSession: true, storageKey: 'aratan-pops-diretoria' }, global: { fetch: buscar } }); sessaoSemRede(sb); ligarFila(sb); ligarAlteracoes(sb); limparVelhas().catch(() => {}); }
@@ -87,7 +86,6 @@ export function montar(el, o) {
   raiz = document.createElement('div'); el.replaceChildren(raiz); opts = o;
   cliente(o); sb.auth.onAuthStateChange(() => setTimeout(acessoMudou));   // entrou ou saiu: destrava ou trava o resto do app
   travaMontar(sb, raiz, sair);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && !area && !bioUsando) aberto = null; });   // saiu do app na tela de escolha
   rota(location.hash);
 }
 // Chamada a cada mudança de endereço (#diretoria, #diretoria-operacional, #diretoria-contabilidade/...).
@@ -95,7 +93,6 @@ export function rota(h) {
   const nova = Object.keys(AREAS).find((k) => h.startsWith(`#diretoria-${k}`)) || null;
   const sub = nova === 'operacional' && h.split('/')[1]; if (ABAS[sub]) aba = sub;   // #diretoria-operacional/socios abre direto na aba
   if (nova && nova === area) { if (area === 'contabilidade') contabRota(); else if (ABAS[sub] && raiz.querySelector('#dConteudo')) carregar(); return; }
-  if (document.body.classList.contains('travado')) aberto = null;
   area = nova; travaDono(null);
   if (area) { raiz.innerHTML = '<div class="card">Carregando…</div>'; iniciar(); } else telaEscolha();
 }
@@ -105,7 +102,7 @@ function telaEscolha() {
 }
 
 async function sair() {
-  aberto = null; await desligar(sb); const { error } = await sb.auth.signOut();
+  travaEsquecer(); await desligar(sb); const { error } = await sb.auth.signOut();
   if (error) localStorage.removeItem('aratan-pops-diretoria');   // sem internet, sai do aparelho do mesmo jeito
   await esquecer(); if (raiz) telaLogin();
 }
@@ -118,12 +115,12 @@ async function iniciar(comSenha, entrou) {
   if (!data.session) return telaLogin();
   const { email, app_metadata: marca } = data.session.user;
   if (marca?.papel === 'socio') return iniciarSocio(marca.login || email, comSenha);   // marca gravada só pelo servidor (socio-acesso)
-  // Abriu o app com o acesso já aberto: antes de mostrar qualquer coisa, confere quem é.
-  if (!comSenha && !entrou && aberto !== email) return travar(email, (usouSenha) => iniciar(usouSenha, true));
+  // Acesso já aberto, mas sem uso há mais de 1 hora: antes de mostrar qualquer coisa, confere quem é.
+  if (!comSenha && !entrou && !travaRecente(email)) return travar(email, (usouSenha) => iniciar(usouSenha, true));
   const { data: adm, error } = await sb.rpc('is_admin'); if (mudou()) return;
   if (error) { travaDono(email); return semRede(() => iniciar(comSenha, true)); }   // falha de conexão não encerra o acesso
   if (adm !== true) { await sb.auth.signOut(); return telaLogin('Este e-mail não tem acesso. Fale com a diretoria.'); }
-  aberto = email; travaDono(email);
+  travaDono(email);
   const abrir = () => (area === 'contabilidade' ? abrirContabilidade(raiz, sb, { email, sair }) : telaPainel(email));
   if (comSenha) return bioConvidar(raiz, 'diretoria', data.session.access_token, email, abrir);
   abrir();
