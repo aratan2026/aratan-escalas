@@ -146,6 +146,7 @@ async function leituraPendente(){ if (!PONTO.token) return false; try { const s 
 async function leituraInicio(){
   const el = document.getElementById("opLeitura"); el.classList.remove("l-pend");
   const t = el.querySelector("small"); t.textContent = "Leitura obrigatória: um procedimento por dia, com o seu ciente.";
+  if (soPops()) return;
   if (await leituraPendente()) { el.classList.add("l-pend"); t.textContent = "Você ainda não leu o POP de hoje. Toque para ler e dar o ciente."; return; }
   const pv = await provaSituacao();
   if (pv && pv.pendente) { el.classList.add("l-pend"); t.textContent = `Falta a provinha do ${pv.pendente.code}. Toque para responder e somar pontos.`; }

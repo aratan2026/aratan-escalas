@@ -1,7 +1,7 @@
 // Teste dos avisos da diretoria: gatilho e textos no Postgres local, painel e service worker no navegador.
 // Uso: sh teste-ponto.sh --so-criar && node teste-notificacoes.cjs
 // O pg_net e o serviço de push do navegador são simulados: nada sai deste computador.
-const { chromium } = require('playwright'); const { spawnSync } = require('child_process');
+const { chromium } = require('./destravado.cjs'); const { spawnSync } = require('child_process');
 const http = require('http'), fs = require('fs'), path = require('path');
 const RAIZ = path.resolve(__dirname, '../../..'), PG = process.env.PONTO_PG || '/tmp/pontopg', OUT = '/tmp/ghtest'; fs.mkdirSync(OUT, { recursive: true });
 const srv = http.createServer((q, s) => { let f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(8771);

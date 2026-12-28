@@ -458,6 +458,11 @@ body.modo-dir.travado #compr{display:none}
 body:not(.visitante) .so-visita,body.visitante :is(.so-equipe,.dock,#instalarInicio){display:none!important}
 .visitante #inicio .opcao{position:relative;pointer-events:none;cursor:default;opacity:.82}.visitante #inicio .op-s{display:none}.visitante #inicio .op-c{display:block;position:absolute;top:16px;right:16px;font-size:18px}
 .visitante #inicio .topo{padding-bottom:62px}.entrada{margin:-38px 0 12px;position:relative;z-index:1}.entrada>b{color:var(--navy);font-size:18px}.entrada p{margin:4px 0 0}.entrada .row>*{flex:1 1 150px;text-align:center}.visitante #inicio .opcoes{margin-top:0}
+/* Só POPs: funções travadas com cadeado (estudo.js) */
+.so-trava{display:none;margin:14px 4px 0}#estudo:not(:empty){margin-bottom:16px}.so-pops:not(.visitante) .so-trava{display:block}
+.opcao.travada{position:relative;pointer-events:none;cursor:default;opacity:.62}.opcao.travada .op-s{display:none}.opcao.travada .op-c{display:block;position:absolute;top:16px;right:16px;font-size:18px}
+.so-pops .dock{grid-template-columns:repeat(2,1fr)}.so-pops .dock :is([data-tela=leitura],[data-tela=ranking],[data-tela=ponto]){display:none}
+.est{list-style:none;margin:12px 0 0;padding:0}.est a{display:grid;grid-template-columns:38px 1fr auto;gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--line);text-decoration:none;color:var(--navy)}.est b{color:var(--grey);font-variant-numeric:tabular-nums}.est span{line-height:1.35}.est small{display:block;color:var(--grey);margin-top:2px}.est .ic{margin:0;color:var(--grey)}.est a:has(use[href="#i-ok"]) .ic{color:#0A8F5B}
 @media print{.dock,.folha{display:none!important}}
 /* Papel timbrado (comprovantes e relatórios): continua como era */
 #compr .kicker{letter-spacing:.12em;text-transform:uppercase;font-size:12px}#compr .who{letter-spacing:.06em;text-transform:uppercase;font-size:12px}
@@ -476,6 +481,7 @@ __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.pn
     <a class="opcao larga" href="#ranking"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg></span><span><b>Ranking geral da Aratan</b><small>Quem mais pontua nas provinhas: hoje, na semana, no mês e no geral.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
     <a class="opcao larga" href="#profissionais"><span class="op-i"><svg class="ic" aria-hidden="true"><use href="#i-ferramenta"/></svg></span><span><b>Profissionais validados</b><small>Encanador, vidraceiro, eletricista: ache e chame no WhatsApp. Para Gerência e Supervisão.</small></span><svg class="ic op-s" aria-hidden="true"><use href="#i-seta"/></svg><svg class="ic op-c" aria-hidden="true"><use href="#i-cadeado"/></svg></a>
   </div>
+  <p class="so-trava muted">Por enquanto, a equipe usa o aplicativo só para estudar os POPs. As outras funções estão travadas pela diretoria.</p>
   <div id="instalarInicio"></div>
   <p class="muted" id="versao"></p>
 </section>
@@ -483,6 +489,7 @@ __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.pn
 <section id="dir" class="tela"></section>
 <main>
   <div id="popsEstado"></div>
+  <div id="estudo"></div>
   <section class="hero">
     <img src="data:image/jpeg;base64,__LOGO__" alt="Aratan">
     <div class="kicker">Gerência e Supervisão</div>
@@ -507,7 +514,7 @@ __ICONES__<header><img class="hdr-logo" src="../assets/logo-horizontal-branco.pn
 
   <div id="out"></div>
 
-  <section class="card">
+  <section class="card" id="todosCx">
     <details>
       <summary id="todosN">Ver todos os POPs</summary>
       <ul class="list-all" id="todos"></ul>
@@ -704,27 +711,32 @@ function render(){
   }
   if (r.risco.grave) h += prof;
   if (r.principal && typeof convHtml === "function") h += convHtml(r, orig);
-  h += `<div class="card"><div class="kicker">Registro pronto para enviar</div><h3 style="margin-top:4px">Copie e envie à Gerência ou ao grupo da operação</h3>
+  if (PONTO.token && r.principal) h += `<div class="card"><h3 style="margin-top:0">Quer estudar este POP?</h3><p class="muted">Abra o texto completo. Ao terminar, a leitura fica registrada para a diretoria.</p><div class="row"><button class="primary" type="button" data-pop="${r.principal}">Ler o ${r.principal} completo</button></div></div>`;
+  const envia = !soPops() || acessoDiretoria();   // travado: o colaborador consulta o POP, sem montar registro
+  if (envia) h += `<div class="card"><div class="kicker">Registro pronto para enviar</div><h3 style="margin-top:4px">Copie e envie à Gerência ou ao grupo da operação</h3>
     <div class="fields"><div><label>Empreendimento</label><input id="emp" value="${esc(localStorage.getItem("ara_emp")||"")}" placeholder="Ex.: Residencial Jardins"></div>
     <div><label>Seu nome</label><input id="nome" value="${esc(localStorage.getItem("ara_nome")||"")}" placeholder="Ex.: João (Supervisor)"></div></div>
     <pre class="reg" id="reg"></pre>
     <div class="row"><button class="primary" id="copiar" type="button">Copiar registro</button><a class="ghost btnlink" id="wpp" href="#" target="_blank" rel="noopener">Enviar pelo WhatsApp</a></div></div>`;
   $("#out").innerHTML = h;
-  const upd = () => { const t = registro(orig, r); $("#reg").textContent = t; $("#wpp").href = "https://wa.me/?text=" + encodeURIComponent(t); };
-  upd();
-  for (const id of ["emp","nome"]) $("#"+id).addEventListener("input", e => { localStorage.setItem("ara_"+id, e.target.value); if (id === "emp") localStorage.setItem("ara_emp_auto", "0"); upd(); });
-  $("#copiar").onclick = async () => { try { await navigator.clipboard.writeText($("#reg").textContent); $("#copiar").textContent = "Copiado ✓"; } catch(e){ const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($("#reg")); s.removeAllRanges(); s.addRange(rg); $("#copiar").textContent = "Selecionado: use Ctrl+C"; } setTimeout(() => $("#copiar").textContent = "Copiar registro", 2500); };
+  if (envia) registroLigar(orig, r);
   $("#out").firstElementChild.scrollIntoView({behavior:"smooth", block:"start"});
   window.__ultimoResultado = r;
   if (typeof profRelato === "function") profRelato(orig);
   return r;
+}
+function registroLigar(orig, r){
+  const upd = () => { const t = registro(orig, r); $("#reg").textContent = t; $("#wpp").href = "https://wa.me/?text=" + encodeURIComponent(t); };
+  upd();
+  for (const id of ["emp","nome"]) $("#"+id).addEventListener("input", e => { localStorage.setItem("ara_"+id, e.target.value); if (id === "emp") localStorage.setItem("ara_emp_auto", "0"); upd(); });
+  $("#copiar").onclick = async () => { try { await navigator.clipboard.writeText($("#reg").textContent); $("#copiar").textContent = "Copiado ✓"; } catch(e){ const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($("#reg")); s.removeAllRanges(); s.addRange(rg); $("#copiar").textContent = "Selecionado: use Ctrl+C"; } setTimeout(() => $("#copiar").textContent = "Copiar registro", 2500); };
 }
 function mini(c, why){
   const p = BY[c];
   return `<a href="#" data-pop="${c}"><div class="c">${c}</div><div class="t">${esc(p.title)}</div><div class="r">${esc(why)}</div></a>`;
 }
 function abrir(c){
-  const p = BY[c];
+  const p = BY[c]; if (PONTO.token) return estudoAbrir(p);
   $("#out").innerHTML = `<section class="card pop-main"><span class="tag">Consulta</span>${blocoPOP(p)}</section>`;
   $("#out").firstElementChild.scrollIntoView({behavior:"smooth"});
 }

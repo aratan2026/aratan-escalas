@@ -1,6 +1,6 @@
 // Teste da entrada com biometria: função "biometria" de verdade (Deno), SQL de verdade (Postgres local) e aparelho simulado pelo Chromium.
 // Uso: sh teste-ponto.sh --so-criar && node teste-biometria.cjs   (DENO=caminho do deno, se não estiver no PATH)
-const { chromium } = require('playwright'); const { spawnSync, spawn } = require('child_process');
+const { chromium } = require('./destravado.cjs'); const { spawnSync, spawn } = require('child_process');
 const http = require('http'), fs = require('fs'), path = require('path');
 const RAIZ = path.resolve(__dirname, '../../..'), PG = process.env.PONTO_PG || '/tmp/pontopg', OUT = '/tmp/ghtest'; fs.mkdirSync(OUT, { recursive: true });
 const ORIGEM = 'http://localhost:8773';

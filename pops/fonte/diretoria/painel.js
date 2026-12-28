@@ -32,7 +32,7 @@ const ABAS = {
   socios: [ic('carteira') + 'Sócios investidores', 'Cadastre o sócio, dê o acesso à contabilidade com a senha padrão e veja quando cada um abriu o painel.'],
   avisos: [ic('alerta') + 'Avisos do ponto', 'Tentativas de registrar fora do posto e registros que merecem conferência, como sinais de GPS falso.'],
   regras: [ic('ajustes') + 'Regras do horário', 'Defina a tolerância em minutos e o texto dos avisos que o colaborador lê quando bate ponto fora do horário.'],
-  leitura: [ic('livro') + 'Leitura de POPs', 'Cada colaborador lê um POP por dia e dá o ciente. Veja quem leu, quem falta e abra os comprovantes.'],
+  leitura: [ic('livro') + 'Leitura de POPs', 'Veja cada POP que o colaborador leu no aplicativo, com o dia e a hora, e quantos ele já leu.'],
   provas: [ic('trofeu') + 'Provinhas e ranking', 'Os pontos de cada colaborador nas provinhas dos POPs, as notas por dia e as perguntas, que você pode editar.'],
   profissionais: [ic('ferramenta') + 'Profissionais', 'Os prestadores de serviço validados. Supervisor e gerente pesquisam esta lista e recebem a indicação quando relatam um problema no Assistente de POPs.'],
   condominios: [ic('local') + 'Condomínios', 'Cadastre os condomínios e a localização. O ponto só é aceito dentro do raio definido aqui; quanto menor o raio, mais rígido.'],

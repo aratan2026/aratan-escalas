@@ -3,7 +3,7 @@
 import { preparar, guardar as guardarAlteracao, somar, enviarAlteracoes, pendentes } from './alteracoes.js';
 const SESSAO = 'aratan-pops-diretoria', CONF = 'ara_dir_conf';
 // Funções do banco que só leem: a resposta pode ser guardada. As outras nunca são repetidas do aparelho.
-const LEITURA = new Set(['is_admin', 'fin_leitor', 'fin_condominios', 'fin_drive_estado', 'leitura_comprovante', 'leitura_consultar', 'leitura_estado', 'ponto_consultar', 'ponto_ler_regras', 'ponto_listar_colaboradores', 'pops_codigo_definido', 'pops_minhas_regras', 'pops_textos_ler', 'prova_painel']);
+const LEITURA = new Set(['is_admin', 'fin_leitor', 'fin_condominios', 'fin_drive_estado', 'leitura_comprovante', 'leitura_consultar', 'leitura_estado', 'ponto_consultar', 'ponto_ler_regras', 'ponto_listar_colaboradores', 'pops_codigo_definido', 'pops_leituras_consultar', 'pops_minhas_regras', 'pops_textos_ler', 'prova_painel']);
 // Chamadas de arrumação: a tela não depende delas, então não vale esperar uma rede ruim.
 const RAPIDAS = new Set(['fin_gerar_recorrentes', 'fin_entrar', 'fin_entradas_vistas', 'push_ativar']);
 

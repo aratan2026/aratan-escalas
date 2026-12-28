@@ -1,6 +1,6 @@
 // Teste do login do sócio: função "socio-acesso" de verdade (Deno), SQL de verdade (Postgres local) e navegador. Nomes de mentira.
 // Uso: sh teste-ponto.sh --so-criar && node teste-acesso-socio.cjs   (DENO=caminho do deno, se não estiver no PATH)
-const { chromium } = require('playwright'); const { spawnSync, spawn } = require('child_process');
+const { chromium } = require('./destravado.cjs'); const { spawnSync, spawn } = require('child_process');
 const http = require('http'), fs = require('fs'), path = require('path');
 const RAIZ = path.resolve(__dirname, '../../..'), PG = process.env.PONTO_PG || '/tmp/pontopg', OUT = '/tmp/ghtest', ORIGEM = 'http://localhost:8776'; fs.mkdirSync(OUT, { recursive: true });
 const sql = (t) => { const r = spawnSync('psql', ['-q', '-At', '-h', PG, '-p', '5544', '-U', 'postgres', '-d', 'ponto', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'], { input: t, encoding: 'utf8' }); if (r.status) { const m = r.stderr.match(/ERROR:\s+(\w{5}): (.*)/) || [0, 'XX', r.stderr]; throw Object.assign(new Error(m[2]), { code: m[1] }); } return r.stdout.trim(); };

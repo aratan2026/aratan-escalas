@@ -55,9 +55,11 @@ function acessoPintar(){
   document.body.classList.toggle("visitante", !dentro);
   document.querySelectorAll("#inicio .opcao").forEach(a => {
     if (!a.dataset.para) a.dataset.para = a.getAttribute("href");
-    if (dentro) { a.setAttribute("href", a.dataset.para); a.removeAttribute("aria-disabled"); }
+    const trava = telaTravada(a.dataset.para.slice(1)); a.classList.toggle("travada", trava);
+    if (dentro && !trava) { a.setAttribute("href", a.dataset.para); a.removeAttribute("aria-disabled"); }
     else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); }   // link sem endereço: não recebe toque nem teclado
   });
+  travaPintar();
   if (!PONTO.token) convApagarCopias();
   if (!dentro) {
     localStorage.removeItem(POPS_CACHE); popsUsar(null, "");
@@ -77,7 +79,7 @@ function acessoQuem(){
   $("#quemSair").onclick = acessoSair;
 }
 async function acessoSair(){
-  if (PONTO.token && navigator.onLine === false) { location.hash = "ponto"; return setTimeout(() => pontoSair()); }   // sem internet, o ponto pede confirmação antes
+  if (PONTO.token && navigator.onLine === false) { PONTO.saindo = true; location.hash = "ponto"; return setTimeout(() => pontoSair()); }   // sem internet, o ponto pede confirmação antes
   const b = $("#quemSair"); b.disabled = true; b.textContent = "Saindo…";
   if (acessoDiretoria()) {
     try { await (await dirModulo()).encerrar({ url: SB_URL, key: SB_KEY }); } catch (e) { /* sem conexão: sai do aparelho do mesmo jeito */ }
@@ -93,7 +95,7 @@ const popsPedir = () => ACESSO.pedido || (ACESSO.pedido = popsBuscar().finally((
 // Tela do Assistente de POPs: usa a cópia do aparelho na hora e confere o acesso no banco em seguida.
 async function popsAbrir(){
   const el = $("#popsEstado"), main = document.querySelector("main");
-  const pronto = () => { main.classList.remove("sem-pops"); el.innerHTML = ""; relatoDoLink(); };
+  const pronto = () => { main.classList.remove("sem-pops"); el.innerHTML = ""; estudoPintar(); relatoDoLink(); };
   if (POPS.length || popsDoAparelho()) pronto();
   else { main.classList.add("sem-pops"); el.innerHTML = `<section class="hero">Carregando os POPs…</section>`; }
   try {

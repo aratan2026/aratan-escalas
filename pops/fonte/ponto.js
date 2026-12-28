@@ -30,6 +30,7 @@ function pontoSessaoCaiu(){ PONTO.token = ""; localStorage.removeItem("ara_ponto
 
 async function pontoAbrir(){
   if (PONTO.token && PONTO.destino === "entrar") { location.hash = ""; return; }
+  if (PONTO.token && telaTravada(PONTO.destino)) { if (!PONTO.saindo) location.hash = ""; return; }
   if (PONTO.token && PONTO.destino === "pops") { if (location.hash === "#pops") aratanRota(); else location.hash = "pops"; return; }
   if (PONTO.destino === "leitura") return leituraAbrir();
   if (PONTO.destino === "ranking") return rankingAbrir();
@@ -101,7 +102,7 @@ async function pontoSincronizar(){
     if (navigator.onLine !== false) await filaEnviar();
   } catch (e) {}
 }
-async function pontoVerFila(){ try { if ((await filaLer()).some(filaFalta) || ((await filaMeta("sair")) || []).length || (await cientesLer()).length) pontoSincronizar(); } catch (e) {} }
+async function pontoVerFila(){ try { if ((await filaLer()).some(filaFalta) || ((await filaMeta("sair")) || []).length || (await cientesLer()).length || (await lidosLer()).length) pontoSincronizar(); } catch (e) {} }
 window.addEventListener("online", pontoVerFila);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) pontoVerFila(); });
 setInterval(pontoVerFila, 60000);
@@ -110,14 +111,14 @@ if (PONTO.token && location.hash !== "#ponto") pontoAtualizar().catch(() => {});
 
 function pontoLogin(msg){
   msg = msg || PONTO.aviso; PONTO.aviso = "";
-  const geral = PONTO.destino === "entrar", pop = PONTO.destino === "pops";
+  const geral = PONTO.destino === "entrar" || telaTravada(PONTO.destino), pop = PONTO.destino === "pops";
   const ler = PONTO.destino !== "ponto", rk = PONTO.destino === "ranking", pf = PONTO.destino === "profissionais"; leituraParar();
   pontoEl().innerHTML = `<section class="hero"><div class="kicker">${geral ? "Acesso da equipe" : pop ? "Assistente de POPs" : pf ? "Profissionais validados" : rk ? "Ranking" : ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${geral ? "Entre com o seu usuário" : pop ? "Entre para ver os POPs" : pf ? "Entre para ver os contatos" : rk ? "Entre para ver o ranking" : ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
     ${msg ? `<div class="alert amber" style="margin:0 0 12px">${esc(msg)}</div>` : ""}
     ${bioBotao("ponto")}<form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
       <button class="${bioLocal("ponto") ? "ghost" : "primary"}" id="pEntrar" type="submit">Entrar</button></form>
-    <p class="muted">${ler ? "É o mesmo usuário e senha do ponto. " : ""}O usuário e a senha são criados pela diretoria. Depois de entrar no ponto, você pode trocar a senha. Esqueceu? Peça uma nova à Gerência.</p>${geral || pop ? `<div class="row"><a class="ghost btnlink" href="#diretoria">${ic("cadeado")}Sou da diretoria</a></div>` : ""}</section>`;
+    <p class="muted">${ler && !soPops() ? "É o mesmo usuário e senha do ponto. " : ""}O usuário e a senha são criados pela diretoria.${soPops() ? "" : " Depois de entrar no ponto, você pode trocar a senha."} Esqueceu? Peça uma nova à Gerência.</p>${geral || pop ? `<div class="row"><a class="ghost btnlink" href="#diretoria">${ic("cadeado")}Sou da diretoria</a></div>` : ""}</section>`;
   const entrou = token => { PONTO.token = token; localStorage.setItem("ara_ponto", token); acessoMudou(); setTimeout(() => convPreparar().catch(() => {}), 4000); };
   bioLigarBotao(pontoEl(), "ponto", r => { localStorage.setItem("ara_ponto_usu", bioLocal("ponto").usuario); entrou(r.token); pontoAbrir(); });
   document.getElementById("pLogin").onsubmit = async ev => {
@@ -186,10 +187,10 @@ function pontoBio(usuario, forcar){
 function pontoSair(certeza){
   if (navigator.onLine === false && !certeza) {
     pontoParar();
-    pontoEl().innerHTML = `<section class="hero"><h1>Quer mesmo sair?</h1><p class="lead">Você pode não conseguir entrar de novo agora. Para continuar registrando o ponto, fique conectado.</p><div class="row"><button class="primary" id="pFicar" type="button">Continuar conectado</button><button class="ghost" id="pSairJa" type="button">Sair mesmo assim</button></div></section>`;
-    document.getElementById("pFicar").onclick = pontoAbrir; document.getElementById("pSairJa").onclick = () => pontoSair(true); return;
+    pontoEl().innerHTML = `<section class="hero"><h1>Quer mesmo sair?</h1><p class="lead">Você pode não conseguir entrar de novo agora. ${soPops() ? "Para continuar estudando os POPs" : "Para continuar registrando o ponto"}, fique conectado.</p><div class="row"><button class="primary" id="pFicar" type="button">Continuar conectado</button><button class="ghost" id="pSairJa" type="button">Sair mesmo assim</button></div></section>`;
+    document.getElementById("pFicar").onclick = () => { PONTO.saindo = false; pontoAbrir(); }; document.getElementById("pSairJa").onclick = () => pontoSair(true); return;
   }
-  pontoEncerrar(PONTO.token); PONTO.token = ""; localStorage.removeItem("ara_ponto"); acessoMudou(); pontoLogin();
+  PONTO.saindo = false; pontoEncerrar(PONTO.token); PONTO.token = ""; localStorage.removeItem("ara_ponto"); acessoMudou(); pontoLogin();
 }
 
 // Troca da própria senha. Vale também para a leitura de POPs e as regras do condomínio, que usam o mesmo login.

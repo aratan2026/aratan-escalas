@@ -1,6 +1,6 @@
 // Teste da atualização automática: o app fica aberto numa versão antiga, o servidor publica outra e a pessoa volta ao app.
 // Uso: node teste-atualizar.cjs
-const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('./destravado.cjs'); const http = require('http'), fs = require('fs'), path = require('path');
 const RAIZ = path.resolve(__dirname, '../../..'), ATUAL = JSON.parse(fs.readFileSync(path.join(RAIZ, 'pops/versao.json'), 'utf8')).v;
 let no = 'a'.repeat(12), atraso = 0, atrasada = false, paginas = 0;   // versão que o servidor entrega; demora da página; versao.json na frente da página
 const srv = http.createServer((q, s) => {

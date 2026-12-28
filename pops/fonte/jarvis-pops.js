@@ -45,13 +45,14 @@
   J.montar({
     base: innerWidth < 760 ? 88 : 16, // no celular, acima do menu de baixo
     saudacao: 'Olá! Descreva a ocorrência e eu indico o POP e leio os passos.',
-    dicas: ['Morador embriagado no bloco B', 'Cheiro de gás no hall', 'Ler todos os passos', 'Abrir escalas', 'O que você faz?'],
+    dicas: ['Morador embriagado no bloco B', 'Cheiro de gás no hall', 'Ler todos os passos'].concat(soPops() ? [] : ['Abrir escalas'], ['O que você faz?']),
     processar: function (texto, cmd) {
       var n = J.norm(texto);
       if (cmd && cmd.tipo === 'ajuda') return { fala: J.ajudaGeral() };
       if (cmd && cmd.tipo === 'sair') return { fala: 'Aqui não há login. Para trocar de aplicativo, diga "abrir escalas".' };
       if (cmd && cmd.tipo === 'navegar') {
         if (cmd.destino.id === 'pops') return { fala: 'Você já está no Assistente de POPs. Descreva a ocorrência.' };
+        if (soPops() && !acessoDiretoria()) return { fala: 'Por enquanto, só o estudo dos POPs está liberado.' };
         if (cmd.destino.id === 'escala') return { fala: 'Abrindo o Gerador de Escalas.', depois: function () { location.href = '../'; } };
         return { fala: 'Essa área fica no aplicativo Registro, da diretoria.' };
       }
@@ -59,7 +60,7 @@
         return window.__ultimoResultado ? fala(window.__ultimoResultado, true) : { fala: 'Primeiro descreva a ocorrência.' };
       }
       if (/\b(copiar|copia|copie)\b.*\bregistro\b/.test(n)) {
-        var b = $('#copiar'); if (!b) return { fala: 'Primeiro descreva a ocorrência.' };
+        var b = $('#copiar'); if (!b && soPops() && !acessoDiretoria()) return { fala: 'Por enquanto, só o estudo dos POPs está liberado.' }; if (!b) return { fala: 'Primeiro descreva a ocorrência.' };
         b.click(); return { fala: 'Registro copiado. Agora é só colar no WhatsApp da Gerência.' };
       }
       var relato = cmd && cmd.tipo === 'ocorrencia' ? cmd.relato : texto;

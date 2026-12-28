@@ -10,7 +10,7 @@ const TIPOS_DOC = { convencao: "Convenção do condomínio", regimento: "Regimen
 const CONV = { modo: "", login: null, codigo: localStorage.getItem("ara_codigo") || "", condos: null, condo: null, dist: null, trechos: null, gps: "", erro: "", carregando: false };
 
 // O que a pessoa consulta fica guardado no aparelho e reaparece sem internet, com a hora da cópia em "copia". Só vale para o mesmo acesso e some ao sair.
-const CONV_COPIA = ["pops_minhas_regras", "leitura_situacao", "leitura_guardar", "prova_ranking", "prof_listar"];
+const CONV_COPIA = ["pops_minhas_regras", "leitura_situacao", "leitura_guardar", "prova_ranking", "prof_listar", "pops_leituras_minhas"];
 async function convRpc(fn, args, sair, chave){
   if (!CONV_COPIA.includes(fn) || !args.p_token) return convPedir(fn, args, sair, chave);
   let t;
@@ -31,7 +31,7 @@ const convApagarCopias = () => filaOp("meta", "readwrite", l => l.delete(COPIAS(
 // Com internet, busca por trás o que falta ou está velho, para as telas abrirem sem conexão.
 async function convPreparar(){
   const token = convToken(); if (!token || navigator.onLine === false) return;
-  for (const fn of CONV_COPIA) {
+  for (const fn of soPops() ? ["pops_leituras_minhas"] : CONV_COPIA) {
     const c = await filaMeta("copia:" + fn).catch(() => null), h = { pops_minhas_regras: 12, prof_listar: 12, prova_ranking: 3 }[fn] || 0;
     if (!c || c.token !== token || Date.now() - c.em > h * 36e5) try { await convRpc(fn, { p_token: token }); } catch (e) {}
   }
@@ -72,6 +72,7 @@ function convToken(){ return (typeof PONTO !== "undefined" && PONTO.token) || lo
 function convLimparLogin(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); convApagarCopias(); }
 
 async function convIniciar(){
+  if (soPops()) { Object.assign(CONV, { modo: "", login: null, condo: null, trechos: null, erro: "" }); $("#conv").innerHTML = ""; return; }   // travado: sem as regras do condomínio
   CONV.erro = ""; CONV.carregando = true; convPintar();
   let r;
   try { r = await convRpc("pops_minhas_regras", { p_token: convToken() }); }

@@ -1,6 +1,6 @@
 // Teste de quem pode ver os POPs: visitante, colaborador, diretoria e sócio, com as funções SQL de verdade (Postgres local).
 // Uso: sh teste-ponto.sh --so-criar && POPS_JSON=... node teste-acesso.cjs
-const { chromium } = require('playwright'); const { spawnSync } = require('child_process');
+const { chromium } = require('./destravado.cjs'); const { spawnSync } = require('child_process');
 const http = require('http'), fs = require('fs'), path = require('path');
 const RAIZ = path.resolve(__dirname, '../../..'), PG = process.env.PONTO_PG || '/tmp/pontopg', OUT = '/tmp/ghtest'; fs.mkdirSync(OUT, { recursive: true });
 const srv = http.createServer((q, s) => { let f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(8774);

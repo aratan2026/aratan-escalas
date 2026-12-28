@@ -115,7 +115,7 @@ async function profCarregar(){
 
 // ---------- No resultado do relato ----------
 async function profRelato(orig){
-  const el = document.getElementById("profRelato"); if (!el) return;
+  const el = document.getElementById("profRelato"); if (!el || soPops()) return;
   const areas = profAreasDoRelato(orig), nomes = areas.join(", ");
   const caixa = h => { el.innerHTML = `<section class="card"><div class="kicker">Profissionais validados</div>${h}</section>`; };
   let r;

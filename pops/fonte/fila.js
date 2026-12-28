@@ -24,6 +24,8 @@ const CIENTES = () => IDBKeyRange.bound("ciente:", "ciente:\uffff"), COPIAS = ()
 const cientesLer = () => filaOp("meta", "readonly", l => l.getAll(CIENTES()));
 const cienteGuardar = c => filaMetaGuardar("ciente:" + c.chave, c);
 const cienteApagar = c => filaOp("meta", "readwrite", l => l.delete("ciente:" + c.chave));
+// POP lido no estudo (estudo.js): espera em "meta" ("lido:...") até o servidor receber.
+const LIDOS = () => IDBKeyRange.bound("lido:", "lido:\uffff"), lidosLer = () => filaOp("meta", "readonly", l => l.getAll(LIDOS()));
 const filaFalta = i => !i.enviado && !i.invalido;
 
 async function filaChamar(srv, fn, args){
@@ -57,10 +59,17 @@ async function filaEnviarAgora(){
         if (r.ok || r.erro === "dados") { await cienteApagar(c); break; }
       }
     }
+    for (const c of await lidosLer()) {
+      const tokens = [...new Set([acesso && c.numero && acesso.numero === c.numero ? acesso.token : c.token, c.token])];
+      for (const token of tokens) {
+        const r = await filaChamar(srv, "pops_leitura_registrar", { p_token: token, p_dados: c.dados, p_agora: new Date().toISOString() });
+        if (r.ok || r.erro === "dados") { await filaOp("meta", "readwrite", l => l.delete("lido:" + c.dados.chave)); break; }
+      }
+    }
     // Quem tocou em Sair com ponto guardado só tem o acesso encerrado depois do envio.
     const sair = (await filaMeta("sair")) || [];
     if (sair.length) {
-      const usados = [...(await filaLer()).filter(filaFalta), ...await cientesLer()].map(i => i.token);
+      const usados = [...(await filaLer()).filter(filaFalta), ...await cientesLer(), ...await lidosLer()].map(i => i.token);
       for (const t of sair.filter(t => !usados.includes(t))) await filaChamar(srv, "ponto_sair", { p_token: t });
       await filaMetaGuardar("sair", sair.filter(t => usados.includes(t)));
     }

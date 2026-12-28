@@ -1,6 +1,6 @@
 // Teste do aplicativo inteiro sem internet: colaborador (POP do dia, ranking, profissionais, regras) e diretoria (consultas, lançamentos, comprovante, cadastros). Nomes e valores de mentira.
 // Uso: sh teste-ponto.sh --so-criar && node teste-tudo-offline.cjs
-const { chromium } = require('playwright'); const { spawnSync } = require('child_process');
+const { chromium } = require('./destravado.cjs'); const { spawnSync } = require('child_process');
 const http = require('http'), fs = require('fs'), path = require('path');
 const RAIZ = path.resolve(__dirname, '../../..'), PG = process.env.PONTO_PG || '/tmp/pontopg', OUT = '/tmp/ghtest'; fs.mkdirSync(OUT, { recursive: true });
 const srv = http.createServer((q, s) => { let f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(8781);
@@ -11,7 +11,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), jwt = `
 let falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ ') + n); if (!c) falhas++; };
 (async () => {
   for (const a of ['supabase-leitura.sql', 'supabase-provinha.sql', 'supabase-pops-login.sql', 'supabase-profissionais.sql', 'supabase-contabilidade.sql', 'supabase-solutions.sql']) sql(fs.readFileSync(path.join(__dirname, a), 'utf8'));
-  require('./textos-teste.cjs').carregar(sql);
+  require('./textos-teste.cjs').carregar(sql); sql(fs.readFileSync(path.join(__dirname, 'supabase-so-pops.sql'), 'utf8')); sql('update app_config set so_pops = false');
   const pop = (n) => ({ code: `POP-ARA-90${n}`, title: `Teste ${n}`, objetivo: 'Texto de teste.', etapas: [['Porteiro', 'Fazer.']] });
   sql(`insert into auth.users values ('${ADM}','diretoria@aratan.com'); insert into admins values ('${ADM}','Dir'); insert into condominios (id,nome,latitude,longitude,raio_m) values ('${C1}','Residencial Jardins',-7.1195,-34.845,200);
     set request.jwt.claim.sub='${ADM}'; select ponto_salvar_colaborador(null,'Roberto Silva','roberto','segredo1','${C1}',true); update ponto_colaboradores set cargo='gerente'; select leitura_liberar('${JSON.stringify([1, 2, 3].map(pop))}');
