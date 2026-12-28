@@ -28,6 +28,18 @@ async function pontoRpc(fn, args){
 function pontoParar(){ PONTO.vez++; }
 function pontoSessaoCaiu(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); acessoMudou(); pontoLogin("Seu acesso expirou. Entre de novo."); }
 
+// Vigia da hora com o app aberto: compara o relógio do celular com o cronômetro interno (ver relogioVer, em fila.js).
+// Com a tela apagada o cronômetro pode parar. Por isso, relógio à frente só conta como mudança se o app não saiu da tela; relógio para trás conta sempre.
+const RELOGIO = { pagina: Math.random().toString(36).slice(2), hora: Date.now(), cron: performance.now(), saiu: true, ancora: null };
+async function relogioVigiar(){
+  const agora = Date.now(), cron = performance.now(), esperado = RELOGIO.hora + cron - RELOGIO.cron, dif = agora - esperado;
+  const adiantou = !RELOGIO.saiu && dif > RELOGIO_FOLGA; RELOGIO.saiu = document.hidden;
+  if (dif > 0 || dif < -RELOGIO_FOLGA) { RELOGIO.hora = agora; RELOGIO.cron = cron; }
+  if (PONTO.token) try { await relogioVer(esperado, adiantou); } catch (e) {}
+}
+relogioVigiar(); setInterval(relogioVigiar, 10000);
+document.addEventListener("visibilitychange", () => { RELOGIO.saiu = true; relogioVigiar(); });
+
 async function pontoAbrir(){
   if (PONTO.token && PONTO.destino === "entrar") { location.hash = ""; return; }
   if (PONTO.token && telaTravada(PONTO.destino)) { if (!PONTO.saindo) location.hash = ""; return; }
@@ -54,12 +66,13 @@ async function pontoAtualizar(){
     if (!rede && c) throw Object.assign(new Error(), { semRede: true });
     const token = PONTO.token, s = await pontoRpc("ponto_situacao", { p_token: token });
     if (!s.ok) return null;
-    PONTO.relogio = s.agora ? new Date(s.agora) - Date.now() : 0;
+    PONTO.relogio = s.agora ? new Date(s.agora) - Date.now() : 0; RELOGIO.ancora = { hora: Date.now(), cron: performance.now() };
     if (token === PONTO.token) {
       localStorage.setItem(PONTO_CACHE, JSON.stringify({ token, relogio: PONTO.relogio, sit: s }));
       try {
         await filaMetaGuardar("servidor", { url: SB_URL, chave: SB_KEY }); await filaMetaGuardar("acesso", { numero: s.numero, token });
         for (const i of itens) if (i.enviado) await filaApagar(i.n);
+        if (!(await filaLer()).some(filaFalta)) await filaMetaGuardar("vigia", { visto: Date.now(), saltos: [] });   // hora conferida com o servidor e nada esperando: começa de novo
       } catch (e) {}
     }
     itens = (await pontoGuardados(s.numero)).filter(i => !i.invalido); if (itens.some(filaFalta)) pontoSincronizar();
@@ -171,7 +184,7 @@ function pontoTela(){
       <p class="muted">Esteja no posto e uniformizado. O app confere sua localização e registra a hora. Ligue a localização do celular e permita quando ele pedir.</p></section>
     <section class="card"><div class="kicker">Meus últimos 15 dias</div>${grupos.length ? grupos.reverse().map(g => `<div class="p-dia"><b>${pontoDia(g.r[0].momento)}</b><div>${g.r.map(r => `<span>${PONTO_TIPOS[r.tipo]} <b>${pontoHora(r.momento)}</b></span>`).join("")}</div></div>`).join("") : `<p class="muted">Seus registros vão aparecer aqui.</p>`}</section>
     <section class="card"><button class="ghost" id="pSenha" type="button" style="width:100%">${ic("chave")}Trocar minha senha</button><button class="ghost" id="pBio" type="button" style="width:100%;margin-top:10px" hidden></button></section>
-    <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento, o horário e, se for o caso, o aviso de horário com o seu ciente, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência. Se o celular estiver sem internet, o registro fica guardado nele e é enviado depois, com essa informação.</p></details></section>`;
+    <section class="card"><details><summary>Como seus dados são usados</summary><p class="muted">A cada registro, a ARATAN guarda sua localização naquele momento, o horário e, se for o caso, o aviso de horário com o seu ciente, só para controlar a jornada e a presença no posto. A localização não é acompanhada fora do registro. Se você tentar registrar fora do posto, fica anotada a distância, sem o lugar. Só a diretoria acessa. Dúvidas ou correções: fale com a Gerência. Se o celular estiver sem internet, o registro fica guardado nele e é enviado depois, com essa informação. Se a hora do celular for mudada, isso também fica anotado.</p></details></section>`;
   const vez = PONTO.vez, rel = setInterval(() => vez === PONTO.vez && document.getElementById("pLembrete") ? pontoLembrete() : clearInterval(rel), 15000); pontoLembrete(); relogioTique(); localConferir(true);
   leituraAviso(document.getElementById("pLeitura"));
   pontoEl().querySelectorAll("[data-ponto]").forEach(b => b.onclick = () => pontoComecar(b.dataset.ponto));
@@ -237,12 +250,12 @@ function pontoErro(msg, denovo, local){
 function pontoGps(ms){
   return new Promise((ok, falha) => {
     if (!navigator.geolocation) return falha(new Error("Este aparelho não informa a localização."));
-    const l = []; let id, fim = false, dif = null, t3;
+    const l = []; let id, fim = false, dif = null, sinal = -Infinity, t3;
     const parar = () => { if (fim) return; fim = true; navigator.geolocation.clearWatch(id); clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
       if (!l.length) return falha(t3 ? Object.assign(new Error("A localização do celular parece desligada. Toque em Tentar de novo e ligue quando o celular pedir, ou siga este caminho:"), { local: "desligada" }) : new Error("Não consegui a localização. Ligue a localização do celular, vá para um lugar aberto e tente de novo."));
-      const m = l.reduce((a, b) => b[2] < a[2] ? b : a); ok({ lat: m[0], lng: m[1], prec: m[2], leituras: l.slice(-60), dif }); };
+      const m = l.reduce((a, b) => b[2] < a[2] ? b : a); ok({ lat: m[0], lng: m[1], prec: m[2], leituras: l.slice(-60), dif, firme: pontoGpsFirme() }); };
     const t1 = setTimeout(() => { if (l.length) parar(); }, ms), t2 = setTimeout(parar, navigator.onLine === false ? 60000 : 25000);   // sem internet, o GPS demora mais para achar os satélites
-    id = navigator.geolocation.watchPosition(p => { const c = p.coords; dif = Math.round(p.timestamp - Date.now()); l.push([c.latitude, c.longitude, c.accuracy, c.altitude]); if (performance.now() - t0 > ms) parar(); },
+    id = navigator.geolocation.watchPosition(p => { const c = p.coords; PONTO.sinais = [...(PONTO.sinais || []), [p.timestamp, performance.now()]].slice(-60); if (p.timestamp >= sinal) { sinal = p.timestamp; dif = Math.round(p.timestamp - Date.now()); } l.push([c.latitude, c.longitude, c.accuracy, c.altitude]); if (performance.now() - t0 > ms) parar(); },
       async e => {
         if (e.code === 2 && !t3 && !l.length) t3 = setTimeout(() => { if (!l.length) parar(); }, navigator.onLine === false ? 60000 : 8000);   // pode ser só demora: dá um tempo antes de desistir
         if (e.code !== 1 || fim) return;
@@ -255,8 +268,14 @@ function pontoGps(ms){
   });
 }
 
+// A hora do GPS só corrige o ponto se ela anda junto com o cronômetro. Uma leitura antiga, guardada pelo celular, fica parada e não serve.
+function pontoGpsFirme(){
+  const s = PONTO.sinais || [], b = s[s.length - 1]; if (!b) return false;
+  return s.some(a => b[1] - a[1] >= 800 && b[1] - a[1] < 120000 && Math.abs((b[0] - a[0]) - (b[1] - a[1])) < 1500 && b[0] - a[0] >= 500);
+}
+
 async function pontoComecar(tipo){
-  pontoParar(); const vez = PONTO.vez;
+  pontoParar(); PONTO.sinais = []; const vez = PONTO.vez;
   pontoEl().innerHTML = `<section class="hero p-espera">${pontoRadar}<div class="kicker">${PONTO_TIPOS[tipo]}</div><h1>Conferindo sua localização…</h1><p class="lead">Aguarde alguns segundos. Se o celular perguntar, permita a localização.</p></section>`;
   try {
     const g = await pontoGps(3000); if (vez !== PONTO.vez) return;
@@ -283,9 +302,11 @@ function pontoChecarLocal(tipo, g){
   return r;
 }
 async function pontoGuardar(tipo, g, leituras, ciente){
-  const c = pontoCache();
+  const c = pontoCache(); await relogioVigiar();
   await filaMetaGuardar("servidor", { url: SB_URL, chave: SB_KEY });
-  await filaGuardar({ numero: c.sit.numero, token: PONTO.token, dados: { chave: pontoChave(), tipo, em: new Date().toISOString(), relogio_ms: PONTO.relogio, visto: c.sit.agora, gps_dif_ms: g.dif,
+  // "prova": desde a última conversa com o servidor, nesta mesma página, relógio e cronômetro andaram juntos.
+  const cron = performance.now(), a = RELOGIO.ancora, prova = !!a && Math.abs(Date.now() - a.hora - (cron - a.cron)) < RELOGIO_FOLGA;
+  await filaGuardar({ numero: c.sit.numero, token: PONTO.token, pagina: RELOGIO.pagina, cron, dados: { prova, gps_firme: g.firme, chave: pontoChave(), tipo, em: new Date().toISOString(), relogio_ms: PONTO.relogio, visto: c.sit.agora, gps_dif_ms: g.dif,
     lat: g.lat, lng: g.lng, prec: g.prec, aparelho: pontoAparelho(), leituras: leituras.concat(g.leituras).slice(-60), ciente: ciente ? { texto: ciente.texto, motivo: ciente.motivo } : null } });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   pontoSincronizar();

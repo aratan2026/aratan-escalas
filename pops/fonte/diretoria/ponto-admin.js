@@ -2,7 +2,7 @@
 export const TIPOS = { entrada: 'Entrada', almoco_saida: 'Saída p/ almoço', almoco_volta: 'Volta do almoço', saida: 'Saída' };
 const ALERTAS = {
   gps_repetido: 'GPS idêntico ao de outro dia', gps_artificial: 'GPS com valor fora do comum', gps_parado: 'GPS sem nenhuma variação',
-  estava_longe: 'Estava longe do posto poucos minutos antes', fora_da_area: 'Feito sem internet e fora da área do posto', relogio: 'Relógio do celular pode ter sido alterado',
+  estava_longe: 'Estava longe do posto poucos minutos antes', fora_da_area: 'Feito sem internet e fora da área do posto', relogio: 'Hora do celular alterada ou errada',
   aparelho_diferente: 'Usou um celular diferente do último registro',
 };
 export const CARGOS = { colaborador: 'Colaborador', supervisor: 'Supervisor', gerente: 'Gerente' };
@@ -110,7 +110,7 @@ export async function abaRegistros(el, sb) {
     js.forEach((j) => { j.seguidos = j.fora ? seq.get(`${j.colaborador_id}|${diaISO(new Date(j.inicio))}`) || 1 : 0; });
     js = js.filter((j) => !ver || (ver === 'fora' ? j.fora : j.avaliada && !j.fora));
     lista.innerHTML = js.length ? js.map((j) => { const s = situacao(j); return `<section class="card rJ ${j.fora ? 'rFora' : j.avaliada ? 'rCerto' : ''}"><div class="rTop"><div><b>${esc(j.colaborador)}</b>${j.fora ? ` <span class="tag tRuim">${seguidosTxt(j.seguidos)}</span>` : j.avaliada ? ' <span class="tag tBom">No horário</span>' : ''}<div class="muted">${dia(j.inicio)} · ${cargoTxt(j.cargo)}${esc(j.condominio)}</div></div><div class="rSit"><span class="tag ${s === 'Completa' ? '' : 'gold'}">${s}</span>${j.minutos != null ? `<b>${horas(j.minutos)}</b>` : ''}</div></div>
-      <div class="rM">${Object.keys(TIPOS).map((t) => (j[t] ? `<button type="button" class="ghost" data-reg="${j[t].id}"${j[t].situacao ? ' data-fora' : ''}><span>${TIPOS[t]}</span><b>${hora(j[t].momento)}</b>${j[t].situacao ? `<i>${desvioTxt(j[t])}</i>` : ''}${j[t].offline ? '<small class="semNet">sem internet</small>' : ''}</button>` : `<div class="rVazio"><span>${TIPOS[t]}</span><b>--:--</b></div>`)).join('')}</div>
+      <div class="rM">${Object.keys(TIPOS).map((t) => (j[t] ? `<button type="button" class="ghost" data-reg="${j[t].id}"${j[t].situacao ? ' data-fora' : ''}><span>${TIPOS[t]}</span><b>${hora(j[t].momento)}</b>${j[t].situacao ? `<i>${desvioTxt(j[t])}</i>` : ''}${j[t].offline ? '<small class="semNet">sem internet</small>' : ''}${j[t].alertas.includes('relogio') ? '<small class="semNet horaMud">hora alterada</small>' : ''}</button>` : `<div class="rVazio"><span>${TIPOS[t]}</span><b>--:--</b></div>`)).join('')}</div>
       ${j.regs.length > Object.keys(TIPOS).filter((t) => j[t]).length ? `<div class="muted">Há marcações repetidas: ${j.regs.map((r) => `${TIPOS[r.tipo]} ${hora(r.momento)}`).join(', ')}.</div>` : ''}
       ${j.alertas.length ? `<div class="alert amber" style="margin-top:10px"><b>Conferir</b>${j.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}.</div>` : ''}<div class="rDet"></div></section>`; }).join('') : '<div class="card">Nenhum registro nesse período.</div>';
     const regs = new Map(data.registros.map((r) => [String(r.id), r]));
@@ -121,7 +121,14 @@ export async function abaRegistros(el, sb) {
   await buscar();
 }
 const semNet = (r) => (r.offline ? `<div class="semNetD"><b>Celular sem internet</b>Neste momento o celular estava sem internet. A hora e o local foram gravados no aparelho e chegaram ao sistema em ${dia(r.recebido_em)} às ${hora(r.recebido_em)}.</div>` : '');
-// Sem ciente só acontece no ponto sem internet, se a jornada mudou enquanto o celular estava desconectado.
+// Hora do ponto sem internet: alterada (o que mudou), conferida com o servidor, ou só a do celular, sem sinal de mudança.
+const horaCel = (r) => {
+  const x = r.offline && r.relogio; if (!x) return '';
+  const q = (iso) => `${dia(iso)} ${hora(iso)}`, s = (x.saltos || []).filter((k) => k.de && k.para);
+  if (r.alertas.includes('relogio')) return `<div class="alert red" style="margin-top:10px"><b>Hora do celular alterada ou errada</b>${x.corrigida ? `O celular marcava ${q(x.celular)}. O ponto ficou com a hora do GPS, que não depende do relógio do celular: ${q(r.momento)}.` : `O celular marcava ${q(x.celular)} no registro. Confirme com a supervisão do posto a que horas a pessoa chegou ou saiu.`}${s.length ? `<br>Mudança percebida: ${s.map((k) => `de ${q(k.de)} para ${q(k.para)}`).join('; ')}.` : ''}</div>`;
+  return `<div class="muted">${x.prova ? 'Hora conferida: o relógio do celular bateu com o do sistema.' : 'Hora do celular, sem nenhum sinal de alteração.'}</div>`;
+};
+// Sem ciente só acontece no ponto sem internet, se a jornada mudou enquanto o celular estava desconectado ou se a hora foi corrigida.
 const cienteEm = (r) => (r.ciente_em ? `Ciente em ${dia(r.ciente_em)} às ${hora(r.ciente_em)}` : 'Sem ciente: o celular estava sem internet e não mostrou o aviso');
 const ciencia = (r) => (r.situacao ? `<div class="alert red" style="margin-top:10px"><b>${desvioTxt(r)} do previsto (${esc(r.previsto)})</b>${r.aviso ? `${esc(r.aviso)}<br>` : ''}<b style="margin-top:6px">${cienteEm(r)}</b>${!r.ciente_em ? '' : r.motivo ? `Motivo informado: ${esc(r.motivo)}` : 'Não informou motivo.'}</div>` : r.previsto ? `<div class="muted">Previsto: ${esc(r.previsto)}. Dentro da tolerância.</div>` : '');
 
@@ -136,7 +143,7 @@ function evidencia(rec, js) {
 }
 function detalhe(el, r) {
   const mapa = `https://www.google.com/maps/search/?api=1&query=${r.latitude},${r.longitude}`;
-  el.innerHTML = `<div class="rLocal"><b>${TIPOS[r.tipo]} · ${dia(r.momento)} às ${hora(r.momento)}</b><div class="muted">Registro nº ${r.id}<br>A ${dist(r.distancia)} do ponto central do condomínio (margem do GPS: ${dist(r.precisao)})</div>${semNet(r)}<a class="dLink" href="${mapa}" target="_blank" rel="noopener">${ic('local')}Ver no mapa</a>${ciencia(r)}${r.alertas.length ? `<div class="conv-erro">${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}</div>` : ''}</div>`;
+  el.innerHTML = `<div class="rLocal"><b>${TIPOS[r.tipo]} · ${dia(r.momento)} às ${hora(r.momento)}</b><div class="muted">Registro nº ${r.id}<br>A ${dist(r.distancia)} do ponto central do condomínio (margem do GPS: ${dist(r.precisao)})</div>${semNet(r)}${horaCel(r)}<a class="dLink" href="${mapa}" target="_blank" rel="noopener">${ic('local')}Ver no mapa</a>${ciencia(r)}${r.alertas.length ? `<div class="conv-erro">${r.alertas.map((a) => esc(ALERTAS[a] || a)).join('; ')}</div>` : ''}</div>`;
 }
 export const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
 export function csv(js) {

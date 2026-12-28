@@ -26,6 +26,25 @@ const cienteGuardar = c => filaMetaGuardar("ciente:" + c.chave, c);
 const cienteApagar = c => filaOp("meta", "readwrite", l => l.delete("ciente:" + c.chave));
 // POP lido no estudo (estudo.js): espera em "meta" ("lido:...") até o servidor receber.
 const LIDOS = () => IDBKeyRange.bound("lido:", "lido:\uffff"), lidosLer = () => filaOp("meta", "readonly", l => l.getAll(LIDOS()));
+// Vigia da hora do celular. Tempo só anda para a frente: se o relógio marca menos do que já marcou, a hora foi mudada. Fica guardado em "meta" e segue junto com o ponto,
+// mesmo que a pessoa volte a hora ao certo antes do envio. "esperado" (só a página tem) é a hora pelo cronômetro interno, que não muda com o relógio.
+const RELOGIO_FOLGA = 120000, relogioIso = ms => { try { return new Date(ms).toISOString(); } catch (e) { return null; } };
+async function relogioVer(esperado, adiantou){
+  const bd = await filaBd();
+  try {
+    return await new Promise((ok, falha) => {
+      const t = bd.transaction("meta", "readwrite"), l = t.objectStore("meta"), q = l.get("vigia"); let mudou = false;
+      q.onsuccess = () => {
+        const agora = Date.now(), v = q.result || { visto: 0, saltos: [] }, antes = adiantou ? esperado : Math.max(v.visto, esperado || 0);
+        mudou = adiantou || agora < antes - RELOGIO_FOLGA;
+        if (mudou) v.saltos = [...v.saltos, { de: relogioIso(antes), para: relogioIso(agora) }].slice(-10);
+        v.visto = mudou ? agora : Math.max(v.visto, agora); l.put(v, "vigia");
+      };
+      t.oncomplete = () => ok(mudou); t.onerror = t.onabort = () => falha(t.error);
+    });
+  } finally { bd.close(); }
+}
+const relogioSaltos = async () => ((await filaMeta("vigia")) || { saltos: [] }).saltos;
 const filaFalta = i => !i.enviado && !i.invalido;
 
 async function filaChamar(srv, fn, args){
@@ -43,11 +62,16 @@ async function filaEnviarAgora(){
   const srv = await filaMeta("servidor"), acesso = await filaMeta("acesso"); let falhou = false;
   if (!srv) return { faltam: (await filaLer()).filter(filaFalta).length, falhou: true };
   try {
-    for (const i of (await filaLer()).filter(filaFalta)) {
+    const pontos = (await filaLer()).filter(filaFalta); let saltos = [];
+    if (pontos.length) { await relogioVer(); saltos = await relogioSaltos(); }
+    for (const i of pontos) {
+      // O cronômetro desde o ponto só vale se a página ainda é a mesma em que ele foi feito.
+      const passou = typeof RELOGIO !== "undefined" && i.pagina === RELOGIO.pagina ? { cron: performance.now() - i.cron, rel: Date.now() - new Date(i.dados.em) } : null;
+      const dados = { ...i.dados, saltos, prova: !!i.dados.prova || !!passou && Math.abs(passou.rel - passou.cron) < RELOGIO_FOLGA };
       // Se a senha mudou depois do ponto, vale o acesso novo da mesma pessoa.
       const tokens = [...new Set([acesso && acesso.numero === i.numero ? acesso.token : i.token, i.token])];
       for (const token of tokens) {
-        const r = await filaChamar(srv, "ponto_registrar_offline", { p_token: token, p_dados: i.dados, p_agora: new Date().toISOString() });
+        const r = await filaChamar(srv, "ponto_registrar_offline", { p_token: token, p_dados: dados, p_agora: new Date().toISOString() });
         if (r.ok) { await filaGuardar({ ...i, enviado: true }); break; }
         if (r.erro === "dados") { await filaGuardar({ ...i, invalido: true }); break; }
       }

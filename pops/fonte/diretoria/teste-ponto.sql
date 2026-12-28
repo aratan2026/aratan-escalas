@@ -156,3 +156,18 @@ reset role;
 select 'O6 alertas, desvio e aviso com o texto lido', alertas @> '{fora_da_area,relogio}', r.situacao='atrasado', desvio_min between 27 and 29, a.texto='Aviso lido no celular' and a.motivo='chuva' and a.ciente_em=r.momento from public.ponto_registros r join public.ponto_avisos a on a.registro_id=r.id where r.chave_offline::text like '%08';
 set role authenticated; select 'O7 diretoria vê a marca', bool_and((e->>'offline')::bool and e->>'recebido_em' is not null) from jsonb_array_elements(public.ponto_consultar(current_date-4,current_date+1,(select x::uuid from v where k='lia'))->'registros') e; reset role;
 set role anon; select 'O8 situação traz posto e textos', public.ponto_situacao(x)->'posto'->>'raio'='200', public.ponto_situacao(x)->'textos' ? 'fim_atrasado', public.ponto_situacao(x)->>'proximo'='almoco_saida' from v where k='tl'; reset role;
+-- hora do celular mudada
+insert into v select 'ivo', public.ponto_salvar_colaborador(null,'Ivo','ivo','abc123','10000000-0000-0000-0000-000000000001',true);
+set role anon; insert into v select 'ti', public.ponto_entrar('ivo','abc123')->>'token';
+create function pg_temp.rel(p_ha interval, p_chave int, p_extra jsonb) returns jsonb language sql as $$
+  select public.ponto_registrar_offline((select x from v where k='ti'), jsonb_build_object('chave','00000000-0000-0000-0000-0000000001'||lpad(p_chave::text,2,'0'),'tipo','entrada','em',now()-p_ha,'relogio_ms',0,'visto',now()-interval '20 hours','gps_dif_ms',0,'lat',-7.119612-p_chave*0.0000041,'lng',-34.845123,'prec',12,'aparelho','cel','leituras','[]'::jsonb)||p_extra, now()) $$;
+select 'R0 grava todos', (pg_temp.rel('10 hours',1,'{"prova":true}')->>'ok')::bool, (pg_temp.rel('8 hours',2,'{"prova":true,"saltos":[{"de":"2026-12-28T10:40:00Z","para":"2026-12-28T10:00:00Z"}]}')->>'ok')::bool,
+  (pg_temp.rel('6 hours',3,'{"gps_dif_ms":2400000,"gps_firme":true}')->>'ok')::bool, (pg_temp.rel('4 hours',4,'{"gps_dif_ms":-600000,"gps_firme":false}')->>'ok')::bool, (pg_temp.rel('-40 minutes',5,'{}')->>'ok')::bool, (pg_temp.rel('2 hours',6,'{"saltos":"x","prova":"talvez","gps_firme":7}')->>'ok')::bool;
+reset role; create temp view rr as select right(chave_offline::text,1)::int n, alertas @> '{relogio}' mudou, round(extract(epoch from now()-momento)/60) ha, relogio->'corrigida'='true' corr, relogio->'prova'='true' prova, relogio->'saltos' saltos from public.ponto_registros where colaborador_id=(select x::uuid from v where k='ivo');
+select 'R1 certo: sem alerta e conferido', not mudou, not corr, prova, ha=600 from rr where n=1;
+select 'R2 voltou a hora ao certo antes de enviar: marcado, com a mudança', mudou, not corr, not prova, jsonb_array_length(saltos)=1 from rr where n=2;
+select 'R3 GPS firme desmente: grava a hora do GPS', mudou, corr, ha=320 from rr where n=3;
+select 'R4 leitura antiga do GPS: marca, mas não troca a hora', mudou, not corr, ha=240 from rr where n=4;
+select 'R5 ponto no futuro: marcado e limitado a agora', mudou, ha=0 from rr where n=5;
+select 'R6 dados estranhos não derrubam o ponto', not mudou, not prova, saltos='[]' from rr where n=6;
+set role authenticated; select 'R7 diretoria recebe os detalhes', count(*)=6, bool_and(e->'relogio' ? 'celular') from jsonb_array_elements(public.ponto_consultar(current_date-4,current_date+1,(select x::uuid from v where k='ivo'))->'registros') e; reset role;
