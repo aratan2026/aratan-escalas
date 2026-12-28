@@ -53,7 +53,7 @@ let falhas = 0; const chk = (n, c) => { console.log((c ? '✅ ' : '❌ ') + n); 
 
   // 1. Colaborador
   await pg.goto(U + '#ponto'); await pg.fill('#pUsu', 'roberto'); await pg.fill('#pSen', 'segredo1'); await pg.click('#pEntrar'); await pg.waitForSelector('[data-ponto=entrada]'); await ir(''); await pg.clock.runFor(5000);
-  chk('com internet, prepara as telas sozinho', await ate(async () => (await copias()) === 5)); chk('preparar não abre a leitura', sql('select count(*) from leitura_pendentes') === '0');
+  chk('com internet, prepara as telas sozinho', await ate(async () => (await copias()) === 6)); chk('preparar não abre a leitura', sql('select count(*) from leitura_pendentes') === '0');
   await rede(false); await ir('#leitura'); await pg.waitForSelector('#lOk'); chk('sem internet: abre o POP do dia', /Sem internet/.test(await t('#ponto')) && /POP-ARA-902/.test(await t('#ponto .code'))); await foto('o1-leitura');
   await pg.evaluate(() => document.getElementById('lFim').scrollIntoView()); await pg.clock.runFor(160000); await pg.check('#lLi'); await pg.click('#lOk'); await pg.waitForSelector('text=Guardado neste celular'); await foto('o2-ciente');
   await ir('#ranking'); await pg.waitForSelector('text=Esta é a cópia de'); chk('sem internet: ranking', /Roberto Silva/.test(await t('.rk'))); await foto('o3-ranking');

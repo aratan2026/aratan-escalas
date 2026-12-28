@@ -6,7 +6,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { lerPdf, dividirEmTrechos, pareceEscaneado, TIPOS_DOC } from './docs-lib.js';
 import { abaColaboradores, abaRegistros, abaAvisos, abaDesvios, abaRegras } from './ponto-admin.js';
-import { abaPainel } from './oper-painel.js';
+import { abaPainel, travado, CONGELADO } from './oper-painel.js';
 import { abaLeitura } from './leitura-admin.js';
 import { abaProvas } from './prova-admin.js';
 import { abaProfissionais } from './prof-admin.js';
@@ -224,6 +224,8 @@ async function carregar() {
   const alvo = document.createElement('div'); alvo.innerHTML = '<div class="card">Carregando…</div>';
   raiz.querySelector('#dConteudo').replaceChildren(alvo);
   if (minha === 'painel') return abaPainel(alvo, sb, (k) => { aba = k; carregar(); window.scrollTo(0, 0); });
+  // Ponto travado: as abas de horário ficam congeladas. As regras continuam abertas, para deixar tudo pronto antes de ativar.
+  if (['registros', 'desvios', 'avisos'].includes(minha) && travado()) { alvo.innerHTML = CONGELADO; return; }
   if (minha === 'registros') return abaRegistros(alvo, sb);
   if (minha === 'avisos') return abaAvisos(alvo, sb);
   if (minha === 'notificacoes') return abaNotificacoes(alvo, sb, convidar);

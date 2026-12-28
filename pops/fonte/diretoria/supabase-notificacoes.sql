@@ -55,6 +55,8 @@ language plpgsql security definer set search_path = public as $$
 declare c record;
 begin
   begin
+    -- Com a trava "só POPs" (supabase-so-pops.sql), ponto antigo que chega de um celular é guardado sem avisar ninguém.
+    if to_regclass('public.app_config') is not null then if (select so_pops from public.app_config where id = 1) then return null; end if; end if;
     if exists (select 1 from public.push_aparelhos where ativo) then
       select url, segredo into c from public.push_config where id = 1;
       perform net.http_post(url := c.url, body := public.push_texto(new.id) || jsonb_build_object('registro', new.id),
