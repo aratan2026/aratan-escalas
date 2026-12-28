@@ -10,7 +10,7 @@ const RESP = { sim: ['Tem', 'sSim'], parcial: ['Em parte', 'sPar'], nao: ['Não 
 const TIPOS = { impressao: { sim: ['Boa', 'sSim'], parcial: ['Regular', 'sPar'], nao: ['Ruim', 'sNao'], na: ['Não deu para avaliar', 'sNa'] }, portaria: { organica: ['Orgânica', 'sInf'], terceirizada: ['Terceirizada', 'sInf'], mista: ['Parte de cada', 'sInf'], na: ['Não tem portaria', 'sNa'] } };
 const respDe = (x) => TIPOS[x.tipo] || RESP, rotulo = (x) => (respDe(x)[x.r] || [x.r, 'sNa']);
 const falha = (r) => r === 'nao' || r === 'parcial';
-const CAMPOS = ['condominio', 'endereco', 'sindico', 'contato', 'responsavel', 'data_visita', 'resumo', 'conclusao', 'respostas'];
+const CAMPOS = ['condominio', 'endereco', 'sindico', 'contato', 'responsavel', 'data_visita', 'resumo', 'conclusao', 'respostas', 'melhorias'];
 const chave = (id) => `ara_sol_${id}`;
 const guardado = (id) => { try { return JSON.parse(localStorage.getItem(chave(id))); } catch { return null; } };
 const guardar = (id, v) => { try { if (v) localStorage.setItem(chave(id), JSON.stringify(v)); else localStorage.removeItem(chave(id)); } catch { /* aparelho sem espaço: segue só com o banco */ } };
@@ -26,7 +26,7 @@ export function juntar(rs, perguntas) {
   return [...ficam, ...perguntas.filter((p) => p.ativa && !tem.has(p.id)).map(nova)].sort((a, b) => a.ordem - b.ordem);
 }
 // Fotos: ficam no espaço privado da diretoria (documentos/solutions/<visita>/), reduzidas no aparelho antes de subir.
-const MAX_FOTOS = 4;
+const MAX_FOTOS = 4, MAX_MELH = 60;
 async function reduzir(arq) {
   const img = await createImageBitmap(arq, { imageOrientation: 'from-image' }), k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -37,7 +37,7 @@ async function enderecos(sb, caminhos) {
   const { data } = await sb.storage.from('documentos').createSignedUrls(caminhos, 3600);
   return new Map((data || []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
 }
-const fotosDe = (rs) => rs.flatMap((x) => x.fotos || []);
+const fotosDe = (rs) => rs.flatMap((x) => x.fotos || []), todasFotos = (v) => [...fotosDe(v.respostas), ...(v.melhorias || []).map((m) => m.foto)];
 const recDe = (x) => (x.rec ?? x.sugestao ?? '').trim(), riscoDe = (x) => (x.risco ?? x.riscoSug ?? '').trim(), tituloDe = (x) => (x.titulo || x.pergunta).trim();
 // O que é urgente ou envolve a segurança das pessoas nunca fica escondido do síndico: a providência sai no relatório.
 const aberto = (x) => x.urgente || x.seg;
@@ -88,10 +88,11 @@ const lerDados = (f) => Object.fromEntries(['condominio', 'endereco', 'sindico',
 // ---------- Visita ----------
 function telaVisita(X, v) {
   const { el, sb } = X; let vez, fila = Promise.resolve(), mexeu = 0;
-  const fechada = !!v.concluida_em, tinha = JSON.stringify(v.respostas); if (!fechada) v.respostas = juntar(v.respostas, X.perguntas);
+  v.melhorias ||= []; const fechada = !!v.concluida_em, tinha = JSON.stringify(v.respostas); if (!fechada) v.respostas = juntar(v.respostas, X.perguntas);
   el.innerHTML = `<button class="sVolta" type="button">${ic('voltar')}Todas as visitas</button>
     <section class="card"><h2>${esc(v.condominio)}</h2><p class="muted">Visita de ${dataBR(v.data_visita)}</p>${quemAssina(v, X)}<div class="sQuemM" role="status"></div>${fechada ? '' : '<div class="l-barra"><i></i></div><p class="sProg"></p><p class="muted sSalvo" role="status"></p>'}
       ${fechada ? '' : `<details><summary>Dados do condomínio</summary><form class="dir-form sDados" style="margin-top:12px">${dados(v, X)}</form></details>`}</section>
+    ${fechada && !v.melhorias.length ? '' : `<section class="card"><details class="sMelh"><summary><b>Fotos de melhorias</b><span class="sCont"></span></summary>${fechada ? '' : `<p class="muted">Fotografe o que precisa melhorar no condomínio e escreva o que fazer em cada foto. Elas ficam guardadas na visita e ainda não saem no relatório do síndico.</p><div class="row"><label class="ghost sFMel" tabindex="0">${ic('mais')}Tirar foto<input type="file" accept="image/*" capture="environment" hidden></label><label class="ghost sFMel" tabindex="0">${ic('mais')}Da galeria<input type="file" accept="image/*" multiple hidden></label></div>`}<div class="sMelM" role="status"></div><div class="dir-form sMelL"></div></details></section>`}
     <div class="sAreas"></div>
     ${fechada ? '' : `<section class="card"><details><summary>${ic('mais')}Adicionar outra pergunta</summary><form class="dir-form sMais" style="margin-top:12px"><label>Assunto<input name="area" required maxlength="60" list="sAssuntos" autocomplete="off"></label><datalist id="sAssuntos">${porArea(v.respostas).map(([a]) => `<option value="${esc(a)}">`).join('')}</datalist><label>Pergunta<input name="pergunta" required maxlength="240" autocomplete="off"></label><label class="cAtivo"><input type="checkbox" name="padrao" checked> Usar também nas próximas visitas</label><button class="ghost" type="submit">Adicionar pergunta</button><div class="sMsg" role="status"></div></form></details></section>
     <section class="card"><h2>Para fechar o relatório</h2><form class="dir-form sFim"><label>Resumo da visita (opcional)<textarea name="resumo" rows="3" placeholder="O que chamou atenção, em poucas linhas">${esc(v.resumo)}</textarea></label><label>Conclusão e próximos passos (opcional)<textarea name="conclusao" rows="3" placeholder="Ex.: por onde a Aratan propõe começar">${esc(v.conclusao)}</textarea></label></form></section>`}
@@ -127,6 +128,35 @@ function telaVisita(X, v) {
     if (arqs.length > MAX_FOTOS) erroF ||= `Cada pergunta aceita até ${MAX_FOTOS} fotos.`;
     cx.innerHTML = extra(x); mostrarFotos(cx, x.fotos || []); m().innerHTML = erroF ? `<div class="conv-erro">${erroF}</div>` : '';
   };
+  // Melhorias: uma foto por item, com o texto do que fazer. A foto que não subiu fica na memória para tentar de novo.
+  let esperam = [], enviando = false;
+  const pintarMelh = () => {
+    const l = $('.sMelL'); if (!l) return;
+    $('.sMelh .sCont').textContent = v.melhorias.length ? `${v.melhorias.length} ${v.melhorias.length === 1 ? 'foto' : 'fotos'}` : 'Nenhuma';
+    l.innerHTML = v.melhorias.map((m, i) => `<div class="sMel"><span class="sFoto"><img data-foto="${esc(m.foto)}" alt="Melhoria ${i + 1}"></span>${fechada ? `<p>${m.texto ? texto(m.texto) : '<span class="muted">Sem descrição.</span>'}</p>` : `<div><label>O que melhorar e onde<textarea rows="3" data-m="${i}" placeholder="Ex.: pintar a parede do hall do bloco B">${esc(m.texto)}</textarea></label><button class="conv-sair" type="button" data-tm="${i}">Apagar esta foto</button></div>`}</div>`).join('');
+    mostrarFotos(l, v.melhorias.map((m) => m.foto));
+  };
+  const enviarMelh = async (arqs) => {
+    if (enviando) { esperam.push(...arqs); return; }
+    const m = $('.sMelM'), vaga = Math.max(0, MAX_MELH - v.melhorias.length); let ruins = 0; const passou = arqs.length > vaga, volta = []; enviando = true;
+    for (const [i, a] of arqs.slice(0, vaga).entries()) {
+      m.textContent = arqs.length > 1 ? `Enviando a foto ${i + 1} de ${Math.min(arqs.length, vaga)}…` : 'Enviando a foto…'; let b;
+      try { b = await reduzir(a); } catch { ruins++; continue; }
+      const c = `solutions/${v.id}/${crypto.randomUUID()}.jpg`, up = await sb.storage.from('documentos').upload(c, b, { contentType: 'image/jpeg' }).catch((error) => ({ error }));
+      if (up.error) volta.push(a); else { v.melhorias.push({ foto: c, texto: '' }); mudou(); pintarMelh(); }
+    }
+    enviando = false; const novas = esperam; esperam = volta; if (!el.contains(m)) return;
+    m.innerHTML = `${volta.length ? `<div class="conv-erro">${volta.length === 1 ? 'Uma foto não subiu' : `${volta.length} fotos não subiram`}. Não feche o aplicativo: quando a internet voltar, toque em enviar de novo.</div><button class="ghost" type="button" data-denovo>Enviar de novo</button>` : ''}${ruins ? '<div class="conv-erro">Não consegui abrir uma das imagens. Tente em JPG ou PNG.</div>' : ''}${passou ? `<div class="conv-erro">Cada visita aceita até ${MAX_MELH} fotos de melhorias.</div>` : ''}`;
+    const d = m.querySelector('[data-denovo]'); if (d) d.onclick = () => { const x = esperam; esperam = []; enviarMelh(x); };
+    if (novas.length) { esperam = []; await enviarMelh([...volta, ...novas]); }
+  };
+  if ($('.sMelh')) {
+    pintarMelh(); const cx = $('.sMelh');
+    cx.onchange = (e) => { if (e.target.type !== 'file') return; const a = [...e.target.files]; e.target.value = ''; if (a.length) enviarMelh(a); };
+    cx.oninput = (e) => { const i = e.target.dataset.m; if (i !== undefined) { v.melhorias[i].texto = e.target.value; mudou(); } };
+    // Dois toques para tirar: a descrição vai junto e não volta.
+    cx.onclick = (e) => { const b = e.target.closest('[data-tm]'); if (!b) return; if (!b.dataset.certo) { b.dataset.certo = '1'; b.textContent = 'Toque de novo para apagar a foto e o texto'; return; } const [m] = v.melhorias.splice(+b.dataset.tm, 1); mudou(); pintarMelh(); sb.storage.from('documentos').remove([m.foto]); };
+  }
   const pintar = (abrir) => {
     const abertas = new Set([...el.querySelectorAll('.sArea[open]')].map((d) => d.dataset.area)), areas = porArea(v.respostas), primeira = areas.find(([, xs]) => xs.some((x) => !x.r))?.[0];
     $('.sAreas').innerHTML = areas.map(([a, xs]) => `<section class="card"><details class="sArea" data-area="${esc(a)}"${abertas.has(a) || a === abrir || (!abertas.size && a === primeira) ? ' open' : ''}><summary><b>${esc(a)}</b><span class="sCont">${fechada ? `${xs.filter((x) => x.r).length} de ${xs.length}` : ''}</span></summary>${xs.map((x) => { const i = v.respostas.indexOf(x);
@@ -148,7 +178,7 @@ function telaVisita(X, v) {
   $('.sExc').onclick = () => {
     msg.innerHTML = `<div class="alert red" role="alert"><b>Excluir a visita ao ${esc(v.condominio)}?</b>As respostas e as fotos são apagadas e não dá para desfazer.<div class="row"><button class="primary sDelS" type="button">Sim, excluir</button><button class="ghost sDelN" type="button">Cancelar</button></div></div>`;
     $('.sDelN').onclick = () => { msg.innerHTML = ''; };
-    $('.sDelS').onclick = async () => { clearTimeout(vez); await fila; const { error } = await sb.from('sol_visitas').delete().eq('id', v.id); if (error) return erro(error.message); const fs = fotosDe(v.respostas); if (fs.length) await sb.storage.from('documentos').remove(fs); clearTimeout(vez); guardar(v.id, null); recarregar(X, `<div class="alert green"><b>Visita excluída</b>${esc(v.condominio)}</div>`); };
+    $('.sDelS').onclick = async () => { clearTimeout(vez); await fila; const { error } = await sb.from('sol_visitas').delete().eq('id', v.id); if (error) return erro(error.message); const fs = todasFotos(v); if (fs.length) await sb.storage.from('documentos').remove(fs); clearTimeout(vez); guardar(v.id, null); recarregar(X, `<div class="alert green"><b>Visita excluída</b>${esc(v.condominio)}</div>`); };
   };
   const semAssinatura = () => {
     if (!X.assinam.length || X.assinam.some((a) => a.nome === v.responsavel)) return false;

@@ -61,3 +61,5 @@ exception when duplicate_object then null; end $$;
 alter table public.sol_responsaveis add column if not exists letra text not null default 'Alex Brush' check (letra in ('Alex Brush', 'Sacramento'));
 -- Respostas da pergunta: padrao (Tem / Não tem), impressao (Boa / Regular / Ruim) ou portaria (Orgânica / Terceirizada, só informação).
 alter table public.sol_perguntas add column if not exists tipo text not null default 'padrao' check (tipo in ('padrao', 'impressao', 'portaria'));
+-- Fotos de melhorias a fazer no condomínio: lista de { foto, texto }. A foto fica no bucket documentos, em solutions/<visita>/.
+alter table public.sol_visitas add column if not exists melhorias jsonb not null default '[]';
