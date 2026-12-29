@@ -275,7 +275,7 @@ create or replace function public.prova_ranking(p_token text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare v_id uuid := public.ponto_sessao(p_token); r jsonb;
 begin
-  if v_id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
+  if v_id is null and not public.is_admin() then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
   r := public.prova_rankings(v_id);
   return jsonb_build_object('ok', true, 'lista', r->'geral', 'rankings', r);
 end $$;

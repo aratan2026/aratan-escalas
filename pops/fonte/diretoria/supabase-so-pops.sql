@@ -13,14 +13,13 @@ revoke all on function public.app_funcoes() from public;
 grant execute on function public.app_funcoes() to anon, authenticated;
 
 -- Conferência antes de cada pedido à API: com a trava ligada, o banco recusa as funções do colaborador, mesmo de um app antigo ainda aberto.
--- A diretoria entra como "authenticated" e não é afetada. ponto_registrar_offline fica de fora de propósito: ponto já guardado num celular nunca se perde.
+-- A diretoria (is_admin) não é afetada, mesmo usando também o acesso de um colaborador no mesmo aparelho. ponto_registrar_offline fica de fora de propósito: ponto já guardado num celular nunca se perde.
 create or replace function public.app_conferir_pedido() returns void
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if current_setting('role', true) = 'anon'
-    and substring(current_setting('request.path', true) from '/rpc/([a-z_]+)$') in ('ponto_checar', 'ponto_registrar', 'leitura_situacao', 'leitura_abrir', 'leitura_ciente', 'leitura_guardar',
+  if substring(current_setting('request.path', true) from '/rpc/([a-z_]+)$') in ('ponto_checar', 'ponto_registrar', 'leitura_situacao', 'leitura_abrir', 'leitura_ciente', 'leitura_guardar',
       'prova_situacao', 'prova_abrir', 'prova_comecar', 'prova_responder', 'prova_corrigir', 'prova_leu', 'prova_saiu', 'prova_ranking', 'prof_listar', 'pops_minhas_regras')
-    and (select so_pops from public.app_config where id = 1) then
+    and (select so_pops from public.app_config where id = 1) and not coalesce(public.is_admin(), false) then
     raise sqlstate 'PT403' using message = 'Esta função está travada pela diretoria por enquanto. O estudo dos POPs continua liberado.';
   end if;
 end $$;
@@ -92,3 +91,18 @@ end $$;
 revoke all on function public.pops_leitura_registrar(text, jsonb, timestamptz), public.pops_leituras_minhas(text), public.pops_leituras_consultar(date, date, uuid) from public, anon, authenticated;
 grant execute on function public.pops_leitura_registrar(text, jsonb, timestamptz), public.pops_leituras_minhas(text) to anon, authenticated;
 grant execute on function public.pops_leituras_consultar(date, date, uuid) to authenticated;
+
+-- ---------- Diretoria com acesso total ----------
+-- Regras de qualquer condomínio no Assistente de POPs, no mesmo formato de pops_minhas_regras.
+create or replace function public.pops_regras_diretoria(p_condominio uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.ponto_exigir_diretoria();
+  return jsonb_build_object('ok', true,
+    'condominios', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome) order by c.nome), '[]'::jsonb) from public.condominios c where c.ativo),
+    'condominio', (select jsonb_build_object('id', c.id, 'nome', c.nome, 'docs', (select coalesce(jsonb_agg(d.tipo), '[]'::jsonb) from public.documentos d where d.condominio_id = c.id)) from public.condominios c where c.id = p_condominio and c.ativo),
+    'trechos', (select coalesce(jsonb_agg(jsonb_build_object('tipo', t.tipo, 'referencia', t.referencia, 'secao', t.secao, 'texto', t.texto) order by t.tipo, t.ordem), '[]'::jsonb)
+      from public.trechos t where t.condominio_id is null or t.condominio_id = p_condominio));
+end $$;
+revoke all on function public.pops_regras_diretoria(uuid) from public, anon, authenticated;
+grant execute on function public.pops_regras_diretoria(uuid) to authenticated;

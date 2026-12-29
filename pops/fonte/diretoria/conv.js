@@ -39,6 +39,7 @@ async function convPreparar(){
 
 // "sair": o pedido termina mesmo se a tela fechar no meio. "chave": acesso da diretoria.
 async function convPedir(fn, args, sair, chave){
+  if (!chave && TRAVA_FNS.test(fn) && acessoDiretoria() && (travaLigada() || !args.p_token)) chave = await acessoChaveDir();
   const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json", ...(chave ? { Authorization: "Bearer " + chave } : {}) }, body: JSON.stringify(args), keepalive: !!sair });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; e.status = r.status; throw e; }
@@ -72,6 +73,7 @@ function convToken(){ return (typeof PONTO !== "undefined" && PONTO.token) || lo
 function convLimparLogin(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); convApagarCopias(); }
 
 async function convIniciar(){
+  if (acessoDiretoria() && !convToken()) return convDiretoria();
   if (soPops()) { Object.assign(CONV, { modo: "", login: null, condo: null, trechos: null, erro: "" }); $("#conv").innerHTML = ""; return; }   // travado: sem as regras do condomínio
   CONV.erro = ""; CONV.carregando = true; convPintar();
   let r;
@@ -93,6 +95,25 @@ async function convIniciar(){
   CONV.modo = "login"; CONV.login = null; CONV.trechos = null; CONV.condo = null;
   if (convToken()) { convLimparLogin(); CONV.erro = PONTO.aviso = r.mensagem || "Seu acesso expirou. Entre de novo."; acessoMudou(); }
   convPintar();
+}
+
+// Diretoria: escolhe qualquer condomínio e vê, junto do POP, a convenção e o regimento dele, mais o Regulamento.
+async function convDiretoria(id){
+  Object.assign(CONV, { modo: "dir", erro: "", carregando: true, login: null }); convPintar();
+  let r = null;
+  try { r = await convRpc("pops_regras_diretoria", { p_condominio: id === undefined ? localStorage.getItem("ara_condo_dir") || null : id || null }); }
+  catch (e) { CONV.erro = e instanceof TypeError ? "Sem conexão com a base de convenções agora. Os POPs continuam funcionando." : e.message; }
+  if (CONV.modo !== "dir" || !acessoDiretoria() || convToken()) return;
+  CONV.carregando = false;
+  if (r) { Object.assign(CONV, { condos: r.condominios, condo: r.condominio, dist: null, trechos: r.trechos }); try { localStorage.setItem("ara_condo_dir", r.condominio ? r.condominio.id : ""); } catch (e) {} }
+  convPintar(); if (window.__ultimoResultado && $("#out").innerHTML) render();
+}
+function convPintarDir(el){
+  if (CONV.carregando) { el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do condomínio</div><div class="conv-s">Carregando…</div></div>`; return; }
+  const docs = (CONV.condo && CONV.condo.docs || []).map(t => TIPOS_DOC[t]).join(" e ");
+  el.innerHTML = `<div class="conv ok"><div class="conv-t">${ic("local")}Regras do condomínio</div><div class="conv-s">${!CONV.condo ? "Escolha um condomínio para ver as regras dele junto do POP. Sem escolher, uso o Regulamento ARATAN." : docs ? "Uso: " + esc(docs) + " + Regulamento ARATAN." : "Este condomínio ainda não tem convenção enviada; uso o Regulamento ARATAN."}</div>
+    ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}<div class="conv-f"><select id="convDir" aria-label="Condomínio"><option value="">Só o Regulamento ARATAN</option>${(CONV.condos || []).map(c => `<option value="${c.id}" ${CONV.condo && CONV.condo.id === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></div></div>`;
+  $("#convDir").onchange = ev => convDiretoria(ev.target.value);
 }
 
 async function convIniciarCodigo(){
@@ -145,6 +166,7 @@ function convPintarLogin(el){
 
 function convPintar(){
   const el = document.getElementById("conv"); if (!el) return;
+  if (CONV.modo === "dir") return convPintarDir(el);
   if (CONV.modo !== "codigo") return convPintarLogin(el);
   if (!CONV.codigo) {
     el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do condomínio</div><div class="conv-s">Com o código da equipe, o app reconhece o condomínio pela sua localização e mostra os artigos da convenção, do regimento e do Regulamento ARATAN junto do POP.</div>

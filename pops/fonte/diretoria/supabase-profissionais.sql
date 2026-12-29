@@ -27,8 +27,8 @@ create or replace function public.prof_listar(p_token text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare v_id uuid := public.ponto_sessao(p_token);
 begin
-  if v_id is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
-  if not exists (select 1 from public.ponto_colaboradores where id = v_id and cargo in ('supervisor', 'gerente')) then
+  if v_id is null and not public.is_admin() then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
+  if not public.is_admin() and not exists (select 1 from public.ponto_colaboradores where id = v_id and cargo in ('supervisor', 'gerente')) then
     return jsonb_build_object('ok', false, 'erro', 'cargo');
   end if;
   return jsonb_build_object('ok', true, 'lista', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'nome', p.nome, 'telefone', p.telefone, 'telefone2', p.telefone2,

@@ -30,6 +30,8 @@ export function pontualidade(js, agora = new Date(), dias = DIAS) {
 export const travado = () => localStorage.getItem('ara_so_pops') !== '0';
 export const CONGELADO = `<div class="alert info"><b>Horário e jornada congelados</b>O ponto está travado, então o aplicativo não conta horas, atrasos nem faltas e não envia avisos de horário. O que já estava registrado continua guardado e volta a aparecer quando o ponto for ativado para a equipe.</div>`;
 
+export const SO_HISTORICO = `<div class="alert info"><b>Ponto travado para a equipe</b>Você tem acesso a esta aba, mas ela só mostra o que já foi registrado. Enquanto a equipe não bate ponto, o aplicativo não conta horas, atrasos nem faltas.</div>`;
+
 export async function abaPainel(el, sb, ir) {
   let ultimo = '', sel = DIAS - 1;
   const ler = async () => {

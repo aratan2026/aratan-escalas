@@ -136,13 +136,14 @@ function provaResultado(c){
 }
 
 // ---------- Ranking ----------
+const DIR_CAIU = "Seu acesso da diretoria expirou. Toque em Início, abra o Painel da Diretoria e entre de novo.";
 async function rankingAbrir(){
   leituraParar(); pontoParar(); const vez = PONTO.vez;
-  if (!PONTO.token) return pontoLogin();
+  if (!acessoLogado()) return pontoLogin();
   pontoEl().innerHTML = `<section class="hero">Carregando o ranking…</section>`;
   try {
-    const r = await provaRpc("prova_ranking"); if (vez !== PONTO.vez) return;
-    if (!r.ok) return pontoSessaoCaiu();
+    const r = await provaRpc("prova_ranking", { p_token: PONTO.token || null }); if (vez !== PONTO.vez) return;
+    if (!r.ok) return PONTO.token ? pontoSessaoCaiu() : leituraErro(DIR_CAIU, rankingAbrir);
     rankingTela(r);
   } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, rankingAbrir); }
 }
@@ -152,12 +153,12 @@ const RK_QUANDO = { hoje: "Recomeça todo dia", semana: "Recomeça toda segunda-
 // Abre em "Hoje" se alguém já fez a provinha do dia; senão, no geral.
 function rankingTela(r, modo){
   const todos = r.rankings || { geral: r.lista }; modo = modo || (todos.hoje && todos.hoje.length ? "hoje" : "geral");
-  const l = todos[modo], eu = l.find(x => x.eu), fez = eu && eu.provas > 0, nome = todos.geral.find(x => x.eu).nome.split(" ")[0];
-  pontoEl().innerHTML = `<section class="topo" style="margin-bottom:16px"><div class="kicker" style="color:rgba(255,255,255,.8);font-weight:400;padding-top:8px">${RK_TITULO[modo]}</div><h1>${fez ? `${esc(nome)}, você está em ${eu.geral}º` : modo === "hoje" ? "Faça a provinha de hoje para entrar" : "Faça uma provinha para entrar"}</h1>
-      <dl class="pv-meus"><div><dt>Seus pontos</dt><dd>${fez ? eu.pontos : 0}</dd></div><div><dt>Seu lugar</dt><dd>${fez ? eu.geral + "º" : "–"}</dd></div><div><dt>Provinhas</dt><dd>${fez ? eu.provas : 0}</dd></div></dl></section>
+  const l = todos[modo], eu = l.find(x => x.eu), fez = eu && eu.provas > 0, minha = todos.geral.find(x => x.eu), nome = minha ? minha.nome.split(" ")[0] : "";   // a diretoria vê a lista sem ter lugar nela
+  pontoEl().innerHTML = `<section class="topo" style="margin-bottom:16px"><div class="kicker" style="color:rgba(255,255,255,.8);font-weight:400;padding-top:8px">${RK_TITULO[modo]}</div><h1>${!minha ? "Como está a equipe" : fez ? `${esc(nome)}, você está em ${eu.geral}º` : modo === "hoje" ? "Faça a provinha de hoje para entrar" : "Faça uma provinha para entrar"}</h1>
+      ${!minha ? "" : `<dl class="pv-meus"><div><dt>Seus pontos</dt><dd>${fez ? eu.pontos : 0}</dd></div><div><dt>Seu lugar</dt><dd>${fez ? eu.geral + "º" : "–"}</dd></div><div><dt>Provinhas</dt><dd>${fez ? eu.provas : 0}</dd></div></dl>`}</section>
     ${convCopiaTxt(r)}<section class="card">${r.rankings ? `<div class="rk-abas">${Object.keys(RK_ABAS).map(k => `<button type="button" data-rk="${k}" aria-pressed="${k === modo}">${RK_ABAS[k]}</button>`).join("")}</div>` : ""}<p class="muted">Todos os condomínios. ${RK_QUANDO[modo]}.</p>
-      ${l.length ? `<ol class="rk">${l.map(x => `<li class="${x.eu ? "eu" : ""}${x.provas && x.geral <= 3 ? ` p${x.geral}` : ""}"><i>${x.geral}</i><span><b>${esc(x.nome)}${x.eu ? " (você)" : ""}</b><small>${esc(x.condominio)} · ${x.provas ? `${x.provas} ${x.provas === 1 ? "provinha" : "provinhas"}, ${x.aproveitamento}% de acerto` : "ainda sem provinha"}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join("")}</ol>` : `<p class="lead">Ninguém fez provinha neste período ainda. Que tal começar?</p>`}
-      ${fez ? "" : `<div class="row"><a class="primary btnlink" href="#leitura">${ic("livro")}Ir para o POP do dia</a></div>`}</section>
+      ${l.length ? `<ol class="rk">${l.map(x => `<li class="${x.eu ? "eu" : ""}${x.provas && x.geral <= 3 ? ` p${x.geral}` : ""}"><i>${x.geral}</i><span><b>${esc(x.nome)}${x.eu ? " (você)" : ""}</b><small>${esc(x.condominio)} · ${x.provas ? `${x.provas} ${x.provas === 1 ? "provinha" : "provinhas"}, ${x.aproveitamento}% de acerto` : "ainda sem provinha"}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join("")}</ol>` : `<p class="lead">Ninguém fez provinha neste período ainda.${minha ? " Que tal começar?" : ""}</p>`}
+      ${fez || !minha ? "" : `<div class="row"><a class="primary btnlink" href="#leitura">${ic("livro")}Ir para o POP do dia</a></div>`}</section>
     <section class="card"><details><summary>Como funciona a pontuação</summary><p class="muted">Depois de ler o POP do dia e dar o ciente, você responde 5 perguntas, uma por vez, sem limite de tempo. Quem sai no meio recebe outras perguntas e, na segunda vez, outro POP para ler. Cada acerto vale 10 pontos, até 50 por dia. Os mesmos pontos contam nos quatro rankings: hoje, semana, mês e geral. O geral soma tudo, sem zerar. Se houver empate, fica na frente quem tem a maior porcentagem de acerto.</p></details></section>`;
   pontoEl().querySelectorAll("[data-rk]").forEach(b => { b.onclick = () => { rankingTela(r, b.dataset.rk); pontoEl().querySelector(`[data-rk=${b.dataset.rk}]`).focus(); }; });
 }

@@ -459,7 +459,7 @@ body:not(.visitante) .so-visita,body.visitante :is(.so-equipe,.dock,#instalarIni
 .visitante #inicio .opcao{position:relative;pointer-events:none;cursor:default;opacity:.82}.visitante #inicio .op-s{display:none}.visitante #inicio .op-c{display:block;position:absolute;top:16px;right:16px;font-size:18px}
 .visitante #inicio .topo{padding-bottom:62px}.entrada{margin:-38px 0 12px;position:relative;z-index:1}.entrada>b{color:var(--navy);font-size:18px}.entrada p{margin:4px 0 0}.entrada .row>*{flex:1 1 150px;text-align:center}.visitante #inicio .opcoes{margin-top:0}
 /* Só POPs: funções travadas com cadeado (estudo.js) */
-.so-trava{display:none;margin:14px 4px 0}#estudo:not(:empty){margin-bottom:16px}.so-pops:not(.visitante) .so-trava{display:block}
+.so-trava{display:none;margin:14px 4px 0}#estudo:not(:empty){margin-bottom:16px}.so-pops:not(.visitante) .so-trava,.trava-dir .so-trava{display:block}
 .opcao.travada{position:relative;pointer-events:none;cursor:default;opacity:.62}.opcao.travada .op-s{display:none}.opcao.travada .op-c{display:block;position:absolute;top:16px;right:16px;font-size:18px}
 .so-pops .dock{grid-template-columns:repeat(2,1fr)}.so-pops .dock :is([data-tela=leitura],[data-tela=ranking],[data-tela=ponto]){display:none}
 .est{list-style:none;margin:12px 0 0;padding:0}.est a{display:grid;grid-template-columns:38px 1fr auto;gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--line);text-decoration:none;color:var(--navy)}.est b{color:var(--grey);font-variant-numeric:tabular-nums}.est span{line-height:1.35}.est small{display:block;color:var(--grey);margin-top:2px}.est .ic{margin:0;color:var(--grey)}.est a:has(use[href="#i-ok"]) .ic{color:#0A8F5B}
@@ -1095,6 +1095,7 @@ async function convPreparar(){
 
 // "sair": o pedido termina mesmo se a tela fechar no meio. "chave": acesso da diretoria.
 async function convPedir(fn, args, sair, chave){
+  if (!chave && TRAVA_FNS.test(fn) && acessoDiretoria() && (travaLigada() || !args.p_token)) chave = await acessoChaveDir();
   const r = await fetch(SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json", ...(chave ? { Authorization: "Bearer " + chave } : {}) }, body: JSON.stringify(args), keepalive: !!sair });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error((j && j.message) || ("Erro " + r.status)); e.codigo = j && j.code; e.status = r.status; throw e; }
@@ -1128,6 +1129,7 @@ function convToken(){ return (typeof PONTO !== "undefined" && PONTO.token) || lo
 function convLimparLogin(){ PONTO.token = ""; localStorage.removeItem("ara_ponto"); convApagarCopias(); }
 
 async function convIniciar(){
+  if (acessoDiretoria() && !convToken()) return convDiretoria();
   if (soPops()) { Object.assign(CONV, { modo: "", login: null, condo: null, trechos: null, erro: "" }); $("#conv").innerHTML = ""; return; }   // travado: sem as regras do condomínio
   CONV.erro = ""; CONV.carregando = true; convPintar();
   let r;
@@ -1149,6 +1151,25 @@ async function convIniciar(){
   CONV.modo = "login"; CONV.login = null; CONV.trechos = null; CONV.condo = null;
   if (convToken()) { convLimparLogin(); CONV.erro = PONTO.aviso = r.mensagem || "Seu acesso expirou. Entre de novo."; acessoMudou(); }
   convPintar();
+}
+
+// Diretoria: escolhe qualquer condomínio e vê, junto do POP, a convenção e o regimento dele, mais o Regulamento.
+async function convDiretoria(id){
+  Object.assign(CONV, { modo: "dir", erro: "", carregando: true, login: null }); convPintar();
+  let r = null;
+  try { r = await convRpc("pops_regras_diretoria", { p_condominio: id === undefined ? localStorage.getItem("ara_condo_dir") || null : id || null }); }
+  catch (e) { CONV.erro = e instanceof TypeError ? "Sem conexão com a base de convenções agora. Os POPs continuam funcionando." : e.message; }
+  if (CONV.modo !== "dir" || !acessoDiretoria() || convToken()) return;
+  CONV.carregando = false;
+  if (r) { Object.assign(CONV, { condos: r.condominios, condo: r.condominio, dist: null, trechos: r.trechos }); try { localStorage.setItem("ara_condo_dir", r.condominio ? r.condominio.id : ""); } catch (e) {} }
+  convPintar(); if (window.__ultimoResultado && $("#out").innerHTML) render();
+}
+function convPintarDir(el){
+  if (CONV.carregando) { el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do condomínio</div><div class="conv-s">Carregando…</div></div>`; return; }
+  const docs = (CONV.condo && CONV.condo.docs || []).map(t => TIPOS_DOC[t]).join(" e ");
+  el.innerHTML = `<div class="conv ok"><div class="conv-t">${ic("local")}Regras do condomínio</div><div class="conv-s">${!CONV.condo ? "Escolha um condomínio para ver as regras dele junto do POP. Sem escolher, uso o Regulamento ARATAN." : docs ? "Uso: " + esc(docs) + " + Regulamento ARATAN." : "Este condomínio ainda não tem convenção enviada; uso o Regulamento ARATAN."}</div>
+    ${CONV.erro ? `<div class="conv-erro">${esc(CONV.erro)}</div>` : ""}<div class="conv-f"><select id="convDir" aria-label="Condomínio"><option value="">Só o Regulamento ARATAN</option>${(CONV.condos || []).map(c => `<option value="${c.id}" ${CONV.condo && CONV.condo.id === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></div></div>`;
+  $("#convDir").onchange = ev => convDiretoria(ev.target.value);
 }
 
 async function convIniciarCodigo(){
@@ -1201,6 +1222,7 @@ function convPintarLogin(el){
 
 function convPintar(){
   const el = document.getElementById("conv"); if (!el) return;
+  if (CONV.modo === "dir") return convPintarDir(el);
   if (CONV.modo !== "codigo") return convPintarLogin(el);
   if (!CONV.codigo) {
     el.innerHTML = `<div class="conv"><div class="conv-t">${ic("local")}Regras do condomínio</div><div class="conv-s">Com o código da equipe, o app reconhece o condomínio pela sua localização e mostra os artigos da convenção, do regimento e do Regulamento ARATAN junto do POP.</div>
@@ -1857,6 +1879,7 @@ function pontoLogin(msg){
   const ler = PONTO.destino !== "ponto", rk = PONTO.destino === "ranking", pf = PONTO.destino === "profissionais"; leituraParar();
   pontoEl().innerHTML = `<section class="hero"><div class="kicker">${geral ? "Acesso da equipe" : pop ? "Assistente de POPs" : pf ? "Profissionais validados" : rk ? "Ranking" : ler ? "POP do dia" : "Ponto do colaborador"}</div><h1>${geral ? "Entre com o seu usuário" : pop ? "Entre para ver os POPs" : pf ? "Entre para ver os contatos" : rk ? "Entre para ver o ranking" : ler ? "Entre para ler o POP de hoje" : "Entre para registrar seu ponto"}</h1><div class="rule"></div>
     ${msg ? `<div class="alert amber" style="margin:0 0 12px">${esc(msg)}</div>` : ""}
+    ${acessoDiretoria() && !geral && !pop ? `<div class="alert info" style="margin:0 0 12px"><b>Diretoria: esta área está liberada para você</b>${ler ? "A leitura e a provinha" : "O ponto"} ${ler ? "ficam" : "fica"} no nome de uma pessoa, por isso o aplicativo pede o usuário e a senha de um cadastro da aba Colaboradores. Para acompanhar a equipe, use o painel.<div class="row"><a class="ghost btnlink" href="#diretoria-operacional">${ic("equipe")}Abrir o painel</a></div></div>` : ""}
     ${bioBotao("ponto")}<form id="pLogin" class="dir-form"><label>Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" required value="${esc(localStorage.getItem("ara_ponto_usu") || "")}"></label>
       <label>Senha<input id="pSen" type="password" autocomplete="current-password" required></label>
       <button class="${bioLocal("ponto") ? "ghost" : "primary"}" id="pEntrar" type="submit">Entrar</button></form>
@@ -2245,11 +2268,14 @@ async function leituraAviso(el){
 // Trava "só POPs" e estudo dos POPs. Com a trava ligada, o colaborador só estuda os POPs: ponto, POP do dia, provinha, ranking, profissionais e regras do condomínio não abrem.
 // Quem manda é o banco (diretoria/supabase-so-pops.sql), que também recusa os pedidos. Aqui fica a última resposta dele; sem resposta nenhuma, vale travado.
 const TRAVADAS = ["ponto", "leitura", "ranking", "profissionais"];
-const soPops = () => localStorage.getItem("ara_so_pops") !== "0";
+const travaLigada = () => localStorage.getItem("ara_so_pops") !== "0";
+const soPops = () => travaLigada() && !acessoDiretoria();   // a diretoria usa o aplicativo inteiro, mesmo com a trava ligada para a equipe
+// Funções que o banco recusa ao colaborador com a trava ligada: quem está com o login da diretoria manda junto o acesso dela.
+const TRAVA_FNS = /^(ponto_checar|ponto_registrar|leitura_(situacao|abrir|ciente|guardar)|prova_\w+|prof_listar|pops_minhas_regras|pops_regras_diretoria)$/;
 const telaTravada = t => soPops() && TRAVADAS.includes(t);
 async function travaConferir(){
   let r; try { r = await convPedir("app_funcoes", {}); } catch (e) { return; }   // sem conexão: vale a última resposta
-  if (!r || typeof r.so_pops !== "boolean" || r.so_pops === soPops()) return;
+  if (!r || typeof r.so_pops !== "boolean" || r.so_pops === travaLigada()) return;
   localStorage.setItem("ara_so_pops", r.so_pops ? "1" : "0");
   aratanRota(true);
 }
@@ -2259,6 +2285,8 @@ setTimeout(travaConferir, 0);
 
 function travaPintar(){
   const t = soPops(); document.body.classList.toggle("so-pops", t);
+  const dir = travaLigada() && !!acessoDiretoria(); document.body.classList.toggle("trava-dir", dir);
+  document.querySelector(".so-trava").textContent = dir ? "Você está com o acesso total da diretoria. A equipe continua usando só o estudo dos POPs." : "Por enquanto, a equipe usa o aplicativo só para estudar os POPs. As outras funções estão travadas pela diretoria.";
   const s = document.querySelector('#inicio [data-para="#pops"] small'); if (!s) return;
   s.dataset.txt = s.dataset.txt || s.textContent;
   s.textContent = t ? "Estude os procedimentos, um a um, ou descreva uma ocorrência e veja o que fazer." : s.dataset.txt;
@@ -2448,13 +2476,14 @@ function provaResultado(c){
 }
 
 // ---------- Ranking ----------
+const DIR_CAIU = "Seu acesso da diretoria expirou. Toque em Início, abra o Painel da Diretoria e entre de novo.";
 async function rankingAbrir(){
   leituraParar(); pontoParar(); const vez = PONTO.vez;
-  if (!PONTO.token) return pontoLogin();
+  if (!acessoLogado()) return pontoLogin();
   pontoEl().innerHTML = `<section class="hero">Carregando o ranking…</section>`;
   try {
-    const r = await provaRpc("prova_ranking"); if (vez !== PONTO.vez) return;
-    if (!r.ok) return pontoSessaoCaiu();
+    const r = await provaRpc("prova_ranking", { p_token: PONTO.token || null }); if (vez !== PONTO.vez) return;
+    if (!r.ok) return PONTO.token ? pontoSessaoCaiu() : leituraErro(DIR_CAIU, rankingAbrir);
     rankingTela(r);
   } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, rankingAbrir); }
 }
@@ -2464,12 +2493,12 @@ const RK_QUANDO = { hoje: "Recomeça todo dia", semana: "Recomeça toda segunda-
 // Abre em "Hoje" se alguém já fez a provinha do dia; senão, no geral.
 function rankingTela(r, modo){
   const todos = r.rankings || { geral: r.lista }; modo = modo || (todos.hoje && todos.hoje.length ? "hoje" : "geral");
-  const l = todos[modo], eu = l.find(x => x.eu), fez = eu && eu.provas > 0, nome = todos.geral.find(x => x.eu).nome.split(" ")[0];
-  pontoEl().innerHTML = `<section class="topo" style="margin-bottom:16px"><div class="kicker" style="color:rgba(255,255,255,.8);font-weight:400;padding-top:8px">${RK_TITULO[modo]}</div><h1>${fez ? `${esc(nome)}, você está em ${eu.geral}º` : modo === "hoje" ? "Faça a provinha de hoje para entrar" : "Faça uma provinha para entrar"}</h1>
-      <dl class="pv-meus"><div><dt>Seus pontos</dt><dd>${fez ? eu.pontos : 0}</dd></div><div><dt>Seu lugar</dt><dd>${fez ? eu.geral + "º" : "–"}</dd></div><div><dt>Provinhas</dt><dd>${fez ? eu.provas : 0}</dd></div></dl></section>
+  const l = todos[modo], eu = l.find(x => x.eu), fez = eu && eu.provas > 0, minha = todos.geral.find(x => x.eu), nome = minha ? minha.nome.split(" ")[0] : "";   // a diretoria vê a lista sem ter lugar nela
+  pontoEl().innerHTML = `<section class="topo" style="margin-bottom:16px"><div class="kicker" style="color:rgba(255,255,255,.8);font-weight:400;padding-top:8px">${RK_TITULO[modo]}</div><h1>${!minha ? "Como está a equipe" : fez ? `${esc(nome)}, você está em ${eu.geral}º` : modo === "hoje" ? "Faça a provinha de hoje para entrar" : "Faça uma provinha para entrar"}</h1>
+      ${!minha ? "" : `<dl class="pv-meus"><div><dt>Seus pontos</dt><dd>${fez ? eu.pontos : 0}</dd></div><div><dt>Seu lugar</dt><dd>${fez ? eu.geral + "º" : "–"}</dd></div><div><dt>Provinhas</dt><dd>${fez ? eu.provas : 0}</dd></div></dl>`}</section>
     ${convCopiaTxt(r)}<section class="card">${r.rankings ? `<div class="rk-abas">${Object.keys(RK_ABAS).map(k => `<button type="button" data-rk="${k}" aria-pressed="${k === modo}">${RK_ABAS[k]}</button>`).join("")}</div>` : ""}<p class="muted">Todos os condomínios. ${RK_QUANDO[modo]}.</p>
-      ${l.length ? `<ol class="rk">${l.map(x => `<li class="${x.eu ? "eu" : ""}${x.provas && x.geral <= 3 ? ` p${x.geral}` : ""}"><i>${x.geral}</i><span><b>${esc(x.nome)}${x.eu ? " (você)" : ""}</b><small>${esc(x.condominio)} · ${x.provas ? `${x.provas} ${x.provas === 1 ? "provinha" : "provinhas"}, ${x.aproveitamento}% de acerto` : "ainda sem provinha"}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join("")}</ol>` : `<p class="lead">Ninguém fez provinha neste período ainda. Que tal começar?</p>`}
-      ${fez ? "" : `<div class="row"><a class="primary btnlink" href="#leitura">${ic("livro")}Ir para o POP do dia</a></div>`}</section>
+      ${l.length ? `<ol class="rk">${l.map(x => `<li class="${x.eu ? "eu" : ""}${x.provas && x.geral <= 3 ? ` p${x.geral}` : ""}"><i>${x.geral}</i><span><b>${esc(x.nome)}${x.eu ? " (você)" : ""}</b><small>${esc(x.condominio)} · ${x.provas ? `${x.provas} ${x.provas === 1 ? "provinha" : "provinhas"}, ${x.aproveitamento}% de acerto` : "ainda sem provinha"}</small></span><strong>${x.pontos}<small>pontos</small></strong></li>`).join("")}</ol>` : `<p class="lead">Ninguém fez provinha neste período ainda.${minha ? " Que tal começar?" : ""}</p>`}
+      ${fez || !minha ? "" : `<div class="row"><a class="primary btnlink" href="#leitura">${ic("livro")}Ir para o POP do dia</a></div>`}</section>
     <section class="card"><details><summary>Como funciona a pontuação</summary><p class="muted">Depois de ler o POP do dia e dar o ciente, você responde 5 perguntas, uma por vez, sem limite de tempo. Quem sai no meio recebe outras perguntas e, na segunda vez, outro POP para ler. Cada acerto vale 10 pontos, até 50 por dia. Os mesmos pontos contam nos quatro rankings: hoje, semana, mês e geral. O geral soma tudo, sem zerar. Se houver empate, fica na frente quem tem a maior porcentagem de acerto.</p></details></section>`;
   pontoEl().querySelectorAll("[data-rk]").forEach(b => { b.onclick = () => { rankingTela(r, b.dataset.rk); pontoEl().querySelector(`[data-rk=${b.dataset.rk}]`).focus(); }; });
 }
@@ -2581,9 +2610,9 @@ function profLigar(el, lista){
 
 // Devolve {ok, lista} ou {ok:false, erro: "login" | "sessao" | "cargo"}. A lista fica guardada no aparelho para consulta sem internet e some ao sair.
 async function profCarregar(){
-  const token = convToken(); if (!token) return { ok: false, erro: "login" };
+  const token = convToken() || (acessoDiretoria() ? "dir" : ""); if (!token) return { ok: false, erro: "login" };
   if (PROF.lista && PROF.token === token && Date.now() - PROF.em < 6e5) return { ok: true, lista: PROF.lista, copia: PROF.copia };
-  const r = await provaRpc("prof_listar", { p_token: token });
+  const r = await provaRpc("prof_listar", { p_token: token === "dir" ? null : token });
   if (r.ok) Object.assign(PROF, { lista: r.lista, token, copia: r.copia, em: r.copia ? 0 : Date.now() });
   return r;
 }
@@ -2612,12 +2641,12 @@ async function profRelato(orig){
 async function profAbrir(){
   leituraParar(); pontoParar(); const vez = PONTO.vez;
   if (!PROF.auto) Object.assign(PROF, { relato: "", area: "" }); PROF.auto = false;
-  if (!PONTO.token) return pontoLogin();
+  if (!acessoLogado()) return pontoLogin();
   pontoEl().innerHTML = `<section class="hero">Carregando os profissionais…</section>`;
   try {
     const r = await profCarregar(); if (vez !== PONTO.vez) return;
     if (r.erro === "cargo") { pontoEl().innerHTML = `<section class="hero"><h1>Lista da Gerência e Supervisão</h1><p class="lead">Os contatos dos profissionais ficam com o supervisor e o gerente do condomínio. Se precisar de um serviço, fale com eles.</p><div class="row"><a class="primary btnlink" href="#">Voltar ao início</a></div></section>`; return; }
-    if (!r.ok) return pontoSessaoCaiu();
+    if (!r.ok) return PONTO.token ? pontoSessaoCaiu() : leituraErro(DIR_CAIU, profAbrir);
     profTela(pontoEl(), r.lista); if (r.copia) pontoEl().querySelector(".topo").insertAdjacentHTML("afterend", convCopiaTxt(r));
   } catch (e) { if (vez === PONTO.vez) leituraErro(e.message, profAbrir); }
 }
@@ -2699,7 +2728,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=0ec08cf5f7");
+const dirModulo = () => import("./diretoria.js?v=1e14434462");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2737,7 +2766,7 @@ const dirModulo = () => import("./diretoria.js?v=0ec08cf5f7");
     if (!acessoDiretoria() || navigator.onLine === false) return;
     if (Object.keys(localStorage).some(k => k.startsWith("ara_sol") || k === "ara_dir_fila")) dirModulo().then(m => m.enviarPendentes({ url: SB_URL, key: SB_KEY })).catch(() => {});
     if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
-    const js = "diretoria.js?v=0ec08cf5f7", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
+    const js = "diretoria.js?v=1e14434462", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
     for (const u of [js, "assinatura-alex-brush.woff2", "assinatura-sacramento.woff2", "../assets/logo-horizontal.png", "../site/assets/fachada.jpg", ...letras]) if (!await caches.match(u)) await fetch(u);
     for (const n of await caches.keys()) { const c = await caches.open(n); for (const r of await c.keys()) if (/\/diretoria\.js\?v=/.test(r.url) && !r.url.endsWith(js)) await c.delete(r); }
     (await dirModulo()).precarregar({ url: SB_URL, key: SB_KEY, popCompleto }).catch(() => {});
@@ -2752,7 +2781,7 @@ const dirModulo = () => import("./diretoria.js?v=0ec08cf5f7");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "4862ea038266", VERSAO_EM = "28/12/2026, 19:23";
+const VERSAO = "07d39b2b641e", VERSAO_EM = "29/12/2026, 10:20";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;
