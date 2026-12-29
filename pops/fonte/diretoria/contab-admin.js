@@ -182,7 +182,7 @@ function telaGeral(c) {
       <strong>${reais(r.saldo)}</strong><span class="tag ${cls}">${sit}</span>
       ${r.reservado ? `<p>Reservado para conta a pagar: ${reais(r.reservado)}. Os sócios já pagaram, mas só entra no saldo quando a conta for paga.</p>` : ''}${r.saldo < 0 ? '<p>Foi gasto mais do que entrou até aqui. Alguém pagou do próprio bolso, ou falta lançar uma entrada.</p>' : ''}<div class="ctEvo"></div></section>
     <div class="ctNum">${kpi('desce', 'var(--ok)', 'Entrou', r.entrou, r.receita ? 'Sócios e receitas' : 'Dinheiro dos sócios')}${kpi('sobe', NAT.aporte.cor, 'Saiu', r.saiu, r.saiu && r.saiu === r.investimento ? 'Tudo em investimento' : r.investimento ? `${reais(r.investimento)} em investimento` : 'Despesas e pagamentos')}${kpi('grafico', r.resultado < 0 ? NAT.despesa.cor : 'var(--ok)', lucro, r.resultado, r.receita || r.despesa ? 'Receitas menos despesas' : 'Ainda sem receita e despesa')}${falta ? kpi('alerta', NAT.despesa.cor, 'Pendente', falta, 'Falta algum sócio pagar', ' ctRuim') : kpi('ok', 'var(--ok)', 'Pendente', 0, 'Sócios em dia')}</div>
-    ${D.leitor ? '' : `<div class="ctAcoes">${[['receita', 'Recebi'], ['despesa', 'Paguei'], ['investimento', 'Investi'], ['aporte', 'Aporte']].map(([n, t]) => `<a href="${url('novo', n)}">${pastilha(n)}${t}</a>`).join('')}</div>`}
+    ${D.leitor ? '' : `<div class="ctAcoes">${[['receita', 'Recebi'], ['despesa', 'Paguei'], ['investimento', 'Investi'], ['aporte', 'Aporte']].map(([n, t]) => `<a href="${url('novo', n)}">${pastilha(n)}${t}</a>`).join('')}</div>${botaoFechar(E.periodo.length === 7 ? E.periodo : mesLucro())}`}
     ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos investidores</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu da empresa ${reais(eu.recebeu)}.</p>` : ''}${eu.destinos.map(destino).join('')}</section>` : ''}
     <div class="ctGrade ctDash">
     <section class="card ctBalC"><h2>Balancete ${NOME_BAL(E.periodo)}</h2>${balancete(r)}<button class="ghost ctPdfB" type="button">${ic('doc')}Abrir o balancete em PDF</button></section>
@@ -200,7 +200,7 @@ function telaGeral(c) {
   const fila = c.querySelector('.ctMeses'), on = fila.querySelector('[aria-pressed=true]'); if (on) fila.scrollLeft = Math.max(0, on.offsetLeft - fila.offsetLeft - 90);
   fila.querySelectorAll('[data-per]').forEach((b) => { b.onclick = () => { E.periodo = b.dataset.per; E.mes = ''; telaGeral(c); c.querySelector('.ctMeses [aria-pressed=true]').focus({ preventScroll: true }); }; }); c.querySelector('.ctPdfB').onclick = () => relatorio(E.periodo);
   grafico(c.querySelector('.ctGraf'), porMes(D.lanc, E.periodo)); evolucao(c.querySelector('.ctEvo'), porDia(D.lanc, E.periodo, hoje));
-  ligarEnvio(c); ligarRecebidos(c);
+  ligarEnvio(c); ligarRecebidos(c); ligarFechar(c);
   c.querySelectorAll('[data-pagar]').forEach((b) => { b.onclick = async () => {
     b.disabled = true; const { error } = await X.sb.from('fin_lancamentos').update({ pago: true, data: hojeISO() }).eq('id', b.dataset.pagar);
     if (error) { b.disabled = false; c.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(error.message)}</div>`; return; }
@@ -476,12 +476,16 @@ function cartaoLucro() {
   if (D.leitor) return ''; const m = mesLucro(), x = lucroDoMes(D.lanc, m, D.condos), d = dividirLucro(x.lucro, D.receb, D.lanc, m), falta = d.pessoas.reduce((t, p) => t + Math.max(0, p.falta), 0);
   return `<section class="card ctLucroC"><h2>Distribuição de lucros</h2><div class="ctLin"><span>${mesTxt(m)[0].toUpperCase() + mesTxt(m).slice(1)}</span><b>${reais(x.lucro)}</b></div><p class="muted">${x.lucro <= 0 ? 'Ainda não há lucro para dividir neste mês.' : falta ? `Falta pagar ${reais(falta)} aos sócios.` : 'Os sócios já receberam.'}</p><a class="ctMais" href="${url('lucros')}">Dividir, pagar e cadastrar o Pix${ic('seta')}</a></section>`;
 }
+const avisosLucro = (m, x, falta, saldo) => [m === hojeISO().slice(0, 7) && x.lucro > 0 && 'O mês ainda não terminou. O lucro pode mudar até o último dia.', x.semFolha.length && `Nenhum salário lançado neste mês para ${x.semFolha.join(', ')}. Sem a folha, o lucro aparece maior do que é.`,
+    x.aPagar && `${reais(x.aPagar)} de despesas deste mês ainda não foram pagos. Já descontei do lucro; pague essas contas antes dos sócios.`, x.lucro > 0 && x.acumulado < 0 && `Os meses anteriores somam prejuízo de ${reais(-x.acumulado)}. Veja se o lucro deste mês não precisa cobrir isso antes.`,
+    falta > Math.max(0, saldo) && `O caixa tem ${reais(saldo)}, menos do que falta pagar aos sócios (${reais(falta)}).`].filter(Boolean);
+const botaoFechar = (m) => `<button class="primary ctFecha" type="button" data-fechar="${m}">${ic('doc')}<span>Fechar ${mesTxt(m)}<small>Balancete e distribuição de lucros</small></span></button>`;
+const ligarFechar = (c) => c.querySelectorAll('[data-fechar]').forEach((b) => { b.onclick = async () => { b.disabled = true; await ler(); b.disabled = false; if (b.isConnected) fechamento(b.dataset.fechar); }; });
+const ligarCopiar = (c) => c.querySelectorAll('[data-copiar]').forEach((b) => { b.onclick = async () => { const p = D.receb.find((y) => y.id === b.closest('[data-p]').dataset.p); try { await navigator.clipboard.writeText(p.pix_chave); b.textContent = 'Copiado'; } catch { b.textContent = 'Segure a chave para copiar'; } }; });
 function telaLucros(c) {
   const m = mesLucro(), x = lucroDoMes(D.lanc, m, D.condos), d = dividirLucro(x.lucro, D.receb, D.lanc, m), falta = d.pessoas.reduce((t, p) => t + Math.max(0, p.falta), 0), saldo = resumo(D.lanc).saldo;
   const li = (t, v, k = '') => `<div class="ctLin${k}"><span>${t}</span><b>${v}</b></div>`, menos = (v) => (v ? `− ${reais(v)}` : reais(0));
-  const avisos = [m === hojeISO().slice(0, 7) && x.lucro > 0 && 'O mês ainda não terminou. O lucro pode mudar até o último dia.', x.semFolha.length && `Nenhum salário lançado neste mês para ${x.semFolha.join(', ')}. Sem a folha, o lucro aparece maior do que é.`,
-    x.aPagar && `${reais(x.aPagar)} de despesas deste mês ainda não foram pagos. Já descontei do lucro; pague essas contas antes dos sócios.`, x.lucro > 0 && x.acumulado < 0 && `Os meses anteriores somam prejuízo de ${reais(-x.acumulado)}. Veja se o lucro deste mês não precisa cobrir isso antes.`,
-    falta > Math.max(0, saldo) && `O caixa tem ${reais(saldo)}, menos do que falta pagar aos sócios (${reais(falta)}).`].filter(Boolean);
+  const avisos = avisosLucro(m, x, falta, saldo);
   const pessoa = (p) => `<section class="card ctRecb" data-p="${p.id}"><div class="ctQuemE"><span class="ctAv">${esc(iniciais(p.nome))}</span><div><h2>${esc(p.nome)}</h2><p class="muted">${p.percentual == null ? 'Percentual não informado' : `Percentual de distribuição: ${pctL(p.percentual)}`}</p></div>${p.valor > 0 ? (p.falta > 0 ? PEND : PAGO) : ''}</div>
       <b class="ctGrande">${reais(p.valor)}</b>${p.pago ? `<p class="muted">Já pago ${reais(p.pago)}${p.falta > 0 ? ` · falta ${reais(p.falta)}` : p.falta < 0 ? ` · ${reais(-p.falta)} a mais do que a parte` : ''}</p>` : ''}
       ${p.pix_chave ? `<div class="ctPix"><span><small>Pix · ${TIPOS[p.pix_tipo]}</small><b>${esc(mostrarPix(p.pix_tipo, p.pix_chave))}</b></span><button class="ghost p-peq" type="button" data-copiar>Copiar</button></div>` : '<p class="tVerm"><b>Falta cadastrar o Pix.</b></p>'}
@@ -493,7 +497,7 @@ function telaLucros(c) {
       <label>Tipo da chave Pix<select name="tipo"><option value="">Ainda não tenho</option>${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}"${p?.pix_tipo === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label>Chave Pix<input name="chave" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(p?.pix_chave ? mostrarPix(p.pix_tipo, p.pix_chave) : '')}"></label><div class="ctMsg" role="status"></div><button class="primary" type="submit">Salvar</button></form>`;
   c.innerHTML = `${voltar(url('socios'), 'Sócios')}<h2 class="ctTit">Distribuição de lucros</h2>
     ${D.recebErro ? '<div class="alert amber"><b>Os percentuais e o Pix precisam de internet</b>Por segurança, as chaves não ficam guardadas no aparelho.</div>' : ''}
-    <div class="ctFil ctMeses" role="group" aria-label="Escolha o mês">${mesesLucro().map((k) => `<button type="button" data-mes="${k}" aria-pressed="${k === m}">${mesCurto(k)}</button>`).join('')}</div>
+    <div class="ctFil ctMeses" role="group" aria-label="Escolha o mês">${mesesLucro().map((k) => `<button type="button" data-mes="${k}" aria-pressed="${k === m}">${mesCurto(k)}</button>`).join('')}</div>${botaoFechar(m)}
     <section class="card ctConta"><h2>Como chegamos ao lucro</h2>${li('Receitas recebidas', reais(x.receita))}<h3>Funcionários de cada condomínio</h3>${x.funcionarios.map((f) => li(esc(f.nome), menos(f.total))).join('') || '<p class="muted">Nenhum salário lançado neste mês.</p>'}${li('Demais despesas da empresa', menos(x.outras), ' ctSep')}${li(x.lucro < 0 ? 'Prejuízo do mês' : 'Lucro do mês', reais(x.lucro), ' ctTotal')}
       ${x.aReceber ? `<p class="muted">Ainda faltam receber ${reais(x.aReceber)}, que não entram nesta conta.</p>` : ''}<p class="muted">Investimentos e aportes não entram nesta conta. Para o salário cair no condomínio certo, lance como Despesa, categoria "Salários e encargos", e escolha o condomínio em Mais opções.</p></section>
     ${avisos.map((t) => `<div class="alert amber ctAvL">${esc(t)}</div>`).join('')}
@@ -501,7 +505,7 @@ function telaLucros(c) {
     <div class="ctGrade">${d.pessoas.map(pessoa).join('')}</div>
     ${D.recebErro ? '' : `<section class="card"><details${D.receb.length ? '' : ' open'}><summary>Cadastrar outra pessoa</summary>${formPessoa()}</details></section>`}
     <p class="muted">A plataforma não transfere dinheiro: faça o Pix no aplicativo do banco, confira o nome que aparece lá e registre aqui. Só a diretoria vê esta tela.</p>`;
-  c.querySelectorAll('[data-mes]').forEach((b) => { b.onclick = () => { E.lucro = b.dataset.mes; telaLucros(c); c.querySelector('.ctMeses [aria-pressed=true]').focus({ preventScroll: true }); }; });
+  c.querySelectorAll('[data-mes]').forEach((b) => { b.onclick = () => { E.lucro = b.dataset.mes; telaLucros(c); c.querySelector('.ctMeses [aria-pressed=true]').focus({ preventScroll: true }); }; }); ligarFechar(c);
   const falha = (f) => (t) => { f.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(t)}</div>`; f.querySelector('.primary').disabled = false; };
   c.querySelectorAll('.fPs').forEach((f) => { f.onsubmit = async (e) => {
     e.preventDefault(); const k = f.elements, erro = falha(f), id = f.closest('[data-p]')?.dataset.p, txt = k.pct.value.replace(/[%\s]/g, '').replace(',', '.'), n = txt ? Number(txt) : null;
@@ -511,7 +515,7 @@ function telaLucros(c) {
     const { error } = id ? await X.sb.from('fin_recebedores').update(v).eq('id', id) : await X.sb.from('fin_recebedores').insert({ ...v, socio_id: k.socio.value, ordem: D.receb.length + 1 });
     if (error) return erro(`Não consegui salvar: ${error.message}`); pronto(aviso('Cadastro salvo', `${esc(v.nome)}: ${pctL(n)}${chave ? `, Pix ${esc(mostrarPix(v.pix_tipo, chave))}` : ', ainda sem Pix'}.`), 'lucros');
   }; });
-  c.querySelectorAll('[data-copiar]').forEach((b) => { b.onclick = async () => { const p = D.receb.find((y) => y.id === b.closest('[data-p]').dataset.p); try { await navigator.clipboard.writeText(p.pix_chave); b.textContent = 'Copiado'; } catch { b.textContent = 'Segure a chave para copiar'; } }; });
+  ligarCopiar(c);
   c.querySelectorAll('.fPg').forEach((f) => { const novo = crypto.randomUUID(); let guardado = ''; f.onsubmit = async (e) => {
     e.preventDefault(); const k = f.elements, erro = falha(f), p = d.pessoas.find((y) => y.id === f.closest('[data-p]').dataset.p), valor = lerValor(k.valor.value), arq = k.arq.files[0];
     if (!valor) return erro('Confira o valor. Escreva como 1.500,00.'); if (cent(valor) > p.falta) return erro(`O valor passa do que falta para esta pessoa: ${reais(p.falta)}.`); if (k.data.value > hojeISO()) return erro('A data está no futuro.');
@@ -597,21 +601,38 @@ function csv(p) {
 }
 function baixarCsv(p) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv(p)], { type: 'text/csv;charset=utf-8' })); a.download = `contabilidade-aratan_${p || 'completa'}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 
-function relatorio(p) {   // mesmo papel timbrado dos outros relatórios
-  document.getElementById('compr')?.remove();
-  const el = document.createElement('div'), tit = document.title, r = resumo(D.lanc, p), ms = porMes(D.lanc, p), socio = nomeSocio(), ls = D.lanc.filter((l) => l.pago && l.data.startsWith(p)).reverse(); el.id = 'compr';
-  const lin = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
+// Papel timbrado, com os botões de imprimir e fechar.
+function papel(p, titulo, arquivo, miolo) {
+  document.getElementById('compr')?.remove(); const el = document.createElement('div'), tit = document.title; el.id = 'compr';
   el.innerHTML = `<div class="cp-acoes"><button class="primary" type="button" data-imp>Imprimir ou salvar em PDF</button><button class="ghost" type="button" data-fecha>Fechar</button></div>
     <article class="cp"><div class="cp-faixa"><b>ARATAN</b><span>GERENCIAMENTO E SUPERVISÃO • CONTABILIDADE</span></div><div class="cp-corpo"><img class="ctLogo" src="../assets/logo-horizontal.png" alt="ARATAN Gerenciamento e Supervisão">
-      <div class="kicker">${perTxt(p)} · emitido em ${dataBR(hojeISO())}</div><h1>Balancete ${NOME_BAL(p)}</h1><div class="rule"></div>
-      <h3>Resumo</h3><table>${linhasBal(r).map(([t, v, k]) => lin(t, k === 'tot' ? `<b>${reais(v)}</b>${t === 'Saldo final' ? ` (${situacao(v)[0].toLowerCase()})` : ''}` : v ? `${v > 0 ? '+' : '−'} ${reais(Math.abs(v))}` : reais(0))).join('')}${r.reservado ? lin('Reservado para conta a pagar (fora do saldo)', reais(r.reservado)) : ''}${lin('Total de entradas', reais(r.entrou))}${lin('Total de saídas', reais(r.saiu))}${lin(r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', reais(r.resultado))}</table>
-      ${leitura(r).map((x) => `<p>${x}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}
-      ${ms.length ? `<div class="cp-reg"><h3>Entradas e saídas por mês</h3>${legenda(ms.slice(-12))}<div class="ctSvg">${svgMeses(ms.slice(-12), 640)}</div></div>` : ''}
-      <h3>O que cada sócio investidor colocou, desde o começo</h3><table>${porSocio(D.lanc, D.socios).map((s) => lin(esc(s.nome), `<b>${reais(s.total)}</b> em dinheiro${s.bens ? `, ${reais(s.bens)} em bens` : ''}${s.recebeu ? `, recebeu de volta ${reais(s.recebeu)}` : ''}${s.destinos.map((d) => `<br>${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.colocou)}${d.usado == null ? '' : ` (${reais(d.usado)} já usados)`}, pago`).join('')}${s.pendentes.map((d) => `<br><span class="tVerm">${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.valor)}, pendente de pagamento</span>`).join('')}`)).join('')}</table>
-      <h3>Lançamentos (${ls.length})</h3><table class="ctTab ctRel"><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Valor</th></tr>${ls.map((l) => `<tr><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}${l.socio_id ? ` (${esc(socio.get(l.socio_id))})` : ''}${l.projeto ? `<br><small>${esc(l.projeto)}</small>` : ''}</td><td>${nomeNat(l)}</td><td>${sinal(l)}</td></tr>`).join('')}</table>
-      <p class="muted">Controle gerencial dos sócios. Não substitui a contabilidade oficial da empresa.</p><p class="cp-slogan">A excelência de ser bem cuidado, todos os dias.</p></div></article>`;
+      <div class="kicker">${perTxt(p)} · emitido em ${dataBR(hojeISO())}</div><h1>${titulo}</h1><div class="rule"></div>
+      ${miolo}<p class="muted">Controle gerencial dos sócios. Não substitui a contabilidade oficial da empresa.</p><p class="cp-slogan">A excelência de ser bem cuidado, todos os dias.</p></div></article>`;
   document.body.append(el); document.body.classList.add('com-compr'); el.scrollTop = 0;
   const fechar = () => { el.remove(); document.body.classList.remove('com-compr'); window.removeEventListener('hashchange', fechar); };
   window.addEventListener('hashchange', fechar); el.querySelector('[data-fecha]').onclick = fechar;
-  el.querySelector('[data-imp]').onclick = () => { document.title = `ARATAN Balancete ${p || hojeISO()}`; window.print(); setTimeout(() => { document.title = tit; }, 1000); };
+  el.querySelector('[data-imp]').onclick = () => { document.title = arquivo; window.print(); setTimeout(() => { document.title = tit; }, 1000); };
+  return { el, fechar };
+}
+const lin = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
+const linhasPapel = (r) => linhasBal(r).map(([t, v, k]) => lin(t, k === 'tot' ? `<b>${reais(v)}</b>${t === 'Saldo final' ? ` (${situacao(v)[0].toLowerCase()})` : ''}` : v ? `${v > 0 ? '+' : '−'} ${reais(Math.abs(v))}` : reais(0))).join('') + (r.reservado ? lin('Reservado para conta a pagar (fora do saldo)', reais(r.reservado)) : '');
+const tabelaLanc = (ls) => `<h3>Lançamentos (${ls.length})</h3><table class="ctTab ctRel"><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Valor</th></tr>${ls.map((l) => `<tr><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}${l.socio_id ? ` (${esc(nomeSocio().get(l.socio_id))})` : ''}${l.projeto ? `<br><small>${esc(l.projeto)}</small>` : ''}</td><td>${nomeNat(l)}</td><td>${sinal(l)}</td></tr>`).join('')}</table>`;
+// Fechamento do mês, só para a diretoria: o balancete e a parte de cada sócio, com o Pix para copiar. O balancete dos sócios continua sem percentual e sem chave.
+function fechamento(m) {
+  const r = resumo(D.lanc, m), x = lucroDoMes(D.lanc, m, D.condos), d = dividirLucro(x.lucro, D.receb, D.lanc, m), falta = d.pessoas.reduce((t, p) => t + Math.max(0, p.falta), 0), menos = (v) => (v ? `− ${reais(v)}` : reais(0));
+  const avisos = [...avisosLucro(m, x, falta, resumo(D.lanc).saldo), D.recebErro && 'Sem internet, não consigo mostrar os percentuais e o Pix.', !D.recebErro && !D.receb.length && 'Falta cadastrar quem recebe, em Distribuição de lucros.', D.receb.length && d.soma !== 100 && `Os percentuais somam ${pctL(d.soma)}. ${d.soma > 100 ? 'Corrija antes de pagar.' : 'O restante fica na empresa.'}`].filter(Boolean);
+  const { el, fechar } = papel(m, `Fechamento de ${mesTxt(m)}`, `ARATAN Fechamento ${m}`, `<p class="muted"><b>Uso da diretoria.</b> Tem percentuais e chaves Pix. Para enviar aos sócios, use o balancete em PDF do Painel.</p>${avisos.map((t) => `<div class="alert amber">${esc(t)}</div>`).join('')}
+      <h3>Balancete</h3><table>${linhasPapel(r)}</table>
+      <h3>Lucro do mês</h3><table>${lin('Receitas recebidas', reais(x.receita))}${x.funcionarios.map((f) => lin(`Funcionários: ${esc(f.nome)}`, menos(f.total))).join('') || lin('Funcionários', reais(0))}${lin('Demais despesas da empresa', menos(x.outras))}${lin(x.lucro < 0 ? 'Prejuízo do mês' : 'Lucro do mês', `<b>${reais(x.lucro)}</b>`)}</table>
+      ${d.pessoas.length ? `<h3>Distribuição de lucros</h3>${x.lucro > 0 ? '' : '<p>Não há lucro para dividir neste mês.</p>'}${d.pessoas.map((p) => `<div class="ctDiv" data-p="${p.id}"><div><b>${esc(p.nome)}</b><small>${pctL(p.percentual)}</small></div><b class="ctDivV">${reais(p.valor)}</b><div class="ctDivX"><span>${p.pix_chave ? `Pix (${TIPOS[p.pix_tipo]}): <b>${esc(mostrarPix(p.pix_tipo, p.pix_chave))}</b>` : '<b class="tVerm">Falta cadastrar o Pix</b>'}${p.pago ? `<br>Já pago ${reais(p.pago)}${p.falta > 0 ? `, falta ${reais(p.falta)}` : ''}` : ''}</span>${p.pix_chave ? '<button class="ghost p-peq" type="button" data-copiar>Copiar Pix</button>' : ''}</div></div>`).join('')}` : ''}<button class="primary ctFecha" type="button" data-regis>${d.pessoas.length ? 'Registrar os pagamentos' : 'Cadastrar quem recebe'}</button>
+      ${tabelaLanc(D.lanc.filter((l) => l.pago && l.data.startsWith(m)).reverse())}`);
+  ligarCopiar(el); el.querySelector('[data-regis]').onclick = () => { E.lucro = m; fechar(); if (location.hash === url('lucros')) contabRota(); else location.hash = url('lucros'); };
+}
+function relatorio(p) {   // mesmo papel timbrado dos outros relatórios
+  const r = resumo(D.lanc, p), ms = porMes(D.lanc, p), ls = D.lanc.filter((l) => l.pago && l.data.startsWith(p)).reverse();
+  papel(p, `Balancete ${NOME_BAL(p)}`, `ARATAN Balancete ${p || hojeISO()}`, `<h3>Resumo</h3><table>${linhasPapel(r)}${lin('Total de entradas', reais(r.entrou))}${lin('Total de saídas', reais(r.saiu))}${lin(r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', reais(r.resultado))}</table>
+      ${leitura(r).map((x) => `<p>${x}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}
+      ${ms.length ? `<div class="cp-reg"><h3>Entradas e saídas por mês</h3>${legenda(ms.slice(-12))}<div class="ctSvg">${svgMeses(ms.slice(-12), 640)}</div></div>` : ''}
+      <h3>O que cada sócio investidor colocou, desde o começo</h3><table>${porSocio(D.lanc, D.socios).map((s) => lin(esc(s.nome), `<b>${reais(s.total)}</b> em dinheiro${s.bens ? `, ${reais(s.bens)} em bens` : ''}${s.recebeu ? `, recebeu de volta ${reais(s.recebeu)}` : ''}${s.destinos.map((d) => `<br>${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.colocou)}${d.usado == null ? '' : ` (${reais(d.usado)} já usados)`}, pago`).join('')}${s.pendentes.map((d) => `<br><span class="tVerm">${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.valor)}, pendente de pagamento</span>`).join('')}`)).join('')}</table>
+      ${tabelaLanc(ls)}`);
 }
