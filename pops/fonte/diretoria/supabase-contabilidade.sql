@@ -424,3 +424,67 @@ begin
 end $$;
 revoke all on function public.fin_pagar_lucro(uuid, uuid, date, numeric, date, text) from public, anon;
 grant execute on function public.fin_pagar_lucro(uuid, uuid, date, numeric, date, text) to authenticated;
+
+-- Plano de contas: as categorias de receita, despesa e investimento, que a diretoria pode alterar.
+create table if not exists public.fin_categorias (
+  id uuid primary key default gen_random_uuid(),
+  natureza text not null check (natureza in ('receita', 'despesa', 'investimento')),
+  nome text not null check (nome = btrim(nome) and nome <> '' and length(nome) <= 60),
+  ativa boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+create unique index if not exists fin_categorias_nome on public.fin_categorias (natureza, lower(nome));
+alter table public.fin_categorias enable row level security;
+revoke all on public.fin_categorias from public, anon, authenticated;
+grant select on public.fin_categorias to authenticated;
+grant insert (natureza, nome), update (ativa) on public.fin_categorias to authenticated;   -- o nome muda só pela função, que corrige os lançamentos junto
+do $$ begin
+  create policy admin_tudo on public.fin_categorias for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy socio_le on public.fin_categorias for select to authenticated using ((select public.fin_leitor()));
+exception when duplicate_object then null; end $$;
+create or replace trigger fin_hist after update or delete on public.fin_categorias for each row execute function public.fin_guardar_historico();
+
+insert into public.fin_categorias (natureza, nome)
+select 'receita', unnest(array['Mensalidade de condomínio', 'Implantação de condomínio', 'Serviço avulso', 'Curso ou treinamento', 'Comissão de parceiro', 'Outras receitas'])
+union all select 'despesa', unnest(array['Salários e encargos', 'Pró-labore', 'Impostos e taxas', 'Contador e jurídico', 'Aluguel', 'Energia elétrica', 'Água', 'Telefone', 'Sistemas e internet', 'Combustível', 'Alimentação', 'Material de consumo', 'Marketing', 'Juros e tarifas do banco', 'Outras despesas'])
+union all select 'investimento', unnest(array['Uniformes', 'Equipamentos e móveis', 'Sistemas e aplicativos', 'Marca e marketing', 'Abertura da empresa', 'Documentação do veículo', 'Combustível', 'Pedágio', 'Alimentação', 'Treinamento da equipe', 'Outros investimentos'])
+on conflict do nothing;
+insert into public.fin_categorias (natureza, nome)
+select distinct on (natureza, lower(btrim(categoria))) natureza, btrim(categoria) from (select natureza, categoria from public.fin_lancamentos union all select natureza, categoria from public.fin_recorrentes) x
+where natureza in ('receita', 'despesa', 'investimento') and btrim(categoria) <> '' and length(btrim(categoria)) <= 60 on conflict do nothing;
+
+-- Categoria escrita à mão entra no plano, e "energia elétrica" vira "Energia elétrica": a mesma conta não se divide em duas.
+create or replace function public.fin_categoria_no_plano() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  new.categoria := btrim(new.categoria);
+  if new.categoria = '' or length(new.categoria) > 60 or new.natureza not in ('receita', 'despesa', 'investimento') then return new; end if;
+  insert into public.fin_categorias (natureza, nome) values (new.natureza, new.categoria) on conflict do nothing;
+  select nome into v from public.fin_categorias where natureza = new.natureza and lower(nome) = lower(new.categoria);
+  new.categoria := coalesce(v, new.categoria);
+  return new;
+end $$;
+revoke all on function public.fin_categoria_no_plano() from public, anon, authenticated;
+create or replace trigger fin_plano before insert or update of natureza, categoria on public.fin_lancamentos for each row execute function public.fin_categoria_no_plano();
+create or replace trigger fin_plano before insert or update of natureza, categoria on public.fin_recorrentes for each row execute function public.fin_categoria_no_plano();
+
+create or replace function public.fin_categoria_renomear(p_id uuid, p_nome text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r public.fin_categorias; v text := btrim(coalesce(p_nome, ''));
+begin
+  if public.is_admin() is not true then raise exception 'Sem acesso.' using errcode = '42501'; end if;
+  if v = '' or length(v) > 60 then raise exception 'Escreva um nome com até 60 letras.' using errcode = 'P0001'; end if;
+  select * into r from public.fin_categorias where id = p_id for update;
+  if not found then raise exception 'Categoria não encontrada.' using errcode = 'P0001'; end if;
+  -- A conta do lucro acha a folha por este nome (ehFolha, em contab-lib.js).
+  if r.natureza = 'despesa' and r.nome ~* 'sal[aá]rio|folha' and v !~* 'sal[aá]rio|folha' then raise exception 'Mantenha a palavra "salário" ou "folha": a conta do lucro usa este nome para achar os funcionários.' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.fin_categorias where natureza = r.natureza and lower(nome) = lower(v) and id <> r.id) then raise exception 'Já existe uma categoria com este nome.' using errcode = 'P0001'; end if;
+  update public.fin_categorias set nome = v where id = r.id;
+  update public.fin_lancamentos set categoria = v where natureza = r.natureza and categoria = r.nome;
+  update public.fin_recorrentes set categoria = v where natureza = r.natureza and categoria = r.nome;
+end $$;
+revoke all on function public.fin_categoria_renomear(uuid, text) from public, anon;
+grant execute on function public.fin_categoria_renomear(uuid, text) to authenticated;

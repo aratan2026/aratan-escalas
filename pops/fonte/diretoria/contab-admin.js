@@ -1,7 +1,7 @@
 // Acesso Sócio Investidor: área própria, com o seu menu. A diretoria lança e altera; o sócio com acesso próprio só vê e envia o comprovante da parte dele.
 // As contas ficam em contab-lib.js; os dados, só no banco (supabase-contabilidade.sql).
 // Cada tela tem endereço (#diretoria-contabilidade/lancamentos), para o botão de voltar do celular funcionar.
-import { NAT, reais, cent, lerValor, noCaixa, marcarReservas, resumo, porMes, porCategoria, porCondominio, porSocio, porDia, porOrigem, porProjeto, lucroDoMes, dividirLucro, escala } from './contab-lib.js';
+import { NAT, reais, cent, lerValor, noCaixa, marcarReservas, resumo, porMes, porCategoria, COM_CATEGORIA, planoDeContas, daCategoria, porCondominio, porSocio, porDia, porOrigem, porProjeto, lucroDoMes, dividirLucro, ehFolha, escala } from './contab-lib.js';
 import { TIPOS, limparPix, mostrarPix } from './pix.js';
 import { cel } from './ponto-admin.js';
 import { avisoRede } from './alteracoes.js';
@@ -16,24 +16,20 @@ const perTxt = (p) => (!p ? 'Desde o começo' : p.length === 4 ? `Ano de ${p}` :
 const hojeISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const cor = (n) => `<i class="ctCor" style="background:${NAT[n].cor}"></i>`;
-const CATS = {
-  receita: ['Mensalidade de condomínio', 'Implantação de condomínio', 'Serviço avulso', 'Curso ou treinamento', 'Comissão de parceiro', 'Outras receitas'],
-  despesa: ['Salários e encargos', 'Pró-labore', 'Impostos e taxas', 'Contador e jurídico', 'Aluguel e contas', 'Sistemas e internet', 'Combustível', 'Alimentação', 'Material de consumo', 'Marketing', 'Juros e tarifas do banco', 'Outras despesas'],
-  investimento: ['Uniformes', 'Equipamentos e móveis', 'Sistemas e aplicativos', 'Marca e marketing', 'Abertura da empresa', 'Documentação do veículo', 'Combustível', 'Pedágio', 'Alimentação', 'Treinamento da equipe', 'Outros investimentos'],
-  aporte: [], retirada: ['Distribuição de lucros', 'Devolução de aporte'],
-};
+const CATS_RETIRADA = ['Distribuição de lucros', 'Devolução de aporte'];   // as outras ficam no plano de contas, no banco
 const ICO = { receita: 'desce', aporte: 'moedas', investimento: 'tendencia', despesa: 'recibo', retirada: 'sobe' };
 const FATO = { receita: ['A empresa recebeu', 'Mensalidade, serviço ou curso'], despesa: ['A empresa pagou uma conta', 'Salário, imposto, combustível, sistema'], investimento: ['A empresa investiu', 'Implantação, uniforme, equipamento'], aporte: ['Um sócio colocou dinheiro', 'Aporte em dinheiro ou em bens'], retirada: ['A empresa pagou um sócio', 'Lucro dividido ou aporte devolvido'] };
 const MENU = [['', 'grafico', 'Painel'], ['lancamentos', 'lista', 'Lançamentos'], ['novo', 'mais', 'Lançar'], ['socios', 'equipe', 'Sócios'], ['entenda', 'livro', 'Entenda']];
 const BASE = '#diretoria-contabilidade', url = (...x) => [BASE, ...x].filter(Boolean).join('/');
+const urlCat = (x) => url('plano', encodeURIComponent(x.chave));
 const VERDE = 'var(--verde)';   // barras de dinheiro: degradê verde, em template.html
 const pastilha = (n) => `<span class="ctPas" style="--c:${NAT[n].cor}">${ic(ICO[n])}</span>`;
 const iniciais = (n) => n.split(/\s+/).filter((x) => /^\p{Lu}/u.test(x)).map((x) => x[0]).filter((_, i, a) => !i || i === a.length - 1).join('') || n[0].toUpperCase();
-const E = { periodo: '', busca: '', nat: '', mes: '', y: 0, sub: '' };   // guarda onde a pessoa estava
+const E = { periodo: '', busca: '', nat: '', mes: '', cat: '', y: 0, sub: '' };   // guarda onde a pessoa estava
 let D = null, X = null;   // dados e contexto da tela aberta
 
 export async function abrirContabilidade(el, sb, { leitor = false, email = '', sair, comSenha = false }) {
-  X = { el, sb, leitor, email, sair, aviso: '' }; D = null; Object.assign(E, { periodo: '', busca: '', nat: '', mes: '', y: 0, sub: '' });
+  X = { el, sb, leitor, email, sair, aviso: '' }; D = null; Object.assign(E, { periodo: '', busca: '', nat: '', mes: '', cat: '', y: 0, sub: '' });
   el.innerHTML = '<div class="card">Carregando…</div>';
   if (leitor) await registrar();
   await sb.rpc('fin_gerar_recorrentes');   // lança as contas de todo mês que faltam; sem rede, o painel abre do mesmo jeito
@@ -50,11 +46,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && X?
 // Tudo o que a contabilidade mostra. O painel também chama isto por trás, para deixar uma cópia no aparelho.
 export function pedirContas(sb, leitor) {
   const todos = async () => { const r = []; for (;;) { const { data, error } = await sb.from('fin_lancamentos').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).order('id').range(r.length, r.length + 999); if (error) return { error }; r.push(...data); if (data.length < 1000) return { data: r }; } };
-  return Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id'), sb.from('fin_recorrentes').select('*').order('criado_em'), sb.from('fin_comprovantes').select('*').order('enviado_em', { ascending: false }).limit(500), leitor ? {} : sb.rpc('fin_drive_estado'), leitor ? {} : sb.from('fin_recebedores').select('*').order('ordem').order('nome')]);
+  return Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id'), sb.from('fin_recorrentes').select('*').order('criado_em'), sb.from('fin_comprovantes').select('*').order('enviado_em', { ascending: false }).limit(500), leitor ? {} : sb.rpc('fin_drive_estado'), leitor ? {} : sb.from('fin_recebedores').select('*').order('ordem').order('nome'), sb.from('fin_categorias').select('*').order('nome')]);
 }
 async function ler() {
   const { el, sb, leitor } = X, x = X;
-  const [l, s, c, a, rec, comp, drive, receb] = await pedirContas(sb, leitor);
+  const [l, s, c, a, rec, comp, drive, receb, cats] = await pedirContas(sb, leitor);
   if (x !== X || !el.isConnected) return false;
   const erro = l.error || s.error || c.error || a.error;
   if (erro) {
@@ -66,7 +62,7 @@ async function ler() {
   // Quem não é investidor (diretores) fica fora das telas e do relatório: some o aporte em bens, que não passa pelo caixa.
   // Dinheiro deles que entrou ou saiu do caixa continua na lista, para o saldo fechar, com o nome "Diretoria".
   const fora = new Set(s.data.filter((y) => y.investidor === false).map((y) => y.id));
-  D = { lanc: marcarReservas(l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id)))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, rec: rec.data || [], comp: comp.data || [], drive: drive.data || null, receb: receb.data || [], recebErro: !!receb.error, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
+  D = { lanc: marcarReservas(l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id)))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, rec: rec.data || [], comp: comp.data || [], drive: drive.data || null, receb: receb.data || [], cats: cats.data || [], recebErro: !!receb.error, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
   return true;
 }
 function moldura() {
@@ -77,18 +73,18 @@ function moldura() {
   avisoRede(X.el.querySelector('.ctRede'), X.leitor ? 'Você pode consultar e mandar comprovante normalmente.' : 'Você pode consultar e lançar normalmente.', async () => { await ler(); contabRota(); });
   contabRota();
 }
-const TELAS = { resumo: telaGeral, lancamentos: telaLista, item: telaItem, novo: telaNovo, corrigir: telaCorrigir, socios: telaSocios, entenda: telaEntenda, conta: telaConta, mensais: telaMensais, lucros: telaLucros };
+const TELAS = { resumo: telaGeral, lancamentos: telaLista, item: telaItem, novo: telaNovo, corrigir: telaCorrigir, socios: telaSocios, entenda: telaEntenda, conta: telaConta, mensais: telaMensais, lucros: telaLucros, plano: telaPlano };
 export async function contabRota() {
   const alvo = X?.el.querySelector('.ctC'); if (!alvo || !D) return;
   let [sub, arg] = location.hash.slice(BASE.length + 1).split('/'); if (!TELAS[sub] || (X.leitor && ['novo', 'corrigir', 'mensais', 'lucros'].includes(sub))) sub = 'resumo';
   if (E.sub === 'lancamentos') E.y = E.yv || 0;
   E.sub = sub;
-  X.el.querySelectorAll('[data-sub]').forEach((a) => { const on = a.dataset.sub === ({ item: 'lancamentos', corrigir: 'lancamentos', mensais: 'novo', lucros: 'socios' }[sub] || sub); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  X.el.querySelectorAll('[data-sub]').forEach((a) => { const on = a.dataset.sub === ({ item: 'lancamentos', corrigir: 'lancamentos', mensais: 'novo', lucros: 'socios', plano: 'resumo' }[sub] || sub); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   X.el.querySelector('.ctAviso').innerHTML = X.aviso; const depois = X.depois; X.aviso = ''; X.depois = null;
   const c = document.createElement('div'); c.className = `ctC ctT-${sub}`; alvo.replaceWith(c); TELAS[sub](c, arg); if (depois) depois(X.el.querySelector('.ctAviso'));
   window.scrollTo(0, sub === 'lancamentos' && !X.el.querySelector('.ctAviso').innerHTML ? E.y : 0);
   // Ficou aberta um tempo: busca de novo o que mudou, sem mexer em formulário.
-  if (Date.now() - D.em > 12e4 && !['novo', 'corrigir', 'conta', 'socios', 'mensais', 'lucros'].includes(sub)) { D.em = Date.now(); if (await ler() && c.isConnected) { c.replaceChildren(); TELAS[sub](c, arg); } }
+  if (Date.now() - D.em > 12e4 && !['novo', 'corrigir', 'conta', 'socios', 'mensais', 'lucros', 'plano'].includes(sub)) { D.em = Date.now(); if (await ler() && c.isConnected) { c.replaceChildren(); TELAS[sub](c, arg); } }
 }
 window.addEventListener('scroll', () => { if (E.sub === 'lancamentos') E.yv = window.scrollY; }, { passive: true });
 // Depois de salvar: lê de novo e mostra o aviso na tela pedida.
@@ -111,6 +107,14 @@ const NOME_BAL = (p) => (!p ? 'desde o começo' : p.length === 4 ? `de ${p}` : `
 const linhasBal = (r) => [['Saldo anterior', r.anterior, 'tot'], ...['aporte', 'receita', 'investimento', 'despesa', 'retirada'].filter((n) => r[n] || n === 'aporte' || n === 'receita' || n === 'investimento' || n === 'despesa').map((n) => [NAT[n].curto, NAT[n].sinal * r[n], n]), ['Saldo final', r.saldo, 'tot']];
 const balancete = (r) => `<dl class="ctBal">${linhasBal(r).map(([t, v, k]) => `<div${k === 'tot' ? ' class="ctBalT"' : ''}><dt>${k === 'tot' ? '' : cor(k)}${t}</dt><dd${v < 0 && k === 'tot' ? ' class="tVerm"' : ''}>${k === 'tot' || !v ? reais(v) : `${v > 0 ? '+' : '−'} ${reais(Math.abs(v))}`}</dd></div>`).join('')}</dl>`;
 const situacao = (v) => (v > 0 ? ['Positivo', 'tBom'] : v < 0 ? ['Negativo', 'tRuim'] : ['Zerado', '']);
+
+// Filtro do balancete: uma categoria, no período escolhido no alto do Painel.
+function filtroCategoria(el) {
+  const xs = planoDeContas(D.lanc, E.periodo, D.cats), x = xs.find((y) => y.chave === E.cat), usadas = xs.filter((y) => y.ativa || y.qtd || y.previsto).sort((a, b) => a.categoria.localeCompare(b.categoria, 'pt-BR'));
+  el.innerHTML = `<label>Ver só uma categoria<select><option value="">Escolha</option>${COM_CATEGORIA.map((n) => `<optgroup label="${NAT[n].curto}">${usadas.filter((y) => y.natureza === n).map((y) => `<option value="${esc(y.chave)}"${y === x ? ' selected' : ''}>${esc(y.categoria)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <div role="status">${x ? `<div class="ctLin"><span>${cor(x.natureza)}${esc(x.categoria)}, ${E.periodo ? NOME_BAL(E.periodo).replace(/^de /, 'em ') : 'desde o começo'}</span><b class="ctGrande">${reais(x.total)}</b></div><p class="muted">${x.qtd ? plural(x.qtd, 'lançamento', 'lançamentos') : 'Nenhum lançamento neste período'}.${x.previsto ? ` Mais ${reais(x.previsto)} previstos, ainda fora do balancete.` : ''}</p><a class="ctMais" href="${urlCat(x)}">Ver mês a mês e os lançamentos${ic('seta')}</a>` : ''}</div><a class="ctMais" href="${url('plano')}">Plano de contas: todas as categorias${ic('seta')}</a>`;
+  el.querySelector('select').onchange = (e) => { E.cat = e.target.value; filtroCategoria(el); el.querySelector('select').focus({ preventScroll: true }); };
+}
 
 // A explicação em palavras, com os números do período.
 function leitura(r) {
@@ -185,7 +189,7 @@ function telaGeral(c) {
     ${D.leitor ? '' : `<div class="ctAcoes">${[['receita', 'Recebi'], ['despesa', 'Paguei'], ['investimento', 'Investi'], ['aporte', 'Aporte']].map(([n, t]) => `<a href="${url('novo', n)}">${pastilha(n)}${t}</a>`).join('')}</div>${botaoFechar(E.periodo.length === 7 ? E.periodo : mesLucro())}`}
     ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos investidores</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu da empresa ${reais(eu.recebeu)}.</p>` : ''}${eu.destinos.map(destino).join('')}</section>` : ''}
     <div class="ctGrade ctDash">
-    <section class="card ctBalC"><h2>Balancete ${NOME_BAL(E.periodo)}</h2>${balancete(r)}<button class="ghost ctPdfB" type="button">${ic('doc')}Abrir o balancete em PDF</button></section>
+    <section class="card ctBalC"><h2>Balancete ${NOME_BAL(E.periodo)}</h2>${balancete(r)}<div class="ctFiltroC dir-form"></div><button class="ghost ctPdfB" type="button">${ic('doc')}Abrir o balancete em PDF</button></section>
     <section class="card"><h2>Quem colocou o dinheiro</h2>${rosca(porOrigem(D.lanc, E.periodo, D.socios))}</section>
     <section class="card"><h2>Projetos</h2>${projetos()}</section>
     <section class="card"><h2>Entradas e saídas por mês</h2><div class="ctGraf"></div></section>
@@ -200,7 +204,7 @@ function telaGeral(c) {
   const fila = c.querySelector('.ctMeses'), on = fila.querySelector('[aria-pressed=true]'); if (on) fila.scrollLeft = Math.max(0, on.offsetLeft - fila.offsetLeft - 90);
   fila.querySelectorAll('[data-per]').forEach((b) => { b.onclick = () => { E.periodo = b.dataset.per; E.mes = ''; telaGeral(c); c.querySelector('.ctMeses [aria-pressed=true]').focus({ preventScroll: true }); }; }); c.querySelector('.ctPdfB').onclick = () => relatorio(E.periodo);
   grafico(c.querySelector('.ctGraf'), porMes(D.lanc, E.periodo)); evolucao(c.querySelector('.ctEvo'), porDia(D.lanc, E.periodo, hoje));
-  ligarEnvio(c); ligarRecebidos(c); ligarFechar(c);
+  ligarEnvio(c); ligarRecebidos(c); ligarFechar(c); filtroCategoria(c.querySelector('.ctFiltroC'));
   c.querySelectorAll('[data-pagar]').forEach((b) => { b.onclick = async () => {
     b.disabled = true; const { error } = await X.sb.from('fin_lancamentos').update({ pago: true, data: hojeISO() }).eq('id', b.dataset.pagar);
     if (error) { b.disabled = false; c.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(error.message)}</div>`; return; }
@@ -268,7 +272,7 @@ function telaLista(c) {
   h.ontoggle = async () => {
     if (!h.open) return; const { data, error } = await X.sb.from('fin_historico').select('*').order('id', { ascending: false }).limit(100), alvo = h.querySelector('div');
     if (error) { alvo.textContent = error.message; return; }
-    const de = (x) => (x ? 'pix_chave' in x ? `${x.nome}, distribuição de ${pctL(x.percentual)}, Pix ${x.pix_chave ? mostrarPix(x.pix_tipo, x.pix_chave) : 'sem chave'}` : x.descricao ? `${x.descricao}, ${dataBR(x.data)}, ${reais(cent(x.valor))}${x.pago ? '' : ' (previsto)'}` : x.nome : '');
+    const de = (x) => (x ? 'pix_chave' in x ? `${x.nome}, distribuição de ${pctL(x.percentual)}, Pix ${x.pix_chave ? mostrarPix(x.pix_tipo, x.pix_chave) : 'sem chave'}` : x.natureza && 'ativa' in x && !x.descricao ? `Categoria ${x.nome}${x.ativa ? '' : ' (fora de uso)'}` : x.descricao ? `${x.descricao}${x.categoria ? `, ${x.categoria}` : ''}, ${dataBR(x.data)}, ${reais(cent(x.valor))}${x.pago ? '' : ' (previsto)'}` : x.nome : '');
     alvo.innerHTML = data.length ? data.map((x) => `<div class="aL">${new Date(x.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · <b>${x.acao === 'excluiu' ? 'Excluído' : 'Alterado'}</b><br>${esc(de(x.antes))}${x.depois ? `<br>Ficou: ${esc(de(x.depois))}` : ''}</div>`).join('') : 'Nenhuma alteração até agora.';
   };
 }
@@ -294,7 +298,7 @@ function telaItem(c, id) {
 
 // Primeiro a pergunta "o que aconteceu?"; depois, só os campos daquele tipo.
 function telaNovo(c, n) {
-  if (!NAT[n]) { c.innerHTML = `<h2 class="ctTit">O que aconteceu?</h2><div class="ctFatos">${Object.entries(FATO).map(([k, [t, d]]) => `<a class="card" href="${url('novo', k)}">${pastilha(k)}<span><b>${t}</b><small>${d}</small></span>${ic('seta')}</a>`).join('')}<a class="card" href="${url('mensais')}"><span class="ctPas" style="--c:${NAT.despesa.cor}">${ic('relogio')}</span><span><b>Conta de todo mês</b><small>Lança sozinha e divide entre os sócios</small></span>${ic('seta')}</a></div>`; return; }
+  if (!NAT[n]) { c.innerHTML = `<h2 class="ctTit">O que aconteceu?</h2><div class="ctFatos">${Object.entries(FATO).map(([k, [t, d]]) => `<a class="card" href="${url('novo', k)}">${pastilha(k)}<span><b>${t}</b><small>${d}</small></span>${ic('seta')}</a>`).join('')}<a class="card" href="${url('mensais')}"><span class="ctPas" style="--c:${NAT.despesa.cor}">${ic('relogio')}</span><span><b>Conta de todo mês</b><small>Lança sozinha e divide entre os sócios</small></span>${ic('seta')}</a><a class="card" href="${url('plano')}"><span class="ctPas" style="--c:${NAT.aporte.cor}">${ic('lista')}</span><span><b>Plano de contas</b><small>Criar, renomear ou parar de usar categorias</small></span>${ic('seta')}</a></div>`; return; }
   c.innerHTML = `${voltar(url('novo'), 'Trocar o tipo')}<section class="card"><div class="ctFTopo">${pastilha(n)}<span>${NAT[n].nome}</span></div><h2>${FATO[n][0]}</h2><p class="muted ctDica"></p>${formLanc(null, n)}</section>`; ligarForm(c);
 }
 function telaCorrigir(c, id) {
@@ -333,7 +337,7 @@ function ligarForm(tela) {
     tela.querySelector('.ctDica').textContent = NAT[n].dica; ver('.ctSoc', doSocio); c.socio.required = doSocio; ver('.ctBens', n === 'aporte'); ver('.ctQuem', NAT[n].sinal < 0 && !doSocio && D.todos.length); ver('.ctCond', !doSocio); ver('.ctCat', n !== 'aporte'); ver('.ctPrj', n !== 'retirada');
     f.querySelector('.ctSeg label').lastChild.textContent = NAT[n].sinal > 0 ? 'Já foi recebido' : 'Já foi pago';
     const conta = new Map(); D.lanc.filter((x) => x.natureza === n && x.categoria).forEach((x) => conta.set(x.categoria, (conta.get(x.categoria) || 0) + 1));
-    const sug = [...new Set([...[...conta].sort((a, b) => b[1] - a[1]).map((x) => x[0]), ...CATS[n]])].slice(0, 8), box = f.querySelector('.ctSug');
+    const sug = n === 'retirada' ? CATS_RETIRADA : D.cats.filter((x) => x.natureza === n && x.ativa).map((x) => x.nome).sort((a, b) => (conta.get(b) || 0) - (conta.get(a) || 0) || a.localeCompare(b, 'pt-BR')), box = f.querySelector('.ctSug');
     box.innerHTML = sug.map((x) => `<button type="button" aria-pressed="${x === c.cat.value}">${esc(x)}</button>`).join('');
     box.querySelectorAll('button').forEach((b) => { b.onclick = () => { c.cat.value = b.textContent; marcar(); }; });
   };
@@ -449,11 +453,11 @@ function telaMensais(c) {
     <label>Dia do vencimento<input name="dia" type="number" min="1" max="31" required value="${x?.dia || 25}"></label>
     <label>Primeiro mês<select name="comeca">${meses(x).map((m) => `<option value="${m}"${(x ? x.comeca.slice(0, 7) : mes) === m ? ' selected' : ''}>${mesTxt(m)}</option>`).join('')}</select></label>
     <label>Tipo<select name="nat">${['despesa', 'investimento'].map((n) => `<option value="${n}"${x?.natureza === n ? ' selected' : ''}>${NAT[n].nome}</option>`).join('')}</select></label>
-    <label>Categoria<input name="cat" maxlength="60" autocomplete="off" value="${esc(x ? x.categoria : 'Sistemas e internet')}"></label>
+    <label>Categoria<input name="cat" maxlength="60" autocomplete="off" list="ctCats" value="${esc(x ? x.categoria : 'Sistemas e internet')}"></label>
     <fieldset class="mSoc"><legend>Quem divide, em partes iguais</legend>${D.todos.map((s) => `<label class="cAtivo"><input type="checkbox" name="socio" value="${s.id}"${x?.socios.includes(s.id) ? ' checked' : ''}> ${esc(s.nome)}</label>`).join('')}<span class="muted">Ninguém marcado: paga o caixa da empresa.</span></fieldset>
     ${x ? `<label class="cAtivo"><input type="checkbox" name="ativa"${x.ativa ? ' checked' : ''}> Continuar lançando todo mês</label>` : ''}
     <div class="ctMsg" role="status"></div><button class="primary" type="submit">${x ? 'Salvar' : 'Criar conta de todo mês'}</button></form>`;
-  c.innerHTML = `${voltar(url(), 'Painel')}<h2 class="ctTit">Contas de todo mês</h2><p class="muted">No começo de cada mês, a conta entra sozinha em "A pagar e a receber", com a parte de cada sócio como pendente. Mudar aqui vale para os meses que ainda não foram lançados. O mês já lançado se corrige em Lançamentos.</p>
+  c.innerHTML = `${voltar(url(), 'Painel')}<datalist id="ctCats">${[...new Set(D.cats.filter((x) => x.ativa && x.natureza !== 'receita').map((x) => x.nome))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist><h2 class="ctTit">Contas de todo mês</h2><p class="muted">No começo de cada mês, a conta entra sozinha em "A pagar e a receber", com a parte de cada sócio como pendente. Mudar aqui vale para os meses que ainda não foram lançados. O mês já lançado se corrige em Lançamentos.</p>
     ${D.rec.map((x) => `<section class="card" data-m="${x.id}">${linhaMensal(x)}<details${x.valor ? '' : ' open'}><summary>Alterar</summary>${form(x)}</details></section>`).join('')}
     <section class="card"><details${D.rec.length ? '' : ' open'}><summary>Criar outra conta de todo mês</summary>${form()}</details></section>`;
   c.querySelectorAll('.mForm').forEach((f) => { f.onsubmit = async (e) => {
@@ -465,6 +469,39 @@ function telaMensais(c) {
     const g = await X.sb.rpc('fin_gerar_recorrentes');
     pronto(aviso('Conta salva', g.error ? 'Ela entra na próxima vez que o painel abrir.' : g.data ? 'O que já venceu ou vence neste mês entrou em "A pagar e a receber".' : !valor ? 'Ela começa a ser lançada quando você informar o valor.' : 'Ela entra sozinha no começo de cada mês.'), 'mensais');
   }; });
+}
+
+// ---------- Plano de contas: todos consultam; a diretoria altera ----------
+function telaPlano(c, arg) {
+  if (arg) return telaCategoria(c, decodeURIComponent(arg));
+  const xs = planoDeContas(D.lanc, E.periodo, D.cats), fora = xs.filter((x) => !x.ativa && !x.total);
+  const item = (x) => `<a class="ctPlL" href="${urlCat(x)}"><span><b>${esc(x.categoria)}</b><small>${x.qtd ? plural(x.qtd, 'lançamento', 'lançamentos') : 'Sem movimento'}${x.previsto ? ` · ${reais(x.previsto)} previstos` : ''}${x.ativa ? '' : ' · fora de uso'}</small></span><b class="ctPlV${x.total ? '' : ' muted'}">${reais(x.total)}</b>${ic('seta')}</a>`;
+  c.innerHTML = `${voltar(url(), 'Painel')}<h2 class="ctTit">Plano de contas</h2><p class="muted">Todas as categorias de receitas, despesas e investimentos. Escolha o período e toque em uma para ver quanto foi e cada lançamento dela.</p>${botoesMes()}
+    <div class="ctGrade">${COM_CATEGORIA.map((n) => { const ys = xs.filter((x) => x.natureza === n && !fora.includes(x)); return `<section class="card" data-nat="${n}"><div class="ctLin"><h2>${cor(n)}${NAT[n].curto}</h2><b>${reais(ys.reduce((t, x) => t + x.total, 0))}</b></div>${ys.map(item).join('') || '<p class="muted">Nenhuma categoria.</p>'}
+      ${D.leitor ? '' : `<details><summary>Criar categoria</summary><form class="dir-form fCat"><label>Nome da categoria<input name="nome" required maxlength="60" autocomplete="off"></label><div class="ctMsg" role="status"></div><button class="primary" type="submit">Criar</button></form></details>`}</section>`; }).join('')}
+    ${fora.length ? `<section class="card"><details><summary>Fora de uso (${fora.length})</summary>${fora.map(item).join('')}</details></section>` : ''}</div>`;
+  const fila = c.querySelector('.ctMeses'), on = fila.querySelector('[aria-pressed=true]'); if (on) fila.scrollLeft = Math.max(0, on.offsetLeft - fila.offsetLeft - 90);
+  fila.querySelectorAll('[data-per]').forEach((b) => { b.onclick = () => { E.periodo = b.dataset.per; telaPlano(c); c.querySelector('.ctMeses [aria-pressed=true]').focus({ preventScroll: true }); }; });
+  c.querySelectorAll('.fCat').forEach((f) => { f.onsubmit = async (e) => {
+    e.preventDefault(); const nome = f.elements.nome.value.trim(), natureza = f.closest('[data-nat]').dataset.nat, b = f.querySelector('.primary'), erro = (t) => { f.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(t)}</div>`; b.disabled = false; };
+    if (!nome) return erro('Escreva o nome.'); b.disabled = true;
+    const { error } = await X.sb.from('fin_categorias').insert({ natureza, nome }); if (error) return erro(error.code === '23505' ? 'Já existe uma categoria com este nome.' : `Não consegui criar: ${error.message}`);
+    pronto(aviso('Categoria criada', `${esc(nome)}, em ${NAT[natureza].curto}. Ela já aparece ao lançar.`), 'plano');
+  }; });
+}
+function telaCategoria(c, chave) {
+  const x = planoDeContas(D.lanc, E.periodo, D.cats).find((y) => y.chave === chave);
+  if (!x) { c.innerHTML = `${voltar(url('plano'), 'Plano de contas')}<section class="card"><h2>Categoria não encontrada</h2><p class="muted">Ela pode ter mudado de nome.</p></section>`; return; }
+  const ls = daCategoria(D.lanc, chave), no = ls.filter((l) => l.data.startsWith(E.periodo)), [socio, condo] = nomes(), ms = [...new Set(ls.filter(noCaixa).map((l) => l.data.slice(0, 7)))].sort().reverse().map((m) => ({ natureza: x.natureza, categoria: perTxt(m), total: ls.filter((l) => noCaixa(l) && l.data.startsWith(m)).reduce((t, l) => t + cent(l.valor), 0) })), folha = x.natureza === 'despesa' && ehFolha(x);
+  c.innerHTML = `${voltar(url('plano'), 'Plano de contas')}${botoesMes()}<section class="card ctCatT"><div class="ctFTopo">${pastilha(x.natureza)}<span>${NAT[x.natureza].nome}</span>${x.ativa ? '' : '<span class="tag gold">Fora de uso</span>'}</div><h2>${esc(x.categoria)}</h2><b class="ctGrande">${reais(x.total)}</b><p class="muted">${perTxt(E.periodo)} · ${x.qtd ? plural(x.qtd, 'lançamento', 'lançamentos') : 'sem movimento'}${x.previsto ? ` · mais ${reais(x.previsto)} previstos` : ''}</p></section>
+    <div class="ctGrade">${ms.length ? `<section class="card"><h2>Mês a mês</h2>${barras(ms.slice(0, 12), Math.max(...ms.map((m) => m.total)))}</section>` : ''}
+    <section class="card"><h2>Lançamentos</h2>${no.length ? no.map((l) => linha(l, socio, condo)).join('') : '<p class="muted">Nenhum lançamento desta categoria neste período.</p>'}</section>
+    ${D.leitor || !x.id ? '' : `<section class="card"><details><summary>Alterar esta categoria</summary><form class="dir-form fRen"><label>Nome da categoria<input name="nome" required maxlength="60" autocomplete="off" value="${esc(x.categoria)}"></label><p class="muted">O nome novo vale também para os lançamentos já feitos.</p><button class="primary" type="submit">Salvar nome</button>${folha ? '<p class="muted">Esta categoria separa os funcionários na conta do lucro, por isso não sai de uso.</p>' : `<button class="ghost" type="button" data-uso>${x.ativa ? 'Parar de usar' : 'Voltar a usar'}</button>`}<div class="ctMsg" role="status"></div></form></details></section>`}</div>`;
+  const fila = c.querySelector('.ctMeses'), on = fila.querySelector('[aria-pressed=true]'); if (on) fila.scrollLeft = Math.max(0, on.offsetLeft - fila.offsetLeft - 90);
+  fila.querySelectorAll('[data-per]').forEach((b) => { b.onclick = () => { E.periodo = b.dataset.per; telaCategoria(c, chave); c.querySelector('.ctMeses [aria-pressed=true]').focus({ preventScroll: true }); }; });
+  const f = c.querySelector('.fRen'); if (!f) return; const erro = (t) => { f.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(t)}</div>`; f.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }, trava = () => f.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  f.onsubmit = async (e) => { e.preventDefault(); const nome = f.elements.nome.value.trim(); if (!nome) return erro('Escreva o nome.'); trava(); const { error } = await X.sb.rpc('fin_categoria_renomear', { p_id: x.id, p_nome: nome }); if (error) return erro(error.message); if (E.cat === chave) E.cat = `${x.natureza}~${nome}`; pronto(aviso('Nome alterado', `${esc(x.categoria)} agora é ${esc(nome)}, também nos lançamentos já feitos.`), 'plano'); };
+  const u = f.querySelector('[data-uso]'); if (u) u.onclick = async () => { trava(); const { error } = await X.sb.from('fin_categorias').update({ ativa: !x.ativa }).eq('id', x.id); if (error) return erro(`Não consegui salvar: ${error.message}`); pronto(aviso(x.ativa ? 'Categoria fora de uso' : 'Categoria de volta', x.ativa ? 'Ela não aparece mais ao lançar. O que já foi lançado continua nas contas.' : 'Ela já aparece ao lançar.'), 'plano'); };
 }
 
 // ---------- Distribuição de lucros (só a diretoria) ----------
@@ -616,13 +653,14 @@ function papel(p, titulo, arquivo, miolo) {
 }
 const lin = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
 const linhasPapel = (r) => linhasBal(r).map(([t, v, k]) => lin(t, k === 'tot' ? `<b>${reais(v)}</b>${t === 'Saldo final' ? ` (${situacao(v)[0].toLowerCase()})` : ''}` : v ? `${v > 0 ? '+' : '−'} ${reais(Math.abs(v))}` : reais(0))).join('') + (r.reservado ? lin('Reservado para conta a pagar (fora do saldo)', reais(r.reservado)) : '');
+const tabelaPlano = (p) => { const xs = planoDeContas(D.lanc, p, D.cats).filter((x) => x.total); return xs.length ? `<h3>Por categoria</h3><table>${COM_CATEGORIA.filter((n) => xs.some((x) => x.natureza === n)).map((n) => `<tr><td colspan="2"><b>${NAT[n].curto}</b></td></tr>${xs.filter((x) => x.natureza === n).map((x) => lin(esc(x.categoria), reais(x.total))).join('')}`).join('')}</table>` : ''; };
 const tabelaLanc = (ls) => `<h3>Lançamentos (${ls.length})</h3><table class="ctTab ctRel"><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Valor</th></tr>${ls.map((l) => `<tr><td>${dataBR(l.data)}</td><td>${esc(l.descricao)}${l.socio_id ? ` (${esc(nomeSocio().get(l.socio_id))})` : ''}${l.projeto ? `<br><small>${esc(l.projeto)}</small>` : ''}</td><td>${nomeNat(l)}</td><td>${sinal(l)}</td></tr>`).join('')}</table>`;
 // Fechamento do mês, só para a diretoria: o balancete e a parte de cada sócio, com o Pix para copiar. O balancete dos sócios continua sem percentual e sem chave.
 function fechamento(m) {
   const r = resumo(D.lanc, m), x = lucroDoMes(D.lanc, m, D.condos), d = dividirLucro(x.lucro, D.receb, D.lanc, m), falta = d.pessoas.reduce((t, p) => t + Math.max(0, p.falta), 0), menos = (v) => (v ? `− ${reais(v)}` : reais(0));
   const avisos = [...avisosLucro(m, x, falta, resumo(D.lanc).saldo), D.recebErro && 'Sem internet, não consigo mostrar os percentuais e o Pix.', !D.recebErro && !D.receb.length && 'Falta cadastrar quem recebe, em Distribuição de lucros.', D.receb.length && d.soma !== 100 && `Os percentuais somam ${pctL(d.soma)}. ${d.soma > 100 ? 'Corrija antes de pagar.' : 'O restante fica na empresa.'}`].filter(Boolean);
   const { el, fechar } = papel(m, `Fechamento de ${mesTxt(m)}`, `ARATAN Fechamento ${m}`, `<p class="muted"><b>Uso da diretoria.</b> Tem percentuais e chaves Pix. Para enviar aos sócios, use o balancete em PDF do Painel.</p>${avisos.map((t) => `<div class="alert amber">${esc(t)}</div>`).join('')}
-      <h3>Balancete</h3><table>${linhasPapel(r)}</table>
+      <h3>Balancete</h3><table>${linhasPapel(r)}</table>${tabelaPlano(m)}
       <h3>Lucro do mês</h3><table>${lin('Receitas recebidas', reais(x.receita))}${x.funcionarios.map((f) => lin(`Funcionários: ${esc(f.nome)}`, menos(f.total))).join('') || lin('Funcionários', reais(0))}${lin('Demais despesas da empresa', menos(x.outras))}${lin(x.lucro < 0 ? 'Prejuízo do mês' : 'Lucro do mês', `<b>${reais(x.lucro)}</b>`)}</table>
       ${d.pessoas.length ? `<h3>Distribuição de lucros</h3>${x.lucro > 0 ? '' : '<p>Não há lucro para dividir neste mês.</p>'}${d.pessoas.map((p) => `<div class="ctDiv" data-p="${p.id}"><div><b>${esc(p.nome)}</b><small>${pctL(p.percentual)}</small></div><b class="ctDivV">${reais(p.valor)}</b><div class="ctDivX"><span>${p.pix_chave ? `Pix (${TIPOS[p.pix_tipo]}): <b>${esc(mostrarPix(p.pix_tipo, p.pix_chave))}</b>` : '<b class="tVerm">Falta cadastrar o Pix</b>'}${p.pago ? `<br>Já pago ${reais(p.pago)}${p.falta > 0 ? `, falta ${reais(p.falta)}` : ''}` : ''}</span>${p.pix_chave ? '<button class="ghost p-peq" type="button" data-copiar>Copiar Pix</button>' : ''}</div></div>`).join('')}` : ''}<button class="primary ctFecha" type="button" data-regis>${d.pessoas.length ? 'Registrar os pagamentos' : 'Cadastrar quem recebe'}</button>
       ${tabelaLanc(D.lanc.filter((l) => l.pago && l.data.startsWith(m)).reverse())}`);
@@ -631,7 +669,7 @@ function fechamento(m) {
 function relatorio(p) {   // mesmo papel timbrado dos outros relatórios
   const r = resumo(D.lanc, p), ms = porMes(D.lanc, p), ls = D.lanc.filter((l) => l.pago && l.data.startsWith(p)).reverse();
   papel(p, `Balancete ${NOME_BAL(p)}`, `ARATAN Balancete ${p || hojeISO()}`, `<h3>Resumo</h3><table>${linhasPapel(r)}${lin('Total de entradas', reais(r.entrou))}${lin('Total de saídas', reais(r.saiu))}${lin(r.resultado > 0 ? 'Lucro' : r.resultado < 0 ? 'Prejuízo' : 'Lucro ou prejuízo', reais(r.resultado))}</table>
-      ${leitura(r).map((x) => `<p>${x}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}
+      ${tabelaPlano(p)}${leitura(r).map((x) => `<p>${x}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}
       ${ms.length ? `<div class="cp-reg"><h3>Entradas e saídas por mês</h3>${legenda(ms.slice(-12))}<div class="ctSvg">${svgMeses(ms.slice(-12), 640)}</div></div>` : ''}
       <h3>O que cada sócio investidor colocou, desde o começo</h3><table>${porSocio(D.lanc, D.socios).map((s) => lin(esc(s.nome), `<b>${reais(s.total)}</b> em dinheiro${s.bens ? `, ${reais(s.bens)} em bens` : ''}${s.recebeu ? `, recebeu de volta ${reais(s.recebeu)}` : ''}${s.destinos.map((d) => `<br>${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.colocou)}${d.usado == null ? '' : ` (${reais(d.usado)} já usados)`}, pago`).join('')}${s.pendentes.map((d) => `<br><span class="tVerm">${esc(d.projeto || 'Caixa geral da empresa')}: ${reais(d.valor)}, pendente de pagamento</span>`).join('')}`)).join('')}</table>
       ${tabelaLanc(ls)}`);

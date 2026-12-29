@@ -82,6 +82,16 @@ export function porCategoria(todos, periodo = '') {
   return [...g.values()].sort((a, b) => b.total - a.total);
 }
 
+// Plano de contas: total, número de lançamentos e previsto de cada categoria. As que não tiveram movimento aparecem com zero.
+export const COM_CATEGORIA = ['receita', 'despesa', 'investimento'];
+export function planoDeContas(todos, periodo = '', cats = []) {
+  const g = new Map(), pega = (n, c) => { const k = `${n}~${c}`; if (!g.has(k)) g.set(k, { chave: k, natureza: n, categoria: c, id: null, ativa: true, total: 0, qtd: 0, previsto: 0 }); return g.get(k); };
+  cats.forEach((c) => Object.assign(pega(c.natureza, c.nome), { id: c.id, ativa: c.ativa }));
+  todos.filter((l) => COM_CATEGORIA.includes(l.natureza)).forEach((l) => { const x = pega(l.natureza, l.categoria || 'Sem categoria'); if (!l.data.startsWith(periodo)) return; if (noCaixa(l)) { x.total += cent(l.valor); x.qtd++; } else if (!l.pago) x.previsto += cent(l.valor); });
+  return [...g.values()].sort((a, b) => b.total - a.total || a.categoria.localeCompare(b.categoria, 'pt-BR'));
+}
+export const daCategoria = (todos, chave) => todos.filter((l) => `${l.natureza}~${l.categoria || 'Sem categoria'}` === chave);
+
 export function porCondominio(todos, periodo, condos) {
   return condos.map((c) => { const ls = todos.filter((l) => noCaixa(l) && l.condominio_id === c.id && l.data.startsWith(periodo)), n = (k) => somar(ls.filter((l) => l.natureza === k));
     return { nome: c.nome, qtd: ls.length, receita: n('receita'), despesa: n('despesa'), investimento: n('investimento'), resultado: n('receita') - n('despesa') }; }).filter((x) => x.qtd);
