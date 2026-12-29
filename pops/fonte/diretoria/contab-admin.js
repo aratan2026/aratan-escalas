@@ -1,7 +1,8 @@
 // Acesso Sócio Investidor: área própria, com o seu menu. A diretoria lança e altera; o sócio com acesso próprio só vê e envia o comprovante da parte dele.
 // As contas ficam em contab-lib.js; os dados, só no banco (supabase-contabilidade.sql).
 // Cada tela tem endereço (#diretoria-contabilidade/lancamentos), para o botão de voltar do celular funcionar.
-import { NAT, reais, cent, lerValor, noCaixa, marcarReservas, resumo, porMes, porCategoria, porCondominio, porSocio, porDia, porOrigem, porProjeto, escala } from './contab-lib.js';
+import { NAT, reais, cent, lerValor, noCaixa, marcarReservas, resumo, porMes, porCategoria, porCondominio, porSocio, porDia, porOrigem, porProjeto, lucroDoMes, dividirLucro, escala } from './contab-lib.js';
+import { TIPOS, limparPix, mostrarPix } from './pix.js';
 import { cel } from './ponto-admin.js';
 import { avisoRede } from './alteracoes.js';
 import { semInternet } from './rede.js';
@@ -19,7 +20,7 @@ const CATS = {
   receita: ['Mensalidade de condomínio', 'Implantação de condomínio', 'Serviço avulso', 'Curso ou treinamento', 'Comissão de parceiro', 'Outras receitas'],
   despesa: ['Salários e encargos', 'Pró-labore', 'Impostos e taxas', 'Contador e jurídico', 'Aluguel e contas', 'Sistemas e internet', 'Combustível', 'Alimentação', 'Material de consumo', 'Marketing', 'Juros e tarifas do banco', 'Outras despesas'],
   investimento: ['Uniformes', 'Equipamentos e móveis', 'Sistemas e aplicativos', 'Marca e marketing', 'Abertura da empresa', 'Documentação do veículo', 'Combustível', 'Pedágio', 'Alimentação', 'Treinamento da equipe', 'Outros investimentos'],
-  aporte: [], retirada: ['Distribuição de lucro', 'Devolução de aporte'],
+  aporte: [], retirada: ['Distribuição de lucros', 'Devolução de aporte'],
 };
 const ICO = { receita: 'desce', aporte: 'moedas', investimento: 'tendencia', despesa: 'recibo', retirada: 'sobe' };
 const FATO = { receita: ['A empresa recebeu', 'Mensalidade, serviço ou curso'], despesa: ['A empresa pagou uma conta', 'Salário, imposto, combustível, sistema'], investimento: ['A empresa investiu', 'Implantação, uniforme, equipamento'], aporte: ['Um sócio colocou dinheiro', 'Aporte em dinheiro ou em bens'], retirada: ['A empresa pagou um sócio', 'Lucro dividido ou aporte devolvido'] };
@@ -49,11 +50,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && X?
 // Tudo o que a contabilidade mostra. O painel também chama isto por trás, para deixar uma cópia no aparelho.
 export function pedirContas(sb, leitor) {
   const todos = async () => { const r = []; for (;;) { const { data, error } = await sb.from('fin_lancamentos').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).order('id').range(r.length, r.length + 999); if (error) return { error }; r.push(...data); if (data.length < 1000) return { data: r }; } };
-  return Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id'), sb.from('fin_recorrentes').select('*').order('criado_em'), sb.from('fin_comprovantes').select('*').order('enviado_em', { ascending: false }).limit(500), leitor ? {} : sb.rpc('fin_drive_estado')]);
+  return Promise.all([todos(), sb.from('fin_socios').select('*').order('nome'), leitor ? sb.rpc('fin_condominios') : sb.from('condominios').select('id, nome, ativo').order('nome'), sb.from('fin_acessos').select('socio_id'), sb.from('fin_recorrentes').select('*').order('criado_em'), sb.from('fin_comprovantes').select('*').order('enviado_em', { ascending: false }).limit(500), leitor ? {} : sb.rpc('fin_drive_estado'), leitor ? {} : sb.from('fin_recebedores').select('*').order('ordem').order('nome')]);
 }
 async function ler() {
   const { el, sb, leitor } = X, x = X;
-  const [l, s, c, a, rec, comp, drive] = await pedirContas(sb, leitor);
+  const [l, s, c, a, rec, comp, drive, receb] = await pedirContas(sb, leitor);
   if (x !== X || !el.isConnected) return false;
   const erro = l.error || s.error || c.error || a.error;
   if (erro) {
@@ -65,7 +66,7 @@ async function ler() {
   // Quem não é investidor (diretores) fica fora das telas e do relatório: some o aporte em bens, que não passa pelo caixa.
   // Dinheiro deles que entrou ou saiu do caixa continua na lista, para o saldo fechar, com o nome "Diretoria".
   const fora = new Set(s.data.filter((y) => y.investidor === false).map((y) => y.id));
-  D = { lanc: marcarReservas(l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id)))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, rec: rec.data || [], comp: comp.data || [], drive: drive.data || null, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
+  D = { lanc: marcarReservas(l.data.filter((y) => !(y.em_bens && fora.has(y.socio_id)))), socios: s.data.filter((y) => !fora.has(y.id)), todos: s.data, rec: rec.data || [], comp: comp.data || [], drive: drive.data || null, receb: receb.data || [], recebErro: !!receb.error, condos: c.data || [], leitor, eu: leitor ? s.data.find((y) => y.id === a.data[0]?.socio_id) : null, em: Date.now() };
   return true;
 }
 function moldura() {
@@ -76,18 +77,18 @@ function moldura() {
   avisoRede(X.el.querySelector('.ctRede'), X.leitor ? 'Você pode consultar e mandar comprovante normalmente.' : 'Você pode consultar e lançar normalmente.', async () => { await ler(); contabRota(); });
   contabRota();
 }
-const TELAS = { resumo: telaGeral, lancamentos: telaLista, item: telaItem, novo: telaNovo, corrigir: telaCorrigir, socios: telaSocios, entenda: telaEntenda, conta: telaConta, mensais: telaMensais };
+const TELAS = { resumo: telaGeral, lancamentos: telaLista, item: telaItem, novo: telaNovo, corrigir: telaCorrigir, socios: telaSocios, entenda: telaEntenda, conta: telaConta, mensais: telaMensais, lucros: telaLucros };
 export async function contabRota() {
   const alvo = X?.el.querySelector('.ctC'); if (!alvo || !D) return;
-  let [sub, arg] = location.hash.slice(BASE.length + 1).split('/'); if (!TELAS[sub] || (X.leitor && ['novo', 'corrigir', 'mensais'].includes(sub))) sub = 'resumo';
+  let [sub, arg] = location.hash.slice(BASE.length + 1).split('/'); if (!TELAS[sub] || (X.leitor && ['novo', 'corrigir', 'mensais', 'lucros'].includes(sub))) sub = 'resumo';
   if (E.sub === 'lancamentos') E.y = E.yv || 0;
   E.sub = sub;
-  X.el.querySelectorAll('[data-sub]').forEach((a) => { const on = a.dataset.sub === ({ item: 'lancamentos', corrigir: 'lancamentos', mensais: 'novo' }[sub] || sub); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  X.el.querySelectorAll('[data-sub]').forEach((a) => { const on = a.dataset.sub === ({ item: 'lancamentos', corrigir: 'lancamentos', mensais: 'novo', lucros: 'socios' }[sub] || sub); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   X.el.querySelector('.ctAviso').innerHTML = X.aviso; const depois = X.depois; X.aviso = ''; X.depois = null;
   const c = document.createElement('div'); c.className = `ctC ctT-${sub}`; alvo.replaceWith(c); TELAS[sub](c, arg); if (depois) depois(X.el.querySelector('.ctAviso'));
   window.scrollTo(0, sub === 'lancamentos' && !X.el.querySelector('.ctAviso').innerHTML ? E.y : 0);
   // Ficou aberta um tempo: busca de novo o que mudou, sem mexer em formulário.
-  if (Date.now() - D.em > 12e4 && !['novo', 'corrigir', 'conta', 'socios', 'mensais'].includes(sub)) { D.em = Date.now(); if (await ler() && c.isConnected) { c.replaceChildren(); TELAS[sub](c, arg); } }
+  if (Date.now() - D.em > 12e4 && !['novo', 'corrigir', 'conta', 'socios', 'mensais', 'lucros'].includes(sub)) { D.em = Date.now(); if (await ler() && c.isConnected) { c.replaceChildren(); TELAS[sub](c, arg); } }
 }
 window.addEventListener('scroll', () => { if (E.sub === 'lancamentos') E.yv = window.scrollY; }, { passive: true });
 // Depois de salvar: lê de novo e mostra o aviso na tela pedida.
@@ -182,7 +183,7 @@ function telaGeral(c) {
       ${r.reservado ? `<p>Reservado para conta a pagar: ${reais(r.reservado)}. Os sócios já pagaram, mas só entra no saldo quando a conta for paga.</p>` : ''}${r.saldo < 0 ? '<p>Foi gasto mais do que entrou até aqui. Alguém pagou do próprio bolso, ou falta lançar uma entrada.</p>' : ''}<div class="ctEvo"></div></section>
     <div class="ctNum">${kpi('desce', 'var(--ok)', 'Entrou', r.entrou, r.receita ? 'Sócios e receitas' : 'Dinheiro dos sócios')}${kpi('sobe', NAT.aporte.cor, 'Saiu', r.saiu, r.saiu && r.saiu === r.investimento ? 'Tudo em investimento' : r.investimento ? `${reais(r.investimento)} em investimento` : 'Despesas e pagamentos')}${kpi('grafico', r.resultado < 0 ? NAT.despesa.cor : 'var(--ok)', lucro, r.resultado, r.receita || r.despesa ? 'Receitas menos despesas' : 'Ainda sem receita e despesa')}${falta ? kpi('alerta', NAT.despesa.cor, 'Pendente', falta, 'Falta algum sócio pagar', ' ctRuim') : kpi('ok', 'var(--ok)', 'Pendente', 0, 'Sócios em dia')}</div>
     ${D.leitor ? '' : `<div class="ctAcoes">${[['receita', 'Recebi'], ['despesa', 'Paguei'], ['investimento', 'Investi'], ['aporte', 'Aporte']].map(([n, t]) => `<a href="${url('novo', n)}">${pastilha(n)}${t}</a>`).join('')}</div>`}
-    ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos investidores</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu de volta ${reais(eu.recebeu)}.</p>` : ''}${eu.destinos.map(destino).join('')}</section>` : ''}
+    ${eu ? `<section class="card ctEu"><h2>Seu investimento</h2><div class="ctLin"><b class="ctGrande">${reais(eu.total)}</b><span class="muted">${(eu.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro dos investidores</span></div>${eu.bens ? `<p>Mais ${reais(eu.bens)} em bens.</p>` : ''}${eu.recebeu ? `<p>Você já recebeu da empresa ${reais(eu.recebeu)}.</p>` : ''}${eu.destinos.map(destino).join('')}</section>` : ''}
     <div class="ctGrade ctDash">
     <section class="card ctBalC"><h2>Balancete ${NOME_BAL(E.periodo)}</h2>${balancete(r)}<button class="ghost ctPdfB" type="button">${ic('doc')}Abrir o balancete em PDF</button></section>
     <section class="card"><h2>Quem colocou o dinheiro</h2>${rosca(porOrigem(D.lanc, E.periodo, D.socios))}</section>
@@ -192,6 +193,7 @@ function telaGeral(c) {
     <section class="card"><h2>A pagar e a receber</h2>${prev.length ? `<p class="muted">A pagar ${reais(pagar)} · A receber ${reais(receber)}. Ainda não contam no saldo.</p>${prev.slice(0, 4).map(umPrev).join('')}${prev.length > 4 ? `<details><summary>Ver mais ${prev.length - 4}</summary>${prev.slice(4).map(umPrev).join('')}</details>` : ''}` : '<p class="muted">Nada previsto.</p>'}<div class="ctMsg"></div></section>
     <section class="card"><h2>Últimos lançamentos</h2>${ult.length ? ult.map((l) => linha(l, socio, condo)).join('') : '<p class="muted">Nenhum lançamento neste período.</p>'}<a class="ctMais" href="${url('lancamentos')}">Ver todos${ic('seta')}</a></section>
     <section class="card"><h2>Em poucas palavras</h2>${leitura(r).map((p) => `<p>${p}</p>`).join('')}${recuperar(r) ? `<p>${recuperar(r)}</p>` : ''}<a class="ctMais" href="${url('entenda')}">Entenda cada termo${ic('seta')}</a></section>
+    ${cartaoLucro()}
     ${cartaoMensais()}
     ${cds.length ? `<section class="card"><h2>Resultado por condomínio</h2>${cds.map((x) => `<div class="aL"><div class="ctLin"><b>${esc(x.nome)}</b><b>${x.resultado > 0 ? 'Lucro' : x.resultado < 0 ? 'Prejuízo' : 'Zerado'} ${reais(Math.abs(x.resultado))}</b></div><div class="muted">Receita ${reais(x.receita)} · Despesa ${reais(x.despesa)}${x.investimento ? ` · Investimento ${reais(x.investimento)}` : ''}</div></div>`).join('')}</section>` : ''}
     <section class="card"><h2>Relatório do período</h2><p class="muted">Resumo, gráfico, o que cada investidor colocou e todos os lançamentos.</p><div class="ctRelB"><button class="primary ctPdf" type="button">${ic('doc')}Abrir em PDF</button><button class="ghost ctEnv" type="button">${ic('partilhar')}Enviar</button><button class="ghost ctCsv" type="button">${ic('baixar')}Planilha</button></div></section></div>`;
@@ -266,7 +268,7 @@ function telaLista(c) {
   h.ontoggle = async () => {
     if (!h.open) return; const { data, error } = await X.sb.from('fin_historico').select('*').order('id', { ascending: false }).limit(100), alvo = h.querySelector('div');
     if (error) { alvo.textContent = error.message; return; }
-    const de = (x) => (x ? x.descricao ? `${x.descricao}, ${dataBR(x.data)}, ${reais(cent(x.valor))}${x.pago ? '' : ' (previsto)'}` : x.nome : '');
+    const de = (x) => (x ? 'pix_chave' in x ? `${x.nome}, distribuição de ${pctL(x.percentual)}, Pix ${x.pix_chave ? mostrarPix(x.pix_tipo, x.pix_chave) : 'sem chave'}` : x.descricao ? `${x.descricao}, ${dataBR(x.data)}, ${reais(cent(x.valor))}${x.pago ? '' : ' (previsto)'}` : x.nome : '');
     alvo.innerHTML = data.length ? data.map((x) => `<div class="aL">${new Date(x.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · <b>${x.acao === 'excluiu' ? 'Excluído' : 'Alterado'}</b><br>${esc(de(x.antes))}${x.depois ? `<br>Ficou: ${esc(de(x.depois))}` : ''}</div>`).join('') : 'Nenhuma alteração até agora.';
   };
 }
@@ -465,6 +467,62 @@ function telaMensais(c) {
   }; });
 }
 
+// ---------- Distribuição de lucros (só a diretoria) ----------
+const pctL = (v) => (v == null ? 'percentual não informado' : `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}%`);
+// Abre no último mês com receita ou despesa; sem nenhum, no mês atual.
+const mesesLucro = () => { const hoje = hojeISO().slice(0, 7); return [...new Set([hoje, ...D.lanc.filter((l) => ['receita', 'despesa'].includes(l.natureza) && l.data.slice(0, 7) <= hoje).map((l) => l.data.slice(0, 7))])].sort().reverse(); };
+const mesLucro = () => { const ms = mesesLucro(); return ms.includes(E.lucro) ? E.lucro : ms.find((m) => D.lanc.some((l) => l.natureza === 'receita' && l.pago && l.data.startsWith(m))) || ms[0]; };
+function cartaoLucro() {
+  if (D.leitor) return ''; const m = mesLucro(), x = lucroDoMes(D.lanc, m, D.condos), d = dividirLucro(x.lucro, D.receb, D.lanc, m), falta = d.pessoas.reduce((t, p) => t + Math.max(0, p.falta), 0);
+  return `<section class="card ctLucroC"><h2>Distribuição de lucros</h2><div class="ctLin"><span>${mesTxt(m)[0].toUpperCase() + mesTxt(m).slice(1)}</span><b>${reais(x.lucro)}</b></div><p class="muted">${x.lucro <= 0 ? 'Ainda não há lucro para dividir neste mês.' : falta ? `Falta pagar ${reais(falta)} aos sócios.` : 'Os sócios já receberam.'}</p><a class="ctMais" href="${url('lucros')}">Dividir, pagar e cadastrar o Pix${ic('seta')}</a></section>`;
+}
+function telaLucros(c) {
+  const m = mesLucro(), x = lucroDoMes(D.lanc, m, D.condos), d = dividirLucro(x.lucro, D.receb, D.lanc, m), falta = d.pessoas.reduce((t, p) => t + Math.max(0, p.falta), 0), saldo = resumo(D.lanc).saldo;
+  const li = (t, v, k = '') => `<div class="ctLin${k}"><span>${t}</span><b>${v}</b></div>`, menos = (v) => (v ? `− ${reais(v)}` : reais(0));
+  const avisos = [m === hojeISO().slice(0, 7) && x.lucro > 0 && 'O mês ainda não terminou. O lucro pode mudar até o último dia.', x.semFolha.length && `Nenhum salário lançado neste mês para ${x.semFolha.join(', ')}. Sem a folha, o lucro aparece maior do que é.`,
+    x.aPagar && `${reais(x.aPagar)} de despesas deste mês ainda não foram pagos. Já descontei do lucro; pague essas contas antes dos sócios.`, x.lucro > 0 && x.acumulado < 0 && `Os meses anteriores somam prejuízo de ${reais(-x.acumulado)}. Veja se o lucro deste mês não precisa cobrir isso antes.`,
+    falta > Math.max(0, saldo) && `O caixa tem ${reais(saldo)}, menos do que falta pagar aos sócios (${reais(falta)}).`].filter(Boolean);
+  const pessoa = (p) => `<section class="card ctRecb" data-p="${p.id}"><div class="ctQuemE"><span class="ctAv">${esc(iniciais(p.nome))}</span><div><h2>${esc(p.nome)}</h2><p class="muted">${p.percentual == null ? 'Percentual não informado' : `Percentual de distribuição: ${pctL(p.percentual)}`}</p></div>${p.valor > 0 ? (p.falta > 0 ? PEND : PAGO) : ''}</div>
+      <b class="ctGrande">${reais(p.valor)}</b>${p.pago ? `<p class="muted">Já pago ${reais(p.pago)}${p.falta > 0 ? ` · falta ${reais(p.falta)}` : p.falta < 0 ? ` · ${reais(-p.falta)} a mais do que a parte` : ''}</p>` : ''}
+      ${p.pix_chave ? `<div class="ctPix"><span><small>Pix · ${TIPOS[p.pix_tipo]}</small><b>${esc(mostrarPix(p.pix_tipo, p.pix_chave))}</b></span><button class="ghost p-peq" type="button" data-copiar>Copiar</button></div>` : '<p class="tVerm"><b>Falta cadastrar o Pix.</b></p>'}
+      ${p.pagos.map((l) => linha(l, new Map(), new Map())).join('')}
+      ${p.falta > 0 && d.soma <= 100 ? `<details class="ctPagarL"><summary>Já fiz o Pix: registrar pagamento</summary><form class="dir-form fPg"><label class="ctValor">Valor pago<span><i>R$</i><input name="valor" inputmode="decimal" autocomplete="off" required value="${(p.falta / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}"></span></label><label>Data do pagamento<input name="data" type="date" required max="${hojeISO()}" value="${hojeISO()}"></label><label>Comprovante (foto ou PDF)<input name="arq" type="file" accept="image/*,application/pdf"></label><div class="ctMsg" role="status"></div><button class="primary" type="submit">Registrar pagamento</button></form></details>` : ''}
+      <details><summary>${p.pix_chave ? 'Alterar Pix ou percentual' : 'Cadastrar Pix'}</summary>${formPessoa(p)}</details></section>`;
+  const formPessoa = (p) => `<form class="dir-form fPs">${p ? '' : `<label>Sócio<select name="socio" required><option value="">Escolha</option>${D.todos.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select></label>`}<label>Nome de quem recebe<input name="nome" required maxlength="80" value="${esc(p?.nome)}"></label>
+      <label>Percentual de distribuição<input name="pct" inputmode="decimal" autocomplete="off" placeholder="Ex.: 12,5" value="${p?.percentual == null ? '' : Number(p.percentual).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}"></label>
+      <label>Tipo da chave Pix<select name="tipo"><option value="">Ainda não tenho</option>${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}"${p?.pix_tipo === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label>Chave Pix<input name="chave" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(p?.pix_chave ? mostrarPix(p.pix_tipo, p.pix_chave) : '')}"></label><div class="ctMsg" role="status"></div><button class="primary" type="submit">Salvar</button></form>`;
+  c.innerHTML = `${voltar(url('socios'), 'Sócios')}<h2 class="ctTit">Distribuição de lucros</h2>
+    ${D.recebErro ? '<div class="alert amber"><b>Os percentuais e o Pix precisam de internet</b>Por segurança, as chaves não ficam guardadas no aparelho.</div>' : ''}
+    <div class="ctFil ctMeses" role="group" aria-label="Escolha o mês">${mesesLucro().map((k) => `<button type="button" data-mes="${k}" aria-pressed="${k === m}">${mesCurto(k)}</button>`).join('')}</div>
+    <section class="card ctConta"><h2>Como chegamos ao lucro</h2>${li('Receitas recebidas', reais(x.receita))}<h3>Funcionários de cada condomínio</h3>${x.funcionarios.map((f) => li(esc(f.nome), menos(f.total))).join('') || '<p class="muted">Nenhum salário lançado neste mês.</p>'}${li('Demais despesas da empresa', menos(x.outras), ' ctSep')}${li(x.lucro < 0 ? 'Prejuízo do mês' : 'Lucro do mês', reais(x.lucro), ' ctTotal')}
+      ${x.aReceber ? `<p class="muted">Ainda faltam receber ${reais(x.aReceber)}, que não entram nesta conta.</p>` : ''}<p class="muted">Investimentos e aportes não entram nesta conta. Para o salário cair no condomínio certo, lance como Despesa, categoria "Salários e encargos", e escolha o condomínio em Mais opções.</p></section>
+    ${avisos.map((t) => `<div class="alert amber ctAvL">${esc(t)}</div>`).join('')}
+    ${D.receb.length && d.soma !== 100 ? `<div class="alert ${d.soma > 100 ? 'red' : 'amber'} ctSoma"><b>Os percentuais somam ${pctL(d.soma)}</b>${d.soma > 100 ? 'Corrija antes de pagar: passou de 100%.' : `Os outros ${pctL(Math.round((100 - d.soma) * 1000) / 1000)} ficam na empresa.`}</div>` : ''}
+    <div class="ctGrade">${d.pessoas.map(pessoa).join('')}</div>
+    ${D.recebErro ? '' : `<section class="card"><details${D.receb.length ? '' : ' open'}><summary>Cadastrar outra pessoa</summary>${formPessoa()}</details></section>`}
+    <p class="muted">A plataforma não transfere dinheiro: faça o Pix no aplicativo do banco, confira o nome que aparece lá e registre aqui. Só a diretoria vê esta tela.</p>`;
+  c.querySelectorAll('[data-mes]').forEach((b) => { b.onclick = () => { E.lucro = b.dataset.mes; telaLucros(c); c.querySelector('.ctMeses [aria-pressed=true]').focus({ preventScroll: true }); }; });
+  const falha = (f) => (t) => { f.querySelector('.ctMsg').innerHTML = `<div class="conv-erro">${esc(t)}</div>`; f.querySelector('.primary').disabled = false; };
+  c.querySelectorAll('.fPs').forEach((f) => { f.onsubmit = async (e) => {
+    e.preventDefault(); const k = f.elements, erro = falha(f), id = f.closest('[data-p]')?.dataset.p, txt = k.pct.value.replace(/[%\s]/g, '').replace(',', '.'), n = txt ? Number(txt) : null;
+    if (!k.nome.value.trim()) return erro('Escreva o nome.'); if (txt && !(/^\d{1,3}(\.\d{1,3})?$/.test(txt) && n <= 100)) return erro('Confira o percentual. Escreva como 12,5.');
+    if (!k.tipo.value && k.chave.value.trim()) return erro('Escolha o tipo da chave Pix.'); const chave = k.tipo.value ? limparPix(k.tipo.value, k.chave.value) : ''; if (k.tipo.value && !chave) return erro(`Esta chave não é válida para ${TIPOS[k.tipo.value]}. Confira o que foi digitado.`);
+    const v = { nome: k.nome.value.trim(), percentual: n, pix_tipo: k.tipo.value, pix_chave: chave }; f.querySelector('.primary').disabled = true;
+    const { error } = id ? await X.sb.from('fin_recebedores').update(v).eq('id', id) : await X.sb.from('fin_recebedores').insert({ ...v, socio_id: k.socio.value, ordem: D.receb.length + 1 });
+    if (error) return erro(`Não consegui salvar: ${error.message}`); pronto(aviso('Cadastro salvo', `${esc(v.nome)}: ${pctL(n)}${chave ? `, Pix ${esc(mostrarPix(v.pix_tipo, chave))}` : ', ainda sem Pix'}.`), 'lucros');
+  }; });
+  c.querySelectorAll('[data-copiar]').forEach((b) => { b.onclick = async () => { const p = D.receb.find((y) => y.id === b.closest('[data-p]').dataset.p); try { await navigator.clipboard.writeText(p.pix_chave); b.textContent = 'Copiado'; } catch { b.textContent = 'Segure a chave para copiar'; } }; });
+  c.querySelectorAll('.fPg').forEach((f) => { const novo = crypto.randomUUID(); let guardado = ''; f.onsubmit = async (e) => {
+    e.preventDefault(); const k = f.elements, erro = falha(f), p = d.pessoas.find((y) => y.id === f.closest('[data-p]').dataset.p), valor = lerValor(k.valor.value), arq = k.arq.files[0];
+    if (!valor) return erro('Confira o valor. Escreva como 1.500,00.'); if (cent(valor) > p.falta) return erro(`O valor passa do que falta para esta pessoa: ${reais(p.falta)}.`); if (k.data.value > hojeISO()) return erro('A data está no futuro.');
+    if (arq && (arq.size > 10485760 || !/^(image\/|application\/pdf)/.test(arq.type))) return erro('O comprovante precisa ser foto ou PDF, com até 10 MB.');
+    f.querySelector('.primary').disabled = true;
+    if (arq && !guardado) { const cam = `financeiro/${crypto.randomUUID()}.${arq.type === 'application/pdf' ? 'pdf' : (arq.type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/g, '')}`, up = await X.sb.storage.from('documentos').upload(cam, arq, { contentType: arq.type }); if (up.error) return erro(`Não consegui enviar o comprovante: ${up.error.message}`); guardado = cam; }
+    const { error } = await X.sb.rpc('fin_pagar_lucro', { p_id: novo, p_recebedor: p.id, p_mes: `${m}-01`, p_valor: valor, p_data: k.data.value, p_comprovante: guardado }); if (error) return erro(`Não consegui registrar: ${error.message}`);
+    pronto(aviso('Pagamento registrado', `${esc(p.nome)}, ${reais(cent(valor))}, do lucro de ${mesTxt(m)}.`), 'lucros');
+  }; });
+}
+
 // ---------- Sócios ----------
 const topoDes = (d, valor, tag) => `<div class="ctLin"><span>${d.projeto ? esc(d.projeto) : 'Caixa geral da empresa'}</span><b>${reais(valor)}</b></div>${tag}`;
 const pendente = (d) => `<div class="ctDes ctFalta">${topoDes(d, d.valor, PEND)}<div class="muted">Falta pagar esta parte.</div></div>`;
@@ -475,10 +533,10 @@ function telaSocios(c) {
   c.innerHTML = `<section class="ctSaldo"><div class="ctTopo"><span>Total colocado pelos sócios investidores, em dinheiro</span></div><strong>${reais(total)}</strong>${bens ? `<p>Mais ${reais(bens)} em bens.</p>` : ''}</section>
     <div class="ctGrade">${ss.map((s) => `<section class="card" data-s="${s.id}"><div class="ctQuemE"><span class="ctAv">${esc(iniciais(s.nome))}</span><div><h2>${esc(s.nome)}${s.id === D.eu?.id ? ' <span class="tag gold">Você</span>' : ''}</h2>${s.observacao ? `<p class="muted">${esc(s.observacao)}</p>` : ''}</div></div>
       <b class="ctGrande">${reais(s.total)}</b>${total ? `<div class="l-barra ctParte"><i style="width:${s.parte * 100}%"></i></div>` : ''}
-      <p>${s.total ? `${(s.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro colocado pelos sócios investidores.` : 'Nenhum aporte em dinheiro.'}${s.bens ? ` Colocou ${reais(s.bens)} em bens.` : ''}${s.recebeu ? ` Já recebeu de volta ${reais(s.recebeu)}.` : ''}</p>
+      <p>${s.total ? `${(s.parte * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do dinheiro colocado pelos sócios investidores.` : 'Nenhum aporte em dinheiro.'}${s.bens ? ` Colocou ${reais(s.bens)} em bens.` : ''}${s.recebeu ? ` Já recebeu da empresa ${reais(s.recebeu)}.` : ''}</p>
       ${s.destinos.length || s.pendentes.length ? `<h3>Onde investiu</h3>${s.pendentes.map(pendente).join('')}${s.destinos.map(destino).join('')}` : ''}
       ${s.aportes.length ? `<details><summary>Ver ${plural(s.aportes.length, 'movimento', 'movimentos')}</summary>${s.aportes.map((l) => linha(l, new Map([[s.id, nomeNat(l)]]), new Map())).join('')}</details>` : ''}</section>`).join('')}
-    ${D.leitor ? '' : `<a class="instalar" href="#diretoria-operacional/socios">${ic('equipe')}<span><b>Cadastrar sócio ou dar acesso</b><small>Fica na Diretoria Operacional.</small></span></a>`}</div>
+    ${D.leitor ? '' : `<a class="instalar" href="${url('lucros')}">${ic('moedas')}<span><b>Distribuição de lucros</b><small>Pix, percentual e o valor de cada um.</small></span></a><a class="instalar" href="#diretoria-operacional/socios">${ic('equipe')}<span><b>Cadastrar sócio ou dar acesso</b><small>Fica na Diretoria Operacional.</small></span></a>`}</div>
     <p class="muted">A porcentagem mostra quanto cada um colocou em dinheiro. Ela não define a parte de cada sócio na empresa: isso é o contrato social que diz.</p>`;
 }
 

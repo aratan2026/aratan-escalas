@@ -380,3 +380,47 @@ revoke all on function public.fin_drive_fila(text), public.fin_drive_feito(text,
 revoke all on function public.fin_drive_estado() from public, anon;
 grant execute on function public.fin_drive_estado() to authenticated;
 do $$ begin grant execute on function public.fin_drive_fila(text), public.fin_drive_feito(text, uuid, text, boolean) to service_role; exception when undefined_object then null; end $$;
+
+-- ---------- Distribuição de lucros ----------
+-- Quem recebe, com a porcentagem do lucro e a chave Pix. Só a diretoria lê: o sócio não vê a chave nem a porcentagem de ninguém.
+-- Um cadastro de sócio pode ter mais de uma pessoa recebendo. Nomes, porcentagens e chaves ficam só no banco: o repositório é público.
+create table if not exists public.fin_recebedores (
+  id uuid primary key default gen_random_uuid(),
+  socio_id uuid not null references public.fin_socios(id) on delete restrict,
+  nome text not null check (btrim(nome) <> ''),
+  percentual numeric(6,3) check (percentual between 0 and 100),          -- nulo = ainda não informado
+  pix_tipo text not null default '' check (pix_tipo in ('', 'cpf', 'cnpj', 'celular', 'email', 'aleatoria')),
+  pix_chave text not null default '' check ((pix_chave = '') = (pix_tipo = '')),
+  ordem int not null default 0,
+  criado_em timestamptz not null default now()
+);
+create index if not exists fin_recebedores_socio on public.fin_recebedores (socio_id);
+alter table public.fin_recebedores enable row level security;
+revoke all on public.fin_recebedores from public, anon, authenticated;
+grant select, insert, update on public.fin_recebedores to authenticated;
+do $$ begin
+  create policy admin_tudo on public.fin_recebedores for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+exception when duplicate_object then null; end $$;
+create or replace trigger fin_hist after update or delete on public.fin_recebedores for each row execute function public.fin_guardar_historico();   -- troca de chave Pix fica registrada
+
+-- Pagamento de lucro = retirada com o mês do lucro e quem recebeu.
+alter table public.fin_lancamentos add column if not exists lucro_mes date, add column if not exists recebedor_id uuid references public.fin_recebedores(id) on delete restrict;
+create index if not exists fin_lancamentos_recebedor on public.fin_lancamentos (recebedor_id);
+
+-- Registra que a diretoria já fez o Pix. A plataforma não transfere dinheiro. p_id vem da tela: repetir o envio não lança duas vezes.
+create or replace function public.fin_pagar_lucro(p_id uuid, p_recebedor uuid, p_mes date, p_valor numeric, p_data date, p_comprovante text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r record; v_mes text;
+begin
+  if public.is_admin() is not true then raise exception 'Sem acesso.' using errcode = '42501'; end if;
+  select x.*, s.investidor into r from public.fin_recebedores x join public.fin_socios s on s.id = x.socio_id where x.id = p_recebedor;
+  if not found then raise exception 'Pessoa não encontrada.' using errcode = 'P0001'; end if;
+  if p_data > (now() at time zone 'America/Sao_Paulo')::date then raise exception 'A data do pagamento está no futuro.' using errcode = 'P0001'; end if;
+  v_mes := (array['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'])[extract(month from p_mes)::int] || '/' || extract(year from p_mes)::int;
+  -- Os sócios leem os lançamentos: quem não é investidor aparece só como diretoria.
+  insert into public.fin_lancamentos (id, data, natureza, descricao, categoria, valor, socio_id, pago, comprovante, lucro_mes, recebedor_id)
+  values (p_id, p_data, 'retirada', 'Lucro de ' || v_mes || ': ' || case when r.investidor then r.nome else 'diretoria' end, 'Distribuição de lucros', p_valor, r.socio_id, true, coalesce(p_comprovante, ''), date_trunc('month', p_mes)::date, r.id)
+  on conflict (id) do nothing;
+end $$;
+revoke all on function public.fin_pagar_lucro(uuid, uuid, date, numeric, date, text) from public, anon;
+grant execute on function public.fin_pagar_lucro(uuid, uuid, date, numeric, date, text) to authenticated;

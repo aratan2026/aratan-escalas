@@ -51,6 +51,7 @@ export async function buscar(url, o = {}) {
     const corte = new AbortController(), t = setTimeout(() => corte.abort(), le ? 10000 : RAPIDAS.has(rpc) ? 6000 : alt?.item.arquivo ? 60000 : 25000); let r, texto; tentado = true;
     try { r = await fetch(url, { ...o, signal: o.signal || corte.signal }); if (le && r.ok) texto = await r.clone().text(); } finally { clearTimeout(t); }
     if (texto === undefined) return r;
+    if (u.pathname === '/rest/v1/fin_recebedores') return r;   // chave Pix não fica guardada no aparelho
     if (antigo) { antigo = null; avisar(); }
     const em = Date.now(); noAparelho('lidos', 'readwrite', (l) => { if (per && recente(per.ate)) l.put({ em, ate: per.ate, chave }, per.k); return l.put({ em, texto, tipo: r.headers.get('content-type'), faixa: r.headers.get('content-range') }, chave); }).catch(() => {});
     if (metodo !== 'GET') return r;

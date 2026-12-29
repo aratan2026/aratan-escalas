@@ -243,7 +243,7 @@ summary{min-height:28px}
   .dock a{display:grid;justify-items:center;gap:3px;text-decoration:none;color:var(--grey);font-size:12px;font-weight:700;padding:2px 0;border-radius:14px}
   .dock .ic{margin:0;width:48px;height:32px;padding:5px 0;border-radius:12px;transition:background .2s,color .2s}
   .dock [aria-current]{color:var(--navy)}.dock [aria-current] .ic{background:var(--navy);color:var(--gold)}
-  body:has(textarea:focus,input:not([type=checkbox]):not([type=file]):focus) .dock{visibility:hidden;transition:none!important}
+  body:has(textarea:focus,input:not([type=checkbox]):not([type=file]):focus,form button[type=submit]:focus) .dock{visibility:hidden;transition:none!important}
 }
 
 /* Ponto */
@@ -404,7 +404,7 @@ body.modo-contab #dir{max-width:1120px}body.modo-contab .dock,body.modo-contab #
 .ctRelB{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ctRelB>*{flex:1 1 130px;min-width:0;text-align:center}.ctRelB .primary{flex-basis:100%}
 .ctBusca{position:relative;display:block}.ctBusca .ic{position:absolute;left:16px;top:50%;transform:translateY(-50%);margin:0;color:var(--gold);font-size:18px}.ctBusca input{width:100%;height:54px;border:0;border-radius:18px;padding:0 16px 0 48px;font:inherit;background:#fff;box-shadow:var(--sombra)}
 .ctFil{display:flex;gap:8px;overflow-x:auto;margin:0 -14px;padding:2px 14px 8px;scrollbar-width:none}.ctFil::-webkit-scrollbar{display:none}.ctFil button{flex:none;background:#fff;color:var(--navy);padding:8px 14px;min-height:44px;font-size:14px;border-radius:14px;box-shadow:var(--sombra)}.ctFil [aria-pressed=true]{background:var(--navy);color:#fff}
-.ct .ctMeses{margin-bottom:-6px}.ctMeses button{font-weight:700;text-transform:capitalize}.ctBal{margin:4px 0 14px}.ctBal div{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}.ctBal div:first-child{border-top:0}.ctBal dd{margin:0;font-weight:700;color:var(--navy);white-space:nowrap;font-variant-numeric:tabular-nums}.ctBal dd.tVerm{color:var(--red)}.ctBal .ctBalT{font-weight:900;color:var(--navy);background:#F4F6FA;border:0;border-radius:12px;padding:11px 12px}.ctBal .ctBalT dd{font-weight:900;font-size:18px}.ctBal .ctBalT+div{border-top:0}.ctPdfB{width:100%}.mSoc{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}.mSoc legend{font-weight:700;color:var(--navy);font-size:14px;padding:0;margin-bottom:8px}.mForm{margin-top:12px}.ctPagar{border-left:5px solid var(--red)}.ctReceb{border-left:5px solid var(--gold)}.ctReceb h2 .ic{color:var(--gold)}.ctEnvio .primary{width:100%}.ctEnvM .alert{margin:0}.ctEnvM p,.ctDevol{margin:8px 0}.ctDevol{color:var(--red)}.ctReceb .tag,.ctFicha [data-rec] .tag{display:inline-flex;margin:6px 0 0}.ctReceb .ctPrev .row{gap:8px}.ctReceb .p-peq{min-width:0;flex:0 1 auto}
+.ct .ctMeses{margin-bottom:-6px}.ctMeses button{font-weight:700;text-transform:capitalize}.ctBal{margin:4px 0 14px}.ctBal div{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}.ctBal div:first-child{border-top:0}.ctBal dd{margin:0;font-weight:700;color:var(--navy);white-space:nowrap;font-variant-numeric:tabular-nums}.ctBal dd.tVerm{color:var(--red)}.ctBal .ctBalT{font-weight:900;color:var(--navy);background:#F4F6FA;border:0;border-radius:12px;padding:11px 12px}.ctBal .ctBalT dd{font-weight:900;font-size:18px}.ctBal .ctBalT+div{border-top:0}.ctPdfB{width:100%}.mSoc{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}.mSoc legend{font-weight:700;color:var(--navy);font-size:14px;padding:0;margin-bottom:8px}.mForm{margin-top:12px}.ctRecb .ctQuemE>div{flex:1;min-width:0}.ctRecb details,.ctPix{margin-top:12px}.ctRecb .dir-form{margin-top:12px}.ctPix{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.ctPix span{min-width:0}.ctPix small{display:block;color:var(--grey)}.ctPix b{overflow-wrap:anywhere;color:var(--navy);user-select:all}.ctPix .p-peq{min-width:0;flex:none}.ctConta .ctLin{padding:6px 0}.ctConta .ctSep{border-top:1px solid var(--line);margin-top:6px}.ctConta .ctTotal{border-top:2px solid var(--navy);font-size:18px;font-weight:700}.ctConta h3{margin:8px 0 2px}.ctAvL{margin:0}.ctPagar{border-left:5px solid var(--red)}.ctReceb{border-left:5px solid var(--gold)}.ctReceb h2 .ic{color:var(--gold)}.ctEnvio .primary{width:100%}.ctEnvM .alert{margin:0}.ctEnvM p,.ctDevol{margin:8px 0}.ctDevol{color:var(--red)}.ctReceb .tag,.ctFicha [data-rec] .tag{display:inline-flex;margin:6px 0 0}.ctReceb .ctPrev .row{gap:8px}.ctReceb .p-peq{min-width:0;flex:0 1 auto}
 .ctQtd{margin:-6px 4px 0}.ctL{display:grid;gap:14px}#dir .ct .ctL h3{margin:0 0 4px}
 .ctVoltar{display:inline-flex;align-items:center;min-height:44px;color:var(--navy);font-weight:700;text-decoration:none;justify-self:start;margin:-8px 4px -6px}
 .ctFTopo{display:flex;align-items:center;gap:10px;color:var(--navy);font-weight:700;margin-bottom:12px}.ctDados{margin:14px 0}.ctDados div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid var(--line)}.ctDados dt{color:var(--grey)}.ctDados dd{margin:0;text-align:right;font-weight:700;color:var(--navy);overflow-wrap:anywhere}
@@ -421,7 +421,8 @@ body.modo-contab #dir{max-width:1120px}body.modo-contab .dock,body.modo-contab #
 @media (max-width:899px){.ctNav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:#fff;border-top:1px solid var(--line);padding:7px 6px calc(7px + env(safe-area-inset-bottom))}.ctNav a{flex:1}
   .ctNav .ic{width:48px;height:32px;padding:5px 0;border-radius:12px}.ctNav [aria-current]{color:var(--navy)}.ctNav [aria-current] .ic{background:var(--navy);color:var(--gold)}
   .ctNav [data-sub=novo] .ic{width:56px;height:44px;margin-top:-18px;padding:10px 0;border-radius:18px;background:var(--gold);color:var(--navy);box-shadow:0 0 0 5px var(--light)}
-  body:has(.ctNav){padding-bottom:calc(84px + env(safe-area-inset-bottom))}body:has(#dir :is(input:not([type=checkbox],[type=radio],[type=file])):focus) .ctNav{visibility:hidden}}
+  body:has(.ctNav){padding-bottom:calc(84px + env(safe-area-inset-bottom))}/* O botão de enviar também conta: se o menu voltasse no meio do toque, cobria o botão e o toque se perdia. */
+body:has(#dir :is(input:not([type=checkbox],[type=radio],[type=file]),form button[type=submit]):focus) .ctNav{visibility:hidden}}
 @media (min-width:640px){.ctFatos{grid-template-columns:1fr 1fr}}
 @media (min-width:900px){.ct{display:grid;grid-template-columns:200px minmax(0,1fr);gap:26px;align-items:start}.ctNav{position:sticky;top:18px;display:grid;gap:6px}.ctNav a{display:flex;align-items:center;gap:12px;font-size:16px;padding:13px 14px}.ctNav [aria-current]{background:var(--navy);color:#fff}.ctNav [aria-current] .ic{color:var(--gold)}.ctNav a:not([aria-current]):hover{background:#fff}
   .ctNum{grid-template-columns:repeat(4,1fr)}.ctGrade{grid-template-columns:1fr 1fr}.ctLargo{grid-column:1/-1}.ctDash{display:block;columns:2;column-gap:14px}#dir .ct .ctDash>.card{break-inside:avoid;margin-bottom:14px}.ctT-item,.ctT-novo,.ctT-corrigir,.ctT-conta{max-width:620px}.ctAcoes{max-width:460px}}
@@ -2728,7 +2729,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=1e14434462");
+const dirModulo = () => import("./diretoria.js?v=d7060286f0");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2766,7 +2767,7 @@ const dirModulo = () => import("./diretoria.js?v=1e14434462");
     if (!acessoDiretoria() || navigator.onLine === false) return;
     if (Object.keys(localStorage).some(k => k.startsWith("ara_sol") || k === "ara_dir_fila")) dirModulo().then(m => m.enviarPendentes({ url: SB_URL, key: SB_KEY })).catch(() => {});
     if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
-    const js = "diretoria.js?v=1e14434462", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
+    const js = "diretoria.js?v=d7060286f0", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
     for (const u of [js, "assinatura-alex-brush.woff2", "assinatura-sacramento.woff2", "../assets/logo-horizontal.png", "../site/assets/fachada.jpg", ...letras]) if (!await caches.match(u)) await fetch(u);
     for (const n of await caches.keys()) { const c = await caches.open(n); for (const r of await c.keys()) if (/\/diretoria\.js\?v=/.test(r.url) && !r.url.endsWith(js)) await c.delete(r); }
     (await dirModulo()).precarregar({ url: SB_URL, key: SB_KEY, popCompleto }).catch(() => {});
@@ -2781,7 +2782,7 @@ const dirModulo = () => import("./diretoria.js?v=1e14434462");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "07d39b2b641e", VERSAO_EM = "29/12/2026, 10:20";
+const VERSAO = "4110d5546172", VERSAO_EM = "29/12/2026, 14:35";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;

@@ -87,6 +87,23 @@ export function porCondominio(todos, periodo, condos) {
     return { nome: c.nome, qtd: ls.length, receita: n('receita'), despesa: n('despesa'), investimento: n('investimento'), resultado: n('receita') - n('despesa') }; }).filter((x) => x.qtd);
 }
 
+// Lucro de um mês: o que entrou de receita, menos os funcionários de cada condomínio e as demais despesas do mês, inclusive as que ainda faltam pagar.
+export const ehFolha = (l) => /sal[aá]rio|folha/i.test(l.categoria);
+export function lucroDoMes(todos, mes, condos = []) {
+  const doMes = todos.filter((l) => l.data.startsWith(mes)), rec = doMes.filter((l) => l.natureza === 'receita'), desp = doMes.filter((l) => l.natureza === 'despesa'), folha = desp.filter(ehFolha);
+  const funcionarios = [...condos.map((c) => ({ nome: c.nome, total: somar(folha.filter((l) => l.condominio_id === c.id)), receita: somar(rec.filter((l) => l.pago && l.condominio_id === c.id)) })), { nome: 'Sem condomínio informado', total: somar(folha.filter((l) => !condos.some((c) => c.id === l.condominio_id))), receita: 0 }];
+  const receita = somar(rec.filter((l) => l.pago)), pessoal = somar(folha), outras = somar(desp) - pessoal, antes = todos.filter((l) => l.pago && l.data < `${mes}-01`);
+  return { receita, pessoal, outras, lucro: receita - pessoal - outras, funcionarios: funcionarios.filter((x) => x.total), semFolha: funcionarios.filter((x) => x.receita && !x.total).map((x) => x.nome),
+    aPagar: somar(desp.filter((l) => !l.pago)), aReceber: somar(rec.filter((l) => !l.pago)), acumulado: somar(antes.filter((l) => l.natureza === 'receita')) - somar(antes.filter((l) => l.natureza === 'despesa')) };
+}
+// Parte de cada um, em centavos. Quando a soma fecha em 100%, os centavos que sobram do arredondamento vão para as maiores frações, e nada fica de fora.
+export function dividirLucro(lucro, pessoas, todos, mes) {
+  const mil = (p) => Math.round(Number(p.percentual || 0) * 1000), soma = pessoas.reduce((t, p) => t + mil(p), 0), base = Math.max(0, lucro);
+  const xs = pessoas.map((p) => { const v = base * mil(p) / 1e5; return { ...p, valor: Math.floor(v), resto: v % 1 }; });
+  if (soma === 1e5) { let falta = base - xs.reduce((t, x) => t + x.valor, 0); [...xs].sort((a, b) => b.resto - a.resto).forEach((x) => { if (falta > 0) { x.valor++; falta--; } }); }
+  return { soma: soma / 1000, pessoas: xs.map(({ resto, ...x }) => { const pagos = todos.filter((l) => l.natureza === 'retirada' && l.pago && l.recebedor_id === x.id && l.lucro_mes?.startsWith(mes)), pago = somar(pagos); return { ...x, pagos, pago, falta: x.valor - pago }; }) };
+}
+
 // Quanto cada sócio colocou e em que foi usado. Num projeto com vários sócios, o gasto é dividido na proporção do que cada um colocou.
 export function porSocio(todos, socios) {
   const pagos = todos.filter((l) => l.pago), dinheiro = pagos.filter((l) => l.natureza === 'aporte' && !l.em_bens), total = somar(dinheiro.filter((l) => socios.some((s) => s.id === l.socio_id)));
