@@ -513,9 +513,9 @@ exception when duplicate_object then null; end $$;
 
 -- ---------- Lembrete de pagamento por e-mail ----------
 -- Sai pela conta Google da empresa, no mesmo script que copia os comprovantes (comprovantes-drive). Só vai para quem tem parte pendente e e-mail em fin_contatos.
--- Etapas: 10 e 3 dias antes. Com lembretes_depois, também no dia, no dia seguinte e uma vez por semana, até a parte virar "Pago". Nasce desligado.
+-- Etapas: 10 e 3 dias antes. Com lembretes_depois, também a cada 3 dias depois de vencer (3, 6, 9...), até a parte virar "Pago". Nasce desligado.
 alter table public.fin_config add column if not exists lembretes_ligados boolean not null default false, add column if not exists pix_empresa_tipo text not null default '', add column if not exists pix_empresa_chave text not null default '',
-  add column if not exists pix_empresa_nome text not null default '', add column if not exists lembretes_depois boolean not null default false;   -- lembretes_depois: também no dia e depois de vencer
+  add column if not exists pix_empresa_nome text not null default '', add column if not exists lembretes_depois boolean not null default false;   -- lembretes_depois: também a cada 3 dias depois de vencer
 do $$ begin
   alter table public.fin_config add constraint fin_config_pix check (pix_empresa_tipo in ('', 'cpf', 'cnpj', 'celular', 'email', 'aleatoria') and (pix_empresa_tipo = '') = (pix_empresa_chave = ''));
 exception when duplicate_object then null; end $$;
@@ -547,7 +547,7 @@ language sql stable security definer set search_path = '' as $$ select email_em 
 revoke all on function public.fin_lembretes_estado() from public, anon;
 grant execute on function public.fin_lembretes_estado() to authenticated;
 create or replace function public.fin_lembrete_etapa(p_faltam int, p_depois boolean) returns text
-language sql immutable set search_path = '' as $$ select case when p_faltam > 10 then null when p_faltam > 3 then 'D-10' when p_faltam > 0 then 'D-3' when not p_depois then null when p_faltam = 0 then 'dia' else 'venceu-' || (-p_faltam - 1) / 7 end; $$;
+language sql immutable set search_path = '' as $$ select case when p_faltam > 10 then null when p_faltam > 3 then 'D-10' when p_faltam > 0 then 'D-3' when p_depois and p_faltam <= -3 then 'venceu-' || -p_faltam / 3 end; $$;
 -- Separa os lembretes de agora e já marca como reservados: duas chamadas ao mesmo tempo não mandam em dobro. Sem confirmação em 1 hora, tenta de novo, até 3 vezes.
 create or replace function public.fin_lembretes_fila(p_chave text, p_agora timestamptz default now()) returns jsonb
 language plpgsql security definer set search_path = '' as $$
