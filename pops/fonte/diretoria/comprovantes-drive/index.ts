@@ -13,7 +13,7 @@ async function sb(caminho: string, corpo: unknown) {
   if (!r.ok) throw new Error(`${caminho.split("?")[0]} ${r.status}: ${(await r.text()).slice(0, 300)}`);
   return r.json();
 }
-const LOGO = "https://aratan2026.github.io/aratan-escalas/assets/logo-horizontal.png", UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const LOGO = "https://aratan2026.github.io/aratan-escalas/assets/logo-email.png", UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // QR Code em GIF, base64.
 const qr = (t: string) => { const q = qrcode(0, "M"); q.addData(t); q.make(); return q.createDataURL(8, 32).split(",")[1]; };
 type Lembrete = { id: string; para: string };
