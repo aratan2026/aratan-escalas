@@ -240,11 +240,11 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 -- Lança o que falta até o mês atual. O painel chama ao abrir (diretoria ou sócio); quem chama não escolhe nada.
-create or replace function public.fin_gerar_recorrentes() returns int
+-- A parte de dentro não confere quem chama: só fin_gerar_recorrentes e fin_lembretes_fila usam.
+create or replace function public.fin_gerar_recorrentes_interno() returns int
 language plpgsql security definer set search_path = '' as $$
 declare r public.fin_recorrentes; m date; v_dia date; v_mes text; v_hoje date := date_trunc('month', now() at time zone 'America/Sao_Paulo')::date; n int := 0; q int; i int; v_cent bigint; s uuid[];
 begin
-  if not (coalesce(public.is_admin(), false) or coalesce(public.fin_leitor(), false)) then raise exception 'Sem acesso.' using errcode = '42501'; end if;
   for r in select * from public.fin_recorrentes where coalesce(gerada_ate, '-infinity') < v_hoje and date_trunc('month', comeca)::date <= v_hoje and (valor is not null or not ativa) for update loop
     m := greatest(date_trunc('month', r.comeca)::date, (r.gerada_ate + interval '1 month')::date);
     if r.ativa then
@@ -265,6 +265,13 @@ begin
     update public.fin_recorrentes set gerada_ate = v_hoje where id = r.id;   -- desligada: os meses parados não voltam depois
   end loop;
   return n;
+end $$;
+revoke all on function public.fin_gerar_recorrentes_interno() from public, anon, authenticated;
+create or replace function public.fin_gerar_recorrentes() returns int
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not (coalesce(public.is_admin(), false) or coalesce(public.fin_leitor(), false)) then raise exception 'Sem acesso.' using errcode = '42501'; end if;
+  return public.fin_gerar_recorrentes_interno();
 end $$;
 revoke all on function public.fin_gerar_recorrentes() from public, anon;
 grant execute on function public.fin_gerar_recorrentes() to authenticated;
@@ -503,3 +510,79 @@ exception when duplicate_object then null; end $$;
 do $$ begin
   create policy socio_le_seu on public.fin_contatos for select to authenticated using (socio_id = (select a.socio_id from public.fin_acessos a where a.user_id = (select auth.uid())));
 exception when duplicate_object then null; end $$;
+
+-- ---------- Lembrete de pagamento por e-mail ----------
+-- Sai pela conta Google da empresa, no mesmo script que copia os comprovantes (comprovantes-drive). Só vai para quem tem parte pendente e e-mail em fin_contatos.
+-- Etapas: 10 e 3 dias antes. Com lembretes_depois, também no dia, no dia seguinte e uma vez por semana, até a parte virar "Pago". Nasce desligado.
+alter table public.fin_config add column if not exists lembretes_ligados boolean not null default false, add column if not exists pix_empresa_tipo text not null default '', add column if not exists pix_empresa_chave text not null default '',
+  add column if not exists pix_empresa_nome text not null default '', add column if not exists lembretes_depois boolean not null default false;   -- lembretes_depois: também no dia e depois de vencer
+do $$ begin
+  alter table public.fin_config add constraint fin_config_pix check (pix_empresa_tipo in ('', 'cpf', 'cnpj', 'celular', 'email', 'aleatoria') and (pix_empresa_tipo = '') = (pix_empresa_chave = ''));
+exception when duplicate_object then null; end $$;
+create table if not exists public.fin_lembretes (
+  id uuid primary key default gen_random_uuid(),
+  lancamento_id uuid not null references public.fin_lancamentos(id) on delete cascade,
+  socio_id uuid not null references public.fin_socios(id) on delete cascade,
+  vencimento date not null,          -- mudou o vencimento, os lembretes recomeçam
+  etapa text not null,
+  email text not null,
+  conta text not null,
+  valor numeric(12,2) not null,
+  reservado_em timestamptz not null default now(),
+  tentativas int not null default 1,
+  enviado_em timestamptz,
+  unique (lancamento_id, vencimento, etapa)
+);
+create index if not exists fin_lembretes_socio on public.fin_lembretes (socio_id);
+alter table public.fin_lembretes enable row level security;
+revoke all on public.fin_lembretes from public, anon, authenticated;
+grant select on public.fin_lembretes to authenticated;
+do $$ begin
+  create policy admin_le on public.fin_lembretes for select to authenticated using ((select public.is_admin()));
+exception when duplicate_object then null; end $$;
+
+alter table public.fin_drive add column if not exists email_em timestamptz;   -- última vez que o script que manda e-mail conectou
+create or replace function public.fin_lembretes_estado() returns timestamptz
+language sql stable security definer set search_path = '' as $$ select email_em from public.fin_drive where id = 1 and (select public.is_admin()); $$;
+revoke all on function public.fin_lembretes_estado() from public, anon;
+grant execute on function public.fin_lembretes_estado() to authenticated;
+create or replace function public.fin_lembrete_etapa(p_faltam int, p_depois boolean) returns text
+language sql immutable set search_path = '' as $$ select case when p_faltam > 10 then null when p_faltam > 3 then 'D-10' when p_faltam > 0 then 'D-3' when not p_depois then null when p_faltam = 0 then 'dia' else 'venceu-' || (-p_faltam - 1) / 7 end; $$;
+-- Separa os lembretes de agora e já marca como reservados: duas chamadas ao mesmo tempo não mandam em dobro. Sem confirmação em 1 hora, tenta de novo, até 3 vezes.
+create or replace function public.fin_lembretes_fila(p_chave text, p_agora timestamptz default now()) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare c public.fin_config; v_local timestamp := p_agora at time zone 'America/Sao_Paulo'; v_hoje date := v_local::date; r jsonb;
+begin
+  update public.fin_drive set email_em = p_agora where id = 1 and chave_hash = encode(sha256(convert_to(coalesce(p_chave, ''), 'UTF8')), 'hex');
+  if not found then return null; end if;
+  select * into c from public.fin_config where id = 1;
+  if not coalesce(c.lembretes_ligados, false) or extract(hour from v_local) not between 8 and 19 then return '[]'::jsonb; end if;
+  perform public.fin_gerar_recorrentes_interno();   -- ninguém abriu o painel neste mês: a conta de todo mês entra do mesmo jeito
+  with alvo as (
+    select l.id, l.socio_id, l.data, l.valor, s.nome, k.email, g.valor total, public.fin_lembrete_etapa(l.data - v_hoje, c.lembretes_depois) etapa,
+      case when l.observacao = 'Conta de todo mês.' then coalesce(g.descricao, l.projeto) else coalesce(nullif(l.projeto, ''), l.descricao) end conta
+    from public.fin_lancamentos l join public.fin_socios s on s.id = l.socio_id and s.investidor join public.fin_contatos k on k.socio_id = s.id
+    left join lateral (select x.valor, x.descricao from public.fin_lancamentos x where x.projeto = l.projeto and l.projeto <> '' and x.data = l.data and x.natureza in ('despesa', 'investimento') order by x.valor desc limit 1) g on true
+    where l.natureza = 'aporte' and not l.pago and not l.em_bens and l.data - v_hoje <= 10
+  ), novo as (
+    insert into public.fin_lembretes as f (lancamento_id, socio_id, vencimento, etapa, email, conta, valor, reservado_em)
+    select id, socio_id, data, etapa, email, conta, valor, p_agora from alvo where etapa is not null
+    on conflict (lancamento_id, vencimento, etapa) do update set reservado_em = p_agora, tentativas = f.tentativas + 1, email = excluded.email, valor = excluded.valor
+      where f.enviado_em is null and f.tentativas < 3 and f.reservado_em < p_agora - interval '1 hour'
+    returning f.id, f.lancamento_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'para', a.email, 'nome', a.nome, 'conta', a.conta, 'valor', a.valor, 'total', a.total, 'vence', a.data, 'faltam', a.data - v_hoje, 'pix_tipo', c.pix_empresa_tipo, 'pix_chave', c.pix_empresa_chave, 'pix_nome', c.pix_empresa_nome)), '[]'::jsonb) into r from novo n join alvo a on a.id = n.lancamento_id;
+  return r;
+end $$;
+create or replace function public.fin_lembrete_feito(p_chave text, p_id uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.fin_drive where id = 1 and chave_hash = encode(sha256(convert_to(coalesce(p_chave, ''), 'UTF8')), 'hex')) then return null; end if;
+  update public.fin_lembretes set enviado_em = coalesce(enviado_em, now()) where id = p_id; return found;
+end $$;
+create or replace function public.fin_lembrete_pix(p_id uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('pago', l.pago, 'conta', f.conta, 'valor', l.valor, 'vence', l.data, 'pix_chave', c.pix_empresa_chave, 'pix_nome', c.pix_empresa_nome)
+  from public.fin_lembretes f join public.fin_lancamentos l on l.id = f.lancamento_id join public.fin_config c on c.id = 1 where f.id = p_id; $$;
+revoke all on function public.fin_lembrete_etapa(int, boolean), public.fin_lembrete_pix(uuid), public.fin_lembretes_fila(text, timestamptz), public.fin_lembrete_feito(text, uuid) from public, anon, authenticated;
+do $$ begin grant execute on function public.fin_lembrete_pix(uuid), public.fin_lembretes_fila(text, timestamptz), public.fin_lembrete_feito(text, uuid) to service_role; exception when undefined_object then null; end $$;

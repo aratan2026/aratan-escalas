@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Pix · ARATAN</title><link rel="icon" href="../assets/icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#EEF1F5;color:#26313D;font:16px/1.5 Lato,Arial,sans-serif;padding:20px 14px}
+main{max-width:460px;margin:0 auto;background:#fff;border-radius:18px;padding:26px 22px;box-shadow:0 6px 24px rgba(14,37,69,.08)}
+img{width:190px;height:auto;display:block;margin-bottom:22px}h1{font-size:20px;color:#0E2545;margin:0 0 4px;line-height:1.3}p{margin:0 0 14px}.valor{font-size:38px;font-weight:700;color:#0E2545;line-height:1.2;margin:10px 0 4px}.cinza{color:#5B6673;font-size:15px}
+button,a.bt{display:block;width:100%;min-height:54px;border-radius:12px;border:2px solid #0E2545;background:#0E2545;color:#fff;font:700 17px Lato,Arial,sans-serif;cursor:pointer;margin-top:12px;text-align:center;text-decoration:none;padding:13px}
+a.bt{background:#fff;color:#0E2545}button.ok{background:#1E6B3A;border-color:#1E6B3A}textarea{width:100%;margin-top:12px;border:1px solid #D5DBE3;border-radius:12px;padding:12px;font:14px/1.4 monospace;color:#26313D;resize:none}
+</style>
+</head>
+<body><main><img src="../assets/logo-horizontal.png" alt="ARATAN Gerenciamento e Supervisão"><div id="tela" role="status">Carregando…</div></main>
+<script>
+// Aberta pelo botão "Copiar o código Pix" do e-mail de lembrete. A chave vem do banco na hora e não fica guardada aqui.
+const tela = document.getElementById('tela'), PLATAFORMA = '../pops/#diretoria-contabilidade';
+const el = (t, x, c) => { const e = document.createElement(t); e.textContent = x; if (c) e.className = c; return e; }, link = (t) => { const a = el('a', t, 'bt'); a.href = PLATAFORMA; return a; };
+async function abrir() {
+  try {
+    const r = await fetch('https://trnifuwkcrftwugjoprn.supabase.co/functions/v1/comprovantes-drive', { method: 'POST', body: JSON.stringify({ pix: location.hash.slice(1) }) }), x = await r.json().catch(() => ({}));
+    if (r.status === 404) return tela.replaceChildren(el('h1', 'Este link não vale mais'), el('p', 'Entre na plataforma para ver o que falta pagar.'), link('Abrir a plataforma'));
+    if (!r.ok) throw 0;
+    if (!x.codigo) return tela.replaceChildren(el('h1', x.conta), el('p', x.pago ? 'Esta parte já está paga. Não precisa pagar de novo.' : 'O Pix não está disponível agora. Fale com a diretoria.'), link('Abrir a plataforma'));
+    const b = el('button', 'Copiar o código Pix'), t = el('textarea', x.codigo); b.id = 'copiar'; t.readOnly = true; t.rows = 5; t.setAttribute('aria-label', 'Código Pix copia e cola'); t.onfocus = () => t.select();
+    b.onclick = async () => { try { await navigator.clipboard.writeText(x.codigo); } catch { t.focus(); t.select(); if (!document.execCommand('copy')) { b.textContent = 'Segure o código abaixo para copiar'; return; } } b.className = 'ok'; b.textContent = 'Código copiado'; };
+    tela.replaceChildren(el('h1', x.conta), el('div', Number(x.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), 'valor'), el('p', `Vencimento: ${x.vence.split('-').reverse().join('/')} · Pix em nome de ${x.nome}`, 'cinza'), b, el('p', 'No aplicativo do banco, escolha "Pix copia e cola" e cole. O valor já vem preenchido. Confira o nome antes de confirmar.', 'cinza'), t, link('Já paguei: enviar o comprovante')); tela.querySelector('p:nth-of-type(2)').style.marginTop = '14px';
+  } catch { const b = el('button', 'Tentar de novo'); b.onclick = abrir; tela.replaceChildren(el('h1', 'Não consegui carregar'), el('p', 'Verifique a internet.'), b); }
+}
+window.addEventListener('hashchange', abrir); abrir();
+</script></body></html>

@@ -2729,7 +2729,7 @@ function profTela(el, lista){
 
 // Telas do link: início (#), assistente de POPs (#pops), POP do dia (#leitura), ranking (#ranking), profissionais validados (#profissionais), ponto (#ponto) e diretoria (#diretoria, com as áreas #diretoria-operacional e #diretoria-contabilidade).
 // O painel da diretoria só é baixado quando alguém abre essa tela.
-const dirModulo = () => import("./diretoria.js?v=a905f593c2");
+const dirModulo = () => import("./diretoria.js?v=4d6c4c2220");
 (function(){
   const btn = document.getElementById("btnDir"), box = document.getElementById("dir"), sub = document.getElementById("subTela");
   if (!btn || !box) return;
@@ -2767,7 +2767,7 @@ const dirModulo = () => import("./diretoria.js?v=a905f593c2");
     if (!acessoDiretoria() || navigator.onLine === false) return;
     if (Object.keys(localStorage).some(k => k.startsWith("ara_sol") || k === "ara_dir_fila")) dirModulo().then(m => m.enviarPendentes({ url: SB_URL, key: SB_KEY })).catch(() => {});
     if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
-    const js = "diretoria.js?v=a905f593c2", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
+    const js = "diretoria.js?v=4d6c4c2220", letras = ["gloock", "montserrat-500", "montserrat-700"].map(n => `../site/fonts/${n}.woff2`);
     for (const u of [js, "assinatura-alex-brush.woff2", "assinatura-sacramento.woff2", "../assets/logo-horizontal.png", "../site/assets/fachada.jpg", ...letras]) if (!await caches.match(u)) await fetch(u);
     for (const n of await caches.keys()) { const c = await caches.open(n); for (const r of await c.keys()) if (/\/diretoria\.js\?v=/.test(r.url) && !r.url.endsWith(js)) await c.delete(r); }
     (await dirModulo()).precarregar({ url: SB_URL, key: SB_KEY, popCompleto }).catch(() => {});
@@ -2782,7 +2782,7 @@ const dirModulo = () => import("./diretoria.js?v=a905f593c2");
 // O app instalado fica aberto em segundo plano e voltava na tela antiga. Aqui ele pergunta se há versão nova e se atualiza sozinho.
 // Só recarrega onde nada se perde: nunca no meio de um ponto, da leitura, da provinha, de um relato ou de um cadastro. Nesses casos, mostra um botão.
 // Os pontos guardados sem internet ficam no aparelho (fila.js) e não dependem da página: recarregar não os apaga.
-const VERSAO = "2ac3edda2666", VERSAO_EM = "29/12/2026, 22:31";
+const VERSAO = "9a271c0e048e", VERSAO_EM = "29/12/2026, 22:44";
 (function(){
   const el = document.getElementById("versao"), dizer = t => { el.textContent = `Versão de ${VERSAO_EM}${t}`; }; dizer("");
   let nova = "", vendo = false;
