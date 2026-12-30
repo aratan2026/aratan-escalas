@@ -617,11 +617,12 @@ function telaSenhaPadrao() {
   X.el.querySelector('#ctDepois').onclick = moldura; window.scrollTo(0, 0);
 }
 function telaConta(c) {
-  c.innerHTML = `<h2 class="ctTit">Minha conta</h2><section class="card"><div class="ctQuemE"><span class="ctAv">${esc(iniciais(D.eu?.nome || X.email))}</span><div><h2>${esc(D.eu?.nome || 'Diretoria')}</h2><p class="muted">${esc(X.email)}</p></div></div>
+  c.innerHTML = `<h2 class="ctTit">Minha conta</h2><section class="card"><div class="ctQuemE"><span class="ctAv">${esc(iniciais(D.eu?.nome || X.email))}</span><div><h2>${esc(D.eu?.nome || 'Diretoria')}</h2><p class="muted">${esc(X.email)}</p><p class="muted ctMail"></p></div></div>
       <p>${X.leitor ? 'Você vê toda a contabilidade da empresa. Quem lança e corrige é a diretoria.' : 'Você lança e corrige. O cadastro e o acesso dos sócios ficam na Diretoria Operacional.'}</p>
       ${X.leitor ? `<details${X.padrao ? ' open' : ''}><summary>Trocar minha senha</summary><div class="ctSen" style="margin-top:12px"></div></details>` : `<a class="ghost btnlink" href="#diretoria-operacional">Ir para a Diretoria Operacional</a>`}
       <button class="ghost" id="dSair" type="button">Sair</button></section>`;
   c.querySelector('#dSair').onclick = X.sair;
+  if (X.leitor) X.sb.from('fin_contatos').select('email').then(({ data }) => { if (data?.[0] && c.isConnected) c.querySelector('.ctMail').textContent = `E-mail: ${data[0].email}`; });
   if (X.leitor) formSenha(c.querySelector('.ctSen'), () => { c.querySelector('.ctSen').innerHTML = aviso('Senha trocada', 'Use a nova na próxima vez que entrar.'); });
 }
 

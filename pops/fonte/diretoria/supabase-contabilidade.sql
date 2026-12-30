@@ -488,3 +488,18 @@ begin
 end $$;
 revoke all on function public.fin_categoria_renomear(uuid, text) from public, anon;
 grant execute on function public.fin_categoria_renomear(uuid, text) to authenticated;
+
+-- E-mail de contato do sócio. Fica fora de fin_socios porque todos os sócios leem aquela tabela; aqui, cada um lê só o seu. Não é o login: a entrada continua pelo nome.
+create table if not exists public.fin_contatos (
+  socio_id uuid primary key references public.fin_socios(id) on delete cascade,
+  email text not null check (length(email) <= 254 and email = lower(email) and email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$')
+);
+alter table public.fin_contatos enable row level security;
+revoke all on public.fin_contatos from public, anon, authenticated;
+grant select, insert, update, delete on public.fin_contatos to authenticated;
+do $$ begin
+  create policy admin_tudo on public.fin_contatos for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy socio_le_seu on public.fin_contatos for select to authenticated using (socio_id = (select a.socio_id from public.fin_acessos a where a.user_id = (select auth.uid())));
+exception when duplicate_object then null; end $$;
